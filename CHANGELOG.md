@@ -1,3 +1,24 @@
+## 0.3.2
+
+Lines with many more points than pixels pan and zoom with less work per
+frame, and the README has frame times measured on a phone.
+
+### Changed
+
+- A dense `LineSeries` keeps what it was reduced to while it pans, also when
+  the widget rebuilds, and reduces only the rows that come into view. On a
+  Pixel 6a, panning about 160,000 visible points paints in 2.9 ms per frame
+  instead of 7.2 ms, and misses 2 to 6 of about 290 frames instead of 7 to 17.
+  The outline of such a line can differ from 0.3.1 by a fraction of a pixel.
+- `ChartData.minMax` is faster for short ranges once the data has its min/max
+  index.
+- `LineSeries` is a `StatefulWidget`. Its parameters are the same.
+
+### Documentation
+
+- The README has the frame times of six scenarios on a Pixel 6a, with the
+  frames that were missed, next to those on a Mac.
+
 ## 0.3.1
 
 No code changes. The README opens with a grid of the chart types instead of
