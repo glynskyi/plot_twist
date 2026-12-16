@@ -484,8 +484,13 @@ class ChartData extends ChangeNotifier {
     final int e = math.min(_length, end);
     if (e <= s) return (double.infinity, double.negativeInfinity);
     final Float64List values = _columns[column + 1];
-    if (e - s >= _MinMaxIndex.threshold) {
-      final _MinMaxIndex index = _indexes[column] ??= _MinMaxIndex.build(values, _start, _length);
+    _MinMaxIndex? index = _indexes[column];
+    if (index == null && e - s >= _MinMaxIndex.threshold) {
+      index = _indexes[column] = _MinMaxIndex.build(values, _start, _length);
+    }
+    // An index that is there anyway also pays off for a few blocks, such as
+    // the rows of one pixel column of a long line.
+    if (index != null && e - s >= 2 * _MinMaxIndex._b0) {
       return index.query(values, _start, s, e);
     }
     double lo = double.infinity;
@@ -567,10 +572,10 @@ class _MinMaxIndex {
     return index;
   }
 
-  static const int _b0 = 64;
-  static const int _b1 = 64;
+  static const int _b0 = 32;
+  static const int _b1 = 32;
 
-  /// Ranges shorter than this are scanned directly.
+  /// Ranges shorter than this are not worth building an index for.
   static const int threshold = 2048;
 
   Float64List _min0;

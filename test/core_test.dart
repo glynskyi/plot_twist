@@ -413,7 +413,9 @@ void main() {
       void check() {
         for (int k = 0; k < 200; k++) {
           final int a = random.nextInt(d.length);
-          final int b = a + random.nextInt(d.length - a) + 1;
+          // Half of the ranges are short, like the rows of one pixel column.
+          final int longest = k.isEven ? d.length - a : math.min(300, d.length - a);
+          final int b = a + random.nextInt(longest) + 1;
           double lo = double.infinity;
           double hi = double.negativeInfinity;
           for (int i = a; i < b; i++) {
@@ -451,7 +453,7 @@ void main() {
       check();
       // Changing values in place updates it, whatever the new value: larger,
       // smaller, missing or infinite, and also in the last, partial block.
-      expect(d.length % 64, isNot(0));
+      expect(d.length % 32, isNot(0));
       for (int k = 0; k < 2000; k++) {
         final int i = k % 10 == 0 ? d.length - 1 - random.nextInt(20) : random.nextInt(d.length);
         final double v = switch (random.nextInt(8)) {
@@ -647,6 +649,76 @@ void main() {
       }
       expect(difference / (width * height) / 255, lessThan(0.01));
     });
+
+    testWidgets('each half pixel is reduced over exactly its own rows', (
+      WidgetTester tester,
+    ) async {
+      const int rows = 100000;
+      final math.Random random = math.Random(5);
+      double burst = 0;
+      final Map<String, double Function(int i)> spacings = <String, double Function(int i)>{
+        'even': (int i) => i.toDouble(),
+        // Dense runs between long gaps, so the row counts of neighbouring
+        // half pixels have nothing to do with each other.
+        'bursts': (int i) => burst += random.nextInt(2000) == 0 ? 5000 : random.nextDouble(),
+        'many rows at one x': (int i) => (i ~/ 700) * 700,
+      };
+      for (final MapEntry<String, double Function(int i)> spacing in spacings.entries) {
+        final _RangeLog data = _RangeLog()
+          ..addAll(
+            List<double>.generate(rows, spacing.value),
+            List<double>.generate(rows, (int i) => math.sin(i / 500)),
+          );
+        final double first = data.x(0);
+        final double span = data.x(rows - 1) - first;
+        for (final (double from, double to) in <(double, double)>[
+          (0, 1),
+          (0.21, 0.64),
+          (-0.3, 1.2),
+        ]) {
+          for (final bool reversed in <bool>[false, true]) {
+            final String reason = '${spacing.key}, $from to $to, reversed: $reversed';
+            final ChartController chart = ChartController();
+            data.ranges.clear();
+            await tester.pumpWidget(
+              host(
+                Chart(
+                  key: UniqueKey(),
+                  controller: chart,
+                  x: ChartScale.linear(
+                    range: ChartRangePolicy.fixed(first + span * from, first + span * to),
+                    reversed: reversed,
+                  ),
+                  y: const ChartScale.linear(range: ChartRangePolicy.fixed(-1, 1)),
+                  children: <Widget>[LineSeries(data: data)],
+                ),
+              ),
+            );
+
+            // The rows of every half pixel, found one by one.
+            final ChartScaleView xs = chart.view!.scale(kChartX);
+            final List<(int, int)> expected = <(int, int)>[];
+            int row = data.lowerBound(xs.min);
+            final int end = data.indexRange(xs.min, xs.max).$2;
+            for (double edge = 0.5; edge <= xs.extent; edge += 0.5) {
+              final double boundary = xs.toValue(reversed ? xs.extent - edge : edge);
+              int next = row;
+              while (next < end && data.x(next) < boundary) {
+                next++;
+              }
+              // Up to four rows are drawn as they are.
+              if (next - row > 4) expected.add((row, next));
+              row = next;
+            }
+            expect(expected, isNotEmpty, reason: reason);
+            expect(data.ranges, expected, reason: reason);
+            await tester.pumpWidget(const SizedBox());
+            chart.dispose();
+          }
+        }
+        data.dispose();
+      }
+    });
   });
 
   test('built-in series, layers and behaviors use only the public API', () {
@@ -724,4 +796,15 @@ void main() {
       expect(source.contains('package:material_ui'), isFalse, reason: entity.path);
     }
   });
+}
+
+// Data that keeps the row ranges whose extremes it was asked for.
+class _RangeLog extends ChartData {
+  final List<(int, int)> ranges = <(int, int)>[];
+
+  @override
+  (double min, double max) minMax(int start, int end, {int column = 0}) {
+    ranges.add((start, end));
+    return super.minMax(start, end, column: column);
+  }
 }

@@ -809,15 +809,22 @@ class LineSeriesPainter extends ChartSeriesPainter {
     }
 
     // Values the y scale cannot show are drawn at the edge they lie beyond.
-    double py(double v) => ys.toPixel(v).clamp(-ys.extent, ys.extent * 2);
+    final double lowest = -ys.extent;
+    final double highest = ys.extent * 2;
+    double py(double v) {
+      final double pixel = ys.toPixel(v);
+      return pixel < lowest ? lowest : (pixel > highest ? highest : pixel);
+    }
 
     int row = start;
     final int firstVisible = math.min(end, math.max(start, data.lowerBound(xs.min)));
     raw(row, firstVisible);
     row = firstVisible;
+    int n = 0;
     for (int k = 0; k < columns && row < end; k++) {
-      final int rowEnd = math.min(end, math.max(row, data.lowerBound(boundary(k))));
-      final int n = rowEnd - row;
+      // Most slivers hold about as many rows as the one before.
+      final int rowEnd = _rowAt(boundary(k), row, row + n, end);
+      n = rowEnd - row;
       if (n <= 0) continue;
       if (n <= 4) {
         raw(row, rowEnd);
@@ -851,18 +858,66 @@ class LineSeriesPainter extends ChartSeriesPainter {
     raw(row, end);
   }
 
+  // The first row in [from, end) whose x is not below [x], or [end]: what
+  // `data.lowerBound` finds, but searched outwards from the row [guess]. A
+  // good guess takes two or three comparisons, all in rows about to be drawn,
+  // where a search of the whole store takes twenty for a million rows.
+  int _rowAt(double x, int from, int guess, int end) {
+    if (from >= end) return end;
+    int lo = from;
+    int hi = end;
+    int step = 1;
+    final int probe = math.min(guess, end - 1);
+    if (data.x(probe) < x) {
+      lo = probe + 1;
+      while (lo + step < end) {
+        if (data.x(lo + step) >= x) {
+          hi = lo + step;
+          break;
+        }
+        lo += step + 1;
+        step *= 2;
+      }
+    } else {
+      hi = probe;
+      while (hi - step >= from) {
+        if (data.x(hi - step) < x) {
+          lo = hi - step + 1;
+          break;
+        }
+        hi -= step;
+        step *= 2;
+      }
+    }
+    while (lo < hi) {
+      final int mid = (lo + hi) >> 1;
+      if (data.x(mid) < x) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
+  }
+
   // Adds the straight or stepped line through the points [from, to).
   void _addSegment(ui.Path path, _Polyline line, int from, int to) {
-    path.moveTo(line.x(from), line.y(from));
     if (curve == LineCurve.step) {
+      path.moveTo(line.x(from), line.y(from));
       for (int i = from + 1; i < to; i++) {
         path.lineTo(line.x(i), line.y(i - 1));
         path.lineTo(line.x(i), line.y(i));
       }
     } else {
-      for (int i = from + 1; i < to; i++) {
-        path.lineTo(line.x(i), line.y(i));
-      }
+      // One call into the engine instead of one per point.
+      path.addPolygon(
+        List<Offset>.generate(
+          to - from,
+          (int i) => Offset(line.x(from + i), line.y(from + i)),
+          growable: false,
+        ),
+        false,
+      );
     }
   }
 
