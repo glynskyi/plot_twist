@@ -10,13 +10,25 @@ import 'package:flutter_driver/flutter_driver.dart';
 ///
 /// Each step is traced and summarised with `TimelineSummary`; the summaries
 /// are written to `build/perf_summary.json` and the key numbers printed.
+///
+/// With `PERF_TIMELINE_DIR` set, the whole timeline of each step is kept in
+/// that directory as well, to see which phase of a frame took the time.
 Future<void> main() async {
   final FlutterDriver driver = await FlutterDriver.connect();
   final Map<String, Map<String, dynamic>> results = <String, Map<String, dynamic>>{};
+  final String? timelineDir = Platform.environment['PERF_TIMELINE_DIR'];
 
   Future<void> measure(String name, String command) async {
     final Timeline timeline = await driver.traceAction(() => driver.requestData(command));
-    results[name] = TimelineSummary.summarize(timeline).summaryJson;
+    final TimelineSummary summary = TimelineSummary.summarize(timeline);
+    results[name] = summary.summaryJson;
+    if (timelineDir != null) {
+      await summary.writeTimelineToFile(
+        name,
+        destinationDirectory: timelineDir,
+        includeSummary: false,
+      );
+    }
   }
 
   try {
