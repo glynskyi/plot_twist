@@ -457,7 +457,25 @@ the app window could not be brought to the foreground. That run measured the
 A10 wheel zoom at 2.7 ms and 1.7 ms instead of 2.2 ms and 1.3 ms, so compare
 the candle rows with those figures.
 
-No phone was measured, so mobile figures are unknown.
+### On a phone
+
+The same driver on a Google Pixel 6a with Android 17 (a beta build), in
+profile mode on Flutter 3.50.0. The app fills the 60 Hz screen in portrait.
+The figures are the median of five runs, and the missed frames are the fewest
+and the most in one run. A frame is missed when building or rasterizing it
+takes more than 16 ms:
+
+| Scenario | Frames | Build p90 | Raster p90 | Missed frames |
+|---|---|---|---|---|
+| A10: wheel-zooming a 1,000,000-point line in and out | 118 | 9.5 ms | 9.0 ms | 0 to 2 |
+| A10: panning about 160,000 visible points | 291 | 10.1 ms | 9.5 ms | 2 to 6 |
+| A15: live ECG, 250 samples/s, following | 358 | 5.6 ms | 7.3 ms | 0 |
+| A26: wheel-zooming 5,000 live candles with volume out and in | 77 | 15.4 ms | 8.9 ms | 2 to 7 |
+| 100,000 candles: wheel-zooming in and out | 116 | 10.0 ms | 6.4 ms | 1 to 4 |
+| 100,000 candles: panning about 16,000 visible candles | 310 | 9.0 ms | 6.4 ms | 0 to 4 |
+
+The wheel and the finger are simulated inside the app. The Mac figures come
+from an earlier version, which spent more time on dense lines.
 
 ## Example gallery
 
@@ -502,7 +520,9 @@ problems app developers report, and shows how each one is met.
   app and draw the result with the built-in series.
 - Tick labels that follow a locale, and right-to-left layout.
 
-Nothing has been measured or tried on a phone yet.
+Frame times were measured on one Android phone (see
+[Performance](#performance)). No iPhone was measured, and the demos have not
+been tried by touch on a phone.
 
 ## License
 

@@ -347,9 +347,10 @@ readout of the slowest frame while moving.
 
 **Measured.** On macOS in profile mode, 90% of frames built in 2.2 ms or less
 and rastered in 1.5 ms or less while zooming and panning, with no missed
-frames. The run is `example/test_driver/perf_test.dart`. No phone was
-measured. The research's version also had 100,000 candles; those are measured
-under A26.
+frames. On a Pixel 6a, 90% of frames built in 10.1 ms or less and rastered in
+9.5 ms or less, and 2 to 6 of the 291 frames of a pan took longer than the
+16 ms a frame has. The run is `example/test_driver/perf_test.dart`. The
+research's version also had 100,000 candles; those are measured under A26.
 
 ## A11. Mixed series and several Y axes
 
@@ -468,7 +469,8 @@ following, and `resetToAuto` resumes it. `removeFirst` drops old rows.
 kept, and a chip that shows "Live" or resumes following.
 
 **Measured.** On macOS in profile mode, 90% of frames built in 0.8 ms or less
-and rastered in 1.3 ms or less, with no missed frames.
+and rastered in 1.3 ms or less, with no missed frames. On a Pixel 6a it was
+5.6 ms and 7.3 ms, also with no missed frames.
 
 ## A16. Linked charts
 
@@ -757,6 +759,11 @@ the app window could not be brought to the foreground, and the A10 wheel zoom
 measured 2.7 ms and 1.7 ms in it instead of the 2.2 ms and 1.3 ms of the run
 quoted under A10.
 
+On a Pixel 6a the demo built 90% of its frames in 15.4 ms or less and rastered
+them in 8.9 ms or less, and missed 2 to 7 of 77 frames. The 100,000 candles
+built in 10.0 ms or less and rastered in 6.4 ms or less, and missed up to 4
+frames of 116 while zooming and of 310 while panning.
+
 ---
 
 ## How the demos were checked
@@ -772,8 +779,10 @@ quoted under A10.
   `test/`: no widget builds during a pan, axis layout, the gesture matrix
   (list, page view, wheel, trackpad, pinch, fling), tooltips, linked charts,
   data reduction, candlesticks and the README's code.
-- **Not done.** No demo was run on a phone or tablet, and none with a screen
-  reader.
+- **On a phone.** A10, A15 and A26 ran on a Pixel 6a for their frame times,
+  driven by simulated input.
+- **Not done.** No demo was tried by touch on a phone or tablet, none was run
+  on an iPhone, and none was tried with a screen reader.
 
 ## Considered and left out
 
