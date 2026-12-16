@@ -27,7 +27,7 @@ typedef ChartShaderBuilder = ui.Shader Function(ChartView view);
 /// Only the visible part is processed, and when there are far more points than
 /// pixels the line is reduced to the min/max of each pixel column, so a
 /// million points pan smoothly while looking identical.
-class LineSeries extends StatelessWidget {
+class LineSeries extends StatefulWidget {
   /// Creates a line series.
   const LineSeries({
     super.key,
@@ -124,31 +124,46 @@ class LineSeries extends StatelessWidget {
   final bool isolate;
 
   @override
+  State<LineSeries> createState() => _LineSeriesState();
+}
+
+class _LineSeriesState extends State<LineSeries> {
+  // Every build makes a new painter. What a dense line was reduced to is kept
+  // here, so that a rebuild in the middle of a pan does not throw it away.
+  _Slivers _slivers = _Slivers();
+
+  @override
+  void didUpdateWidget(LineSeries oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.data, widget.data)) _slivers = _Slivers();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ChartPaint(
-      id: id,
-      label: label,
-      color: color,
-      visible: visible,
-      clip: clip,
-      isolate: isolate,
+      id: widget.id,
+      label: widget.label,
+      color: widget.color,
+      visible: widget.visible,
+      clip: widget.clip,
+      isolate: widget.isolate,
       painter: LineSeriesPainter(
-        data: data,
-        column: column,
-        color: color,
-        width: width,
-        curve: curve,
-        dash: dash,
-        shader: shader,
-        fillColor: fillColor,
-        fillGradient: fillGradient,
-        baseline: baseline,
-        baseColumn: baseColumn,
-        pointRadius: pointRadius,
-        xScale: xScale,
-        yScale: yScale,
-        decimate: decimate,
-      ),
+        data: widget.data,
+        column: widget.column,
+        color: widget.color,
+        width: widget.width,
+        curve: widget.curve,
+        dash: widget.dash,
+        shader: widget.shader,
+        fillColor: widget.fillColor,
+        fillGradient: widget.fillGradient,
+        baseline: widget.baseline,
+        baseColumn: widget.baseColumn,
+        pointRadius: widget.pointRadius,
+        xScale: widget.xScale,
+        yScale: widget.yScale,
+        decimate: widget.decimate,
+      ).._slivers = _slivers,
     );
   }
 }
@@ -214,6 +229,8 @@ class LineSeriesPainter extends ChartSeriesPainter {
   /// The value column holding the lower edge of the area, instead of
   /// [baseline].
   final int? baseColumn;
+
+  _Slivers _slivers = _Slivers();
 
   bool get _hasFill => fillColor != null || fillGradient != null || baseColumn != null;
 
@@ -793,15 +810,6 @@ class LineSeriesPainter extends ChartSeriesPainter {
   // Reduces each half-pixel sliver of the plot to its first, lowest, highest
   // and last value.
   void _collectDecimated(_Polyline out, ChartScaleView xs, ChartScaleView ys, int start, int end) {
-    // Half-pixel columns: narrower than the stroke, so the reduced line is
-    // as bold as the full one, and fine enough for high-density screens.
-    const double columnWidth = 0.5;
-    final int columns = (xs.extent / columnWidth).ceil();
-    final bool ascending = xs.toPixel(xs.max) >= xs.toPixel(xs.min);
-    double boundary(int k) => ascending
-        ? xs.toValue((k + 1) * columnWidth)
-        : xs.toValue(xs.extent - (k + 1) * columnWidth);
-
     void raw(int from, int to) {
       for (int i = from; i < to; i++) {
         _addRow(out, xs, ys, i);
@@ -816,88 +824,41 @@ class LineSeriesPainter extends ChartSeriesPainter {
       return pixel < lowest ? lowest : (pixel > highest ? highest : pixel);
     }
 
-    int row = start;
-    final int firstVisible = math.min(end, math.max(start, data.lowerBound(xs.min)));
-    raw(row, firstVisible);
-    row = firstVisible;
-    int n = 0;
-    for (int k = 0; k < columns && row < end; k++) {
-      // Most slivers hold about as many rows as the one before.
-      final int rowEnd = _rowAt(boundary(k), row, row + n, end);
-      n = rowEnd - row;
-      if (n <= 0) continue;
-      if (n <= 4) {
+    final _Slivers slivers = _slivers..update(data, column, xs);
+    raw(start, slivers.rowAt(0));
+    for (int k = 0; k < slivers.count; k++) {
+      final int row = slivers.rowAt(k);
+      final int rowEnd = slivers.rowAt(k + 1);
+      if (rowEnd - row <= _Slivers.drawnAsTheyAre) {
         raw(row, rowEnd);
-      } else {
-        // Many rows in a sliver narrower than the stroke. Stroking them all
-        // paints a solid block: as tall as their lowest and highest value,
-        // and as wide as the sliver plus the stroke. Trace that block's
-        // outline, entering at the first row and leaving at the last so
-        // neighbouring slivers stay connected.
-        final (double lo, double hi) = data.minMax(row, rowEnd, column: column);
-        if (lo > hi) {
-          out.breakSegment();
-        } else {
-          final double px0 = xs.toPixel(data.x(row));
-          final double px1 = xs.toPixel(data.x(rowEnd - 1));
-          final double first = data.value(row, column);
-          final double last = data.value(rowEnd - 1, column);
-          final bool lowFirst = first.isNaN || (first - lo).abs() <= (first - hi).abs();
-          final double near = py(lowFirst ? lo : hi);
-          final double far = py(lowFirst ? hi : lo);
-          if (first.isFinite) out.add(px0, py(first));
-          out.add(px0, near);
-          out.add(px0, far);
-          out.add(px1, far);
-          out.add(px1, near);
-          if (last.isFinite) out.add(px1, py(last));
-        }
+        continue;
       }
-      row = rowEnd;
+      // Many rows in a sliver narrower than the stroke. Stroking them all
+      // paints a solid block: as tall as their lowest and highest value,
+      // and as wide as the sliver plus the stroke. Trace that block's
+      // outline, entering at the first row and leaving at the last so
+      // neighbouring slivers stay connected.
+      final double lo = slivers.low(k);
+      final double hi = slivers.high(k);
+      if (lo > hi) {
+        out.breakSegment();
+        continue;
+      }
+      final double px0 = xs.toPixel(slivers.firstX(k));
+      final double px1 = xs.toPixel(slivers.lastX(k));
+      final double first = slivers.first(k);
+      final double last = slivers.last(k);
+      final bool lowFirst = first.isNaN || (first - lo).abs() <= (first - hi).abs();
+      final double near = py(lowFirst ? lo : hi);
+      final double far = py(lowFirst ? hi : lo);
+      if (first.isFinite) out.add(px0, py(first));
+      out.add(px0, near);
+      out.add(px0, far);
+      out.add(px1, far);
+      out.add(px1, near);
+      if (last.isFinite) out.add(px1, py(last));
     }
-    raw(row, end);
-  }
-
-  // The first row in [from, end) whose x is not below [x], or [end]: what
-  // `data.lowerBound` finds, but searched outwards from the row [guess]. A
-  // good guess takes two or three comparisons, all in rows about to be drawn,
-  // where a search of the whole store takes twenty for a million rows.
-  int _rowAt(double x, int from, int guess, int end) {
-    if (from >= end) return end;
-    int lo = from;
-    int hi = end;
-    int step = 1;
-    final int probe = math.min(guess, end - 1);
-    if (data.x(probe) < x) {
-      lo = probe + 1;
-      while (lo + step < end) {
-        if (data.x(lo + step) >= x) {
-          hi = lo + step;
-          break;
-        }
-        lo += step + 1;
-        step *= 2;
-      }
-    } else {
-      hi = probe;
-      while (hi - step >= from) {
-        if (data.x(hi - step) < x) {
-          lo = hi - step + 1;
-          break;
-        }
-        hi -= step;
-        step *= 2;
-      }
-    }
-    while (lo < hi) {
-      final int mid = (lo + hi) >> 1;
-      if (data.x(mid) < x) {
-        lo = mid + 1;
-      } else {
-        hi = mid;
-      }
-    }
-    return lo;
+    raw(slivers.rowAt(slivers.count), end);
   }
 
   // Adds the straight or stepped line through the points [from, to).
@@ -1080,5 +1041,168 @@ class _Polyline {
     if (t <= 0 || t >= 1) return;
     _points[end * 2] = bound;
     _points[end * 2 + 1] = level ?? y(end) + (y(neighbour) - y(end)) * t;
+  }
+}
+
+// The half-pixel slivers a dense line is reduced to, from the one at the start
+// of the window to the one at its end: the rows in each, and their first,
+// lowest, highest and last value.
+//
+// Slivers are numbered from the zero of the scale and not from the edge of the
+// plot. A pan then finds nearly all of them as the last paint left them and
+// reads only the rows that come into view. It also draws the same outline in
+// every frame, where slivers that start at the edge would cut the rows
+// differently each time. A change of the zoom or of the data starts afresh.
+class _Slivers {
+  // Half a pixel: narrower than the stroke, so the reduced line is as bold as
+  // the full one, and fine enough for high-density screens.
+  static const double _width = 0.5;
+
+  // A sliver with no more rows than this is not reduced, and has no values.
+  static const int drawnAsTheyAre = 4;
+
+  static const int _stride = 6;
+
+  ChartData? _data;
+  int _revision = 0;
+  int _column = 0;
+  ChartScale? _scale;
+
+  // The width of a sliver in scale space.
+  double _unit = 0;
+
+  // The number of the first sliver, counted from the zero of the scale.
+  int _number = 0;
+
+  // The first row of each sliver, and at [count] the row after the last one.
+  Int32List _rows = Int32List(0);
+  Float64List _values = Float64List(0);
+
+  int count = 0;
+
+  int rowAt(int k) => _rows[k];
+  double firstX(int k) => _values[k * _stride];
+  double lastX(int k) => _values[k * _stride + 1];
+  double first(int k) => _values[k * _stride + 2];
+  double last(int k) => _values[k * _stride + 3];
+  double low(int k) => _values[k * _stride + 4];
+  double high(int k) => _values[k * _stride + 5];
+
+  void update(ChartData data, int column, ChartScaleView xs) {
+    final double unit = _width / xs.pixelsPerUnit;
+    // Panning adds to both ends of the window, which changes its width in the
+    // last digits.
+    final bool known =
+        identical(_data, data) &&
+        _revision == data.revision &&
+        _column == column &&
+        _scale == xs.scale &&
+        (unit - _unit).abs() <= unit * 1e-6;
+    if (!known) {
+      _data = data;
+      _revision = data.revision;
+      _column = column;
+      _scale = xs.scale;
+      _unit = unit;
+      count = 0;
+    }
+    final int number = (xs.scaledMin / _unit).floor();
+    final int size = (xs.scaledMax / _unit).floor() - number + 1;
+    // The slivers that are there already, by their new places.
+    int from = math.max(0, _number - number);
+    int to = math.min(size, _number + count - number);
+    if (from >= to) from = to = 0;
+    final int source = from + number - _number;
+    if (size >= _rows.length) {
+      // Room for a few more: the number in view changes by one while panning.
+      final Int32List rows = Int32List(size + 9);
+      final Float64List values = Float64List((size + 8) * _stride);
+      if (to > from) {
+        rows.setRange(from, to + 1, _rows, source);
+        values.setRange(from * _stride, to * _stride, _values, source * _stride);
+      }
+      _rows = rows;
+      _values = values;
+    } else if (to > from && source != from) {
+      _rows.setRange(from, to + 1, _rows, source);
+      _values.setRange(from * _stride, to * _stride, _values, source * _stride);
+    }
+    _number = number;
+    count = size;
+    if (to == from) {
+      _reduce(0, size);
+    } else {
+      if (from > 0) _reduce(0, from);
+      if (to < size) _reduce(to, size, row: _rows[to]);
+    }
+  }
+
+  // Fills the slivers [from, to), of which the first starts at [row].
+  void _reduce(int from, int to, {int? row}) {
+    final ChartData data = _data!;
+    double edge(int k) => _scale!.invert((_number + k) * _unit);
+    int start = row ?? data.lowerBound(edge(from));
+    int rows = 0;
+    _rows[from] = start;
+    for (int k = from; k < to; k++) {
+      // Most slivers hold about as many rows as the one before.
+      final int end = _search(data, edge(k + 1), start, start + rows);
+      rows = end - start;
+      if (rows > drawnAsTheyAre) {
+        final (double low, double high) = data.minMax(start, end, column: _column);
+        final int at = k * _stride;
+        _values[at] = data.x(start);
+        _values[at + 1] = data.x(end - 1);
+        _values[at + 2] = data.value(start, _column);
+        _values[at + 3] = data.value(end - 1, _column);
+        _values[at + 4] = low;
+        _values[at + 5] = high;
+      }
+      _rows[k + 1] = start = end;
+    }
+  }
+
+  // The first row from [from] on whose x is not below [x], or the number of
+  // rows: what `data.lowerBound` finds, but searched outwards from the row
+  // [guess]. A good guess takes two or three comparisons, all in rows that are
+  // read next, where a search of the whole store takes twenty for a million
+  // rows.
+  static int _search(ChartData data, double x, int from, int guess) {
+    final int end = data.length;
+    if (from >= end) return end;
+    int lo = from;
+    int hi = end;
+    int step = 1;
+    final int probe = math.min(guess, end - 1);
+    if (data.x(probe) < x) {
+      lo = probe + 1;
+      while (lo + step < end) {
+        if (data.x(lo + step) >= x) {
+          hi = lo + step;
+          break;
+        }
+        lo += step + 1;
+        step *= 2;
+      }
+    } else {
+      hi = probe;
+      while (hi - step >= from) {
+        if (data.x(hi - step) < x) {
+          lo = hi - step + 1;
+          break;
+        }
+        hi -= step;
+        step *= 2;
+      }
+    }
+    while (lo < hi) {
+      final int mid = (lo + hi) >> 1;
+      if (data.x(mid) < x) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
   }
 }

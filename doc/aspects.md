@@ -337,7 +337,8 @@ as the full drawing.
 **In plot_twist.** `ChartData` keeps values in `Float64List` columns. Series
 find the visible rows by binary search. When a straight-segment line has more
 than ten rows per pixel, `LineSeries` reduces the rows in each half-pixel
-column to that column's first, lowest, highest and last value. A test renders
+column to that column's first, lowest, highest and last value. While the line
+pans, columns that stay in view are kept and not reduced again. A test renders
 200,000 points both ways and compares the two images. A two-level min/max
 index answers "what is the Y extent of this X window" without a scan.
 

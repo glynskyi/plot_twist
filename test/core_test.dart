@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -695,15 +695,17 @@ void main() {
               ),
             );
 
-            // The rows of every half pixel, found one by one.
+            // The rows of every half pixel, counted from the zero of the
+            // scale and found one by one.
             final ChartScaleView xs = chart.view!.scale(kChartX);
             final List<(int, int)> expected = <(int, int)>[];
-            int row = data.lowerBound(xs.min);
-            final int end = data.indexRange(xs.min, xs.max).$2;
-            for (double edge = 0.5; edge <= xs.extent; edge += 0.5) {
-              final double boundary = xs.toValue(reversed ? xs.extent - edge : edge);
+            final double half = 0.5 / xs.pixelsPerUnit;
+            final int k0 = (xs.scaledMin / half).floor();
+            final int k1 = (xs.scaledMax / half).floor();
+            int row = data.lowerBound(k0 * half);
+            for (int k = k0; k <= k1; k++) {
               int next = row;
-              while (next < end && data.x(next) < boundary) {
+              while (next < rows && data.x(next) < (k + 1) * half) {
                 next++;
               }
               // Up to four rows are drawn as they are.
@@ -718,6 +720,113 @@ void main() {
         }
         data.dispose();
       }
+    });
+
+    testWidgets('a pan reads the rows that come into view and draws what a new chart would', (
+      WidgetTester tester,
+    ) async {
+      const int rows = 200000;
+      final math.Random random = math.Random(9);
+      double y = 0;
+      double walk() => y += random.nextDouble() - 0.5;
+      final _RangeLog data = _RangeLog()
+        ..addAll(
+          List<double>.generate(rows, (int i) => i.toDouble()),
+          List<double>.generate(rows, (int i) => i % 9000 < 400 ? double.nan : walk()),
+        );
+      final ChartController chart = ChartController();
+      const Key shot = Key('shot');
+      // A new widget, and so a new painter, whenever this is called.
+      Future<void> pump(ChartController controller) => tester.pumpWidget(
+        host(
+          RepaintBoundary(
+            key: shot,
+            child: ColoredBox(
+              color: const Color(0xFFFFFFFF),
+              child: Chart(
+                key: ObjectKey(controller),
+                controller: controller,
+                y: const ChartScale.linear(range: ChartRangePolicy.fitVisible()),
+                children: <Widget>[
+                  LineSeries(data: data, color: const Color(0xFF000000), width: 1),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      Future<Uint8List> pixels() async {
+        final RenderRepaintBoundary boundary = tester.renderObject(find.byKey(shot));
+        late Uint8List bytes;
+        await tester.runAsync(() async {
+          final ui.Image image = await boundary.toImage(pixelRatio: 3);
+          bytes = (await image.toByteData())!.buffer.asUint8List();
+          image.dispose();
+        });
+        return bytes;
+      }
+
+      Future<void> expectLikeNew(String reason) async {
+        final Uint8List kept = await pixels();
+        final ChartController other = ChartController();
+        await pump(other);
+        other.x.jumpTo(chart.x.range.min, chart.x.range.max);
+        await tester.pump();
+        expect(listEquals(await pixels(), kept), isTrue, reason: reason);
+        await pump(chart);
+        await tester.pump();
+        other.dispose();
+      }
+
+      await pump(chart);
+      chart.x.jumpTo(60000, 100000);
+      await tester.pump();
+      // 400 pixels are 800 half pixels, less those inside the gaps.
+      data.ranges.clear();
+      chart.x.jumpTo(60000, 100001);
+      await tester.pump();
+      expect(data.ranges.length, greaterThan(700), reason: 'a zoom reduces every half pixel again');
+      chart.x.jumpTo(60000, 100000);
+      await tester.pump();
+
+      // One pixel is 100 rows. By whole and by part pixels, mostly one way and
+      // then mostly the other, so that what both ends were given stays in view
+      // until it is compared. Two of the pans go further than the window.
+      for (final List<double> pans in const <List<double>>[
+        <double>[90000, -4000, 37, 300, 1234.5, 520, 9000.25, 21, 260, 730],
+        <double>[-70000, 4000, -37, -300, -1234.5, -520, -9000.25, -21, -260, -730],
+      ]) {
+        for (final double by in pans) {
+          data.ranges.clear();
+          chart.x.panBy(by);
+          // A rebuild in the middle of a pan keeps what there is.
+          if (by.abs() == 37) await pump(chart);
+          await tester.pump();
+          if (by.abs() < 40000) {
+            // Two half pixels to a pixel, and one cut by the edge of the
+            // plot. The extent of the window is asked for as well.
+            expect(data.ranges.length, lessThan(by.abs() / 50 + 4), reason: 'pan by $by');
+          }
+        }
+        await expectLikeNew('after panning by $pans');
+      }
+
+      // Changed data is read again.
+      chart.x.jumpTo(60000, 100000);
+      await tester.pump();
+      data.setValue(80000, 400);
+      await tester.pump();
+      await expectLikeNew('after a value has changed');
+      data.removeFirst(30000);
+      await tester.pump();
+      await expectLikeNew('after rows have been removed');
+      data.addAll(<double>[200000], <double>[-400]);
+      chart.x.jumpTo(170000, 200000);
+      await tester.pump();
+      await expectLikeNew('after a row has been added');
+      await tester.pumpWidget(const SizedBox());
+      chart.dispose();
+      data.dispose();
     });
   });
 

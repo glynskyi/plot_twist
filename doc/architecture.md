@@ -199,7 +199,9 @@ state.
 grow at both ends. Rows keep their ordinals when rows are prepended. A
 two-level min/max index over blocks of rows answers extent queries for a
 window quickly. `LineSeries` reduces dense rows per half-pixel column and
-`CandlestickSeries` per pixel column. NaN marks a gap.
+`CandlestickSeries` per pixel column. A line counts its columns from the zero
+of the scale and keeps them, so a pan reduces only those that come into view.
+NaN marks a gap.
 
 ## Extension seams
 
