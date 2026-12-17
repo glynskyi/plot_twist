@@ -558,7 +558,9 @@ final Map<String, _GridClip> _gridClips = <String, _GridClip>{
       final Rect chart = r.tester.getRect(_polar(0));
       final double legend = r.tester.getRect(find.byType(ChartLegend).first).top;
       final Offset centre = Offset(chart.center.dx, (chart.top + legend) / 2);
-      final double radius = (math.min(chart.width, legend - chart.top) - 20) / 2;
+      // The chart's margin, 52 px at the sides and 22 px above and below,
+      // leaves room for the labels beside the doughnut.
+      final double radius = math.min(chart.width - 104, legend - chart.top - 44) / 2;
       // Travel's slice is the third, around eight o'clock, in the middle of the ring.
       final Offset slice = centre + Offset.fromDirection(math.pi * 0.877, radius * 0.8);
       final Offset entry = r.tester.getCenter(find.text('Travel'));
