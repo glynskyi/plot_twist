@@ -1009,6 +1009,18 @@ class RenderChartAxis extends RenderBox
   }
 
   @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    // A turned label near an end of the axis reaches past that end, into the
+    // corner of the chart. It is hit there too.
+    if (hitTestChildren(result, position: position) ||
+        (size.contains(position) && hitTestSelf(position))) {
+      result.add(BoxHitTestEntry(this, position));
+      return true;
+    }
+    return false;
+  }
+
+  @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
     for (RenderBox? child = lastChild; child != null; child = childBefore(child)) {
       final ChartAxisParentData data = _data(child);

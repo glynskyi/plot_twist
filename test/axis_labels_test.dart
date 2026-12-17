@@ -602,6 +602,12 @@ void main() {
     // Between two turned labels.
     await tester.tapAt(middle + const Offset(17, 17));
     expect(taps, <double>[2, 2]);
+    // The first label reaches past the start of the axis, under the corner
+    // of the chart: it is hit there as well.
+    final Offset first = tester.getCenter(find.byKey(const ValueKey<String>('label0')));
+    expect(first.dx, lessThan(4));
+    await tester.tapAt(Offset(4, first.dy + (first.dx - 4)));
+    expect(taps, <double>[2, 2, 0]);
   });
 
   testWidgets('a prototype reserves the room of a turned label', (WidgetTester tester) async {
