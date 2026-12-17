@@ -79,7 +79,7 @@ grid
 # pub.dev screenshots: light stills of the demos that show the most.
 mkdir -p ../doc/screenshots
 # A10's readout measures real frames, which a test does not have; leave it out.
-for n in 26 4 11 10 3 16 6 7; do
+for n in 26 4 11 10 3 16 7; do
   trim=""
   if [ "$n" = 10 ]; then trim="crop=iw:ih-120:0:120,"; fi
   ffmpeg -y -loglevel error -i "$media/stills/a$n-light.png" \

@@ -620,6 +620,100 @@ final Map<String, _GridClip> _gridClips = <String, _GridClip>{
     target: () => _polar(2),
     margin: EdgeInsets.zero,
   ),
+  // The petals grow in, then the tooltip goes round the months.
+  'rose': _GridClip(
+    'A27',
+    (_Recorder r) async {
+      final Rect chart = r.tester.getRect(_polar(2));
+      final double radius = (math.min(chart.width, chart.height) - 52) / 2;
+      // Once round, clockwise from January at the top, in the middle of the
+      // shortest petal.
+      Offset round(double t) =>
+          chart.center + Offset.fromDirection(-math.pi / 2 + 2 * math.pi * t, radius * 0.3);
+      await r.hold(25);
+      await r.hoverAlong(round, 110);
+      await r.hold(6);
+      await r.leave();
+      await r.hold(10);
+    },
+    size: _tall,
+    target: () => _polar(2),
+    margin: EdgeInsets.zero,
+    fromMount: true,
+  ),
+  // Both heatmaps of A29 fit in a square as they are, so the clip keeps the
+  // whole stage. The tooltip goes over the week, then along the year.
+  'heatmap': _GridClip('A29', (_Recorder r) async {
+    final Rect week = r.tester.getRect(find.byType(HeatmapSeries).first);
+    final Rect year = r.tester.getRect(find.byType(HeatmapSeries).last);
+    // The middle of a cell: a day from the top, and an hour or a week from
+    // the left.
+    Offset cell(Rect plot, int columns, double column, int day) => Offset(
+      plot.left + plot.width * (column + 0.5) / columns,
+      plot.top + plot.height * (day + 0.5) / 7,
+    );
+    // From an early Monday to the peaks of a working day and of a Saturday
+    // evening, then from Tuesday 28 July to Thursday 29 October.
+    final List<Offset> stops = <Offset>[
+      cell(week, 24, 4, 0),
+      cell(week, 24, 11, 3),
+      cell(week, 24, 20, 5),
+      cell(year, 53, 30, 1),
+      cell(year, 53, 43, 3),
+    ];
+    // Along the stops at an even speed, easing in and out.
+    Offset along(double t) {
+      final double at = Curves.easeInOut.transform(t) * (stops.length - 1);
+      final int i = math.min(at.floor(), stops.length - 2);
+      return Offset.lerp(stops[i], stops[i + 1], at - i)!;
+    }
+
+    await r.hold(8);
+    await r.hoverAlong(along, 130);
+    await r.hold(8);
+    await r.leave();
+    await r.hold(10);
+  }, size: const Size(360, 360)),
+  'dial': _GridClip(
+    'A27',
+    (_Recorder r) async {
+      // The dial fits the box around its arc, which reaches 0.71 of its
+      // radius below the centre, into the chart less its margin of 10 px.
+      final Rect room = r.tester.getRect(_polar(0)).deflate(10);
+      final double below = math.sin(math.pi / 4);
+      final double radius = math.min(room.width / 2, room.height / (1 + below));
+      final Offset centre = room.center + Offset(0, (1 - below) / 2 * radius);
+      Offset at(double value) =>
+          centre +
+          Offset.fromDirection(0.75 * math.pi + 1.5 * math.pi * (value - 10) / 20, radius * 0.5);
+      // A drag along the scale, so it never crosses the centre.
+      Future<void> turn(double from, double to, int frames) async {
+        pointer.value = at(from);
+        final TestGesture touch = await r.tester.startGesture(at(from));
+        await r.shoot();
+        for (int i = 1; i <= frames; i++) {
+          final double v = from + (to - from) * Curves.easeInOut.transform(i / frames);
+          pointer.value = at(v);
+          await touch.moveTo(at(v));
+          await r.shoot();
+        }
+        await touch.up();
+        pointer.value = null;
+      }
+
+      await r.hold(8);
+      await turn(21, 28, 24);
+      await r.hold(10);
+      await turn(28, 12, 40);
+      await r.hold(10);
+      await turn(12, 21, 24);
+      await r.hold(10);
+      expect(find.text('21.0 °C'), findsOneWidget, reason: 'The dial ends where it began.');
+    },
+    size: _tall,
+    target: () => _polar(0),
+    margin: EdgeInsets.zero,
+  ),
 };
 
 void main() {
