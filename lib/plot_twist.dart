@@ -42,6 +42,7 @@ export 'src/series/line_series.dart';
 export 'src/series/pie_series.dart';
 export 'src/series/radar_series.dart';
 export 'src/series/radial_bar_series.dart';
+export 'src/series/rose_series.dart';
 export 'src/series/scatter_series.dart';
 export 'src/widgets/chart.dart';
 export 'src/widgets/chart_axis.dart';
