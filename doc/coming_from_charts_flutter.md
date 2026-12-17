@@ -363,8 +363,12 @@ What changes:
 - **Heatmaps.** `HeatmapSeries` colours a grid of cells by their values, with
   a legend of its colours, and `ChartData.calendar` lays the days of a year
   out in weeks. [A29](https://glynskyi.github.io/plot_twist/#/a29)
+- **Charts from JSON.** `JsonChart` draws a chart that a language model or a
+  server describes, and `ChartSpec` has the JSON Schema of the format and a
+  check that says what is wrong with a description.
+  [A30](https://glynskyi.github.io/plot_twist/#/a30)
 
-[aspects.md](aspects.md) describes all 29 aspects, and
+[aspects.md](aspects.md) describes all 30 aspects, and
 [architecture.md](architecture.md) explains the design.
 
 ## Not included yet

@@ -1,0 +1,543 @@
+# Charts from JSON
+
+A `JsonChart` draws a chart from a description in JSON. The description says
+what to show: the series, and where it matters the axes, a title and a
+legend. The widget builds the same `Chart` or `PolarChart` you would write by
+hand.
+
+It is for charts that are not known when the app is built: the answer of a
+language model, the response of a server, a file the user opens.
+
+```json
+{
+  "title": "Revenue by quarter",
+  "categories": ["Q1", "Q2", "Q3", "Q4"],
+  "y": {"prefix": "$", "suffix": "m"},
+  "series": [
+    {"type": "bar", "name": "2025", "data": [9, 11, 12, 15]},
+    {"type": "bar", "name": "2026", "data": [12, 15, 14, 19]}
+  ],
+  "referenceLines": [{"y": 16, "label": "Target"}]
+}
+```
+
+```dart
+// `answer` is the text above, or the map it decodes to.
+SizedBox(height: 280, child: JsonChart(answer))
+```
+
+![Fifteen charts, each drawn from one JSON object](screenshots/json_charts.png)
+
+Each chart in the picture is one JSON object. They are the samples of
+[`test/spec_samples.dart`](../test/spec_samples.dart), and
+[A30 in the gallery](https://glynskyi.github.io/plot_twist/#/a30) has an
+editor beside the chart.
+
+There are three classes:
+
+- `JsonChart(source)` is the widget. `source` is a JSON string, the map it
+  decodes to, or a `ChartSpec`.
+- `ChartSpec` reads and checks a description. `ChartSpec.check(source)`
+  lists what is wrong with it, `ChartSpec.parse(source)` and
+  `ChartSpec.tryParse(source)` read it once so that it can be passed around,
+  and `ChartSpec.schema` is the JSON Schema of the format.
+- `ChartSpecError` is one problem: a `path` such as `series[1].data[3]` and a
+  `message` that says what was expected there.
+
+## With a language model
+
+**Give the model the format.** `ChartSpec.schema` is the JSON Schema of a
+description as a `Map`, with a description of every property that is
+written for a model to read. Only `series` is required, so a model writes
+what the chart needs and nothing else. Put the schema where the service of
+your model takes the schema of the arguments of a tool:
+
+```dart
+// The key that takes the schema has another name at each service.
+final Map<String, Object?> tool = <String, Object?>{
+  'name': 'show_chart',
+  'description': 'Shows a chart to the user.',
+  'parameters': ChartSpec.schema,
+};
+```
+
+**Check the answer, and send what is wrong back.** A schema describes the
+shape of a description. It cannot say that a pie is the only series of its
+chart or that a radar series needs a value for each category, and a model
+can miss the shape too. `ChartSpec.check` returns every problem it finds,
+each as a line that says where it is and what was expected:
+
+```dart
+final List<ChartSpecError> errors = ChartSpec.check(answer);
+if (errors.isEmpty) {
+  setState(() => chart = answer);
+} else {
+  // The lines go back to the model as the result of its tool call.
+  reply('This chart cannot be drawn:\n${errors.join('\n')}');
+}
+```
+
+This description has three mistakes:
+
+```json
+{
+  "title": "Revenue by quarter",
+  "categorys": ["Q1", "Q2", "Q3", "Q4"],
+  "series": [
+    {"type": "bars", "name": "2025", "data": [9, 11, 12, 15]},
+    {"type": "line", "name": "2026", "data": [12, "15", 14]}
+  ]
+}
+```
+
+and these are the lines for it:
+
+```text
+categorys: unknown property; did you mean "categories"?
+series[0].type: expected one of "line", "area", "bar", "scatter", "candlestick", "heatmap", "calendar", "pie", "radar", "rose", "gauge", got the string "bars"
+series[1].data[1]: expected a number or null, got the string "15"
+```
+
+The check is strict about names: a property the format does not have is a
+problem, not something to skip, so a model that invents `"smooth": true`
+hears about `curve` instead of getting a chart without it. It is lenient
+about wrapping: a string may be in a Markdown code fence, and a property
+that is `null` counts as left out.
+
+**While an answer is being written**, the text is not JSON yet, and a
+`JsonChart` would list that as a problem. Give it an `errorBuilder` that
+shows nothing, or keep the last description that could be drawn, as the
+gallery demo does:
+
+```dart
+JsonChart(
+  answer,
+  errorBuilder: (BuildContext context, List<ChartSpecError> errors) => const SizedBox.shrink(),
+)
+```
+
+A `JsonChart` never throws for a description. Without an `errorBuilder` it
+shows the first problems as text in place of the chart.
+
+### Modes that hold a model to the schema
+
+Some services can hold a model to a schema exactly, and set conditions for
+the schema. Two of them, as their documentation read on 17 December 2026:
+
+- [OpenAI's Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+  want every property of an object listed as required, with `null` allowed
+  for a value that may be left out. `ChartSpec.strictSchema` is the format
+  in that shape: every property is required, and one that `schema` lets a
+  model leave out takes `null`, which reads as left out. An answer to it
+  names every property, so it is longer.
+- [Anthropic's strict tool use](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+  allows 24 optional properties and 16 with a choice of types in a request.
+  `schema` has 69 optional properties and `strictSchema` as many with a
+  choice, so there the format is a tool without `strict`.
+
+In both cases check the answer as above. The rules that span several
+properties are not in any schema.
+
+## With GenUI
+
+In [GenUI](https://pub.dev/packages/genui) a chart is one more item of the
+catalog. Its properties are a chart description:
+
+```dart
+final CatalogItem chart = CatalogItem(
+  name: 'Chart',
+  dataSchema: Schema.fromMap(ChartSpec.schema),
+  widgetBuilder: (CatalogItemContext item) {
+    // What GenUI lets a model add to any component is not part of the chart.
+    final Map<String, Object?> description = <String, Object?>{
+      ...item.data as Map<String, Object?>,
+    }..remove('weight')..remove('accessibility');
+    return SizedBox(height: 280, child: JsonChart(description));
+  },
+);
+```
+
+`Schema` comes from `package:json_schema_builder`. The item was compiled
+against genui 0.10.4 and built through its `Catalog` in a test, without a
+model. plot_twist does not depend on GenUI.
+
+## From a server or a file
+
+- Pass the decoded map or the text. A `JsonChart` reads its description
+  again only when it is given a different one, and it compares maps by what
+  they hold, so decoding in a `build` method costs a comparison and keeps
+  the chart. A different description makes a new chart, which draws its
+  series in again.
+- A description may say `"version": 1`. One that names another version is
+  refused with a message that says so, which is how an app finds out that a
+  server writes a format its plot_twist does not read.
+- `ChartSpec.parse` throws a `ChartSpecException`, which is a
+  `FormatException` with the list of `errors`. `ChartSpec.tryParse` returns
+  null instead.
+
+## The format
+
+A description is one object. `series` is required; everything else has a
+default.
+
+| Property | Value | |
+|---|---|---|
+| `series` | list of series | What the chart draws, from back to front. |
+| `title` | string | Written above the chart. |
+| `description` | string | What the chart shows, for a screen reader. Defaults to the title. |
+| `categories` | list of strings | The names of the positions: the bars of a bar chart, the slices of a pie, the corners of a radar chart, the columns of a heatmap. A series then gives one value for each name. |
+| `x` | axis | The axis the positions lie along. |
+| `y` | axis | The value axis. |
+| `y2` | axis | A second value axis on the right, for the series whose `axis` is `"y2"`. |
+| `stacked` | boolean | Bars stand on each other instead of side by side, and areas and rose series too. Default false. |
+| `horizontal` | boolean | The bars lie. For a chart of bars only. Default false. |
+| `legend` | `"top"`, `"bottom"`, `"left"`, `"right"`, `"none"` | Left out, the legend is below the chart when there are several named series, slices or bands of colour. |
+| `tooltip` | boolean | The values under the pointer are shown. Default true. |
+| `zoom` | boolean | The user can pan and zoom along x. Default false. |
+| `grid` | boolean | Grid lines are drawn. Default true. |
+| `animate` | boolean | The series are drawn in when the chart appears. Default true. |
+| `colors` | list of colours | The colours of the series, or of the slices of a pie, in order. Left out, the chart uses the palette of the `ChartTheme` around it. |
+| `referenceLines` | list of lines | Lines across the plot, such as a target. |
+| `version` | `1` | The version of the format. |
+
+A colour is a hex string: `"#RGB"`, `"#RRGGBB"`, or with the opacity last,
+`"#RGBA"` and `"#RRGGBBAA"`.
+
+### Series
+
+Every series has a `type`. All but a gauge have `data`.
+
+| `type` | A row of `data` | Properties of its own |
+|---|---|---|
+| `line` | `[x, y]` | `curve`, `width`, `dash`, `points` |
+| `area` | `[x, y]` or `[x, low, high]` | `curve`, `width`, `dash`, `points` |
+| `bar` | `[x, y]` or `[x, low, high]` | |
+| `scatter` | `[x, y]` or `[x, y, size]` | |
+| `candlestick` | `[x, open, high, low, close]` | `style`, `upColor`, `downColor` |
+| `heatmap` | a list of numbers for each row of cells | `rows`, `steps`, `min`, `max`, `colors` |
+| `calendar` | `[date, value]` | `weekStart`, `steps`, `min`, `max`, `colors` |
+| `pie` | `[name, value]` | `hole` |
+| `radar` | `[name, value]` | `fill` |
+| `rose` | `[name, value]` | |
+| `gauge` | none: it has a `value` | `zones`, `needle` |
+
+Where a row starts with an x or a name, `data` may be plain numbers instead,
+one for each position: `[12, 15, 9]`. A `null` among them leaves a gap. All
+values of one series are written the same way, as rows or as numbers.
+
+Lines, areas, bars, scatter plots and candlesticks can share a chart, and so
+can radar and rose series. A pie, a heatmap and a calendar are the only
+series of their chart. Several gauges make rings around one centre.
+
+The other properties of a series:
+
+| Property | Value | |
+|---|---|---|
+| `name` | string | The name in the legend and the tooltip. |
+| `color` | colour | Left out, the series takes the next colour of the palette. Not for a pie, whose slices take `colors` of the chart, or a candlestick. |
+| `axis` | `"y"`, `"y2"` | The value axis the series is measured on. |
+| `labels` | boolean | Each value is written at its mark. A pie writes the share of each slice beside it. |
+| `curve` | `"linear"`, `"smooth"`, `"step"` | How a line or an area joins its points. |
+| `width` | number | The width of a line. Default 2. |
+| `dash` | boolean | The line is dashed. |
+| `points` | boolean | The line has a dot on each point. |
+| `style` | `"filled"`, `"hollow"`, `"ohlc"` | How a candlestick is drawn. |
+| `upColor`, `downColor` | colour | The colours of a candlestick that closes at or above its open, and below it. |
+| `rows` | list of strings | The names of the rows of a heatmap. |
+| `steps` | 2 to 12 | The values of a heatmap or a calendar fall into this many bands of colour, which the legend lists. |
+| `min`, `max` | number | The values the first and the last colour of a heatmap or a calendar stand for. |
+| `colors` | list of colours | The colours of a heatmap or a calendar, from its lowest value to its highest. |
+| `weekStart` | `"monday"`, `"sunday"` | The first day of a week of a calendar. |
+| `hole` | 0 to 0.9 | The hole of a doughnut, as a fraction of the radius. |
+| `fill` | boolean | The shape of a radar series is filled. Default true. |
+| `value` | number | The number a gauge shows. |
+| `zones` | list of `{"from", "to", "color"}` | Coloured arcs along the scale of a gauge. |
+| `needle` | boolean | A gauge points at its value with a needle. A gauge with zones always does. |
+
+A property that does not belong to the type of its series is a problem, and
+the message names the types it belongs to.
+
+### Positions along x
+
+How x is read follows from the data, unless `x.type` says it:
+
+- With `categories`, the positions are those names. A row may name its
+  category, `["Q2", 15]`, or give its place counted from 0.
+- Rows whose x values are names make categories of them, in the order they
+  first appear. Among names, and on an axis whose `x.type` is `"category"`, a
+  number is a name too: `[2020, 5]` is the category "2020".
+- Rows whose x values are all dates make a time axis. A date is a string
+  such as `"2026-03-01"` or `"2026-03-01T14:30:00Z"`. One without a zone is
+  local time. On a time axis a number is milliseconds since 1970.
+- Plain numbers in a chart that has a bar make categories numbered from 1.
+- Anything else is a linear axis.
+
+Rows may come in any order; a series is sorted by x.
+
+### Axes
+
+`x`, `y` and `y2` are objects with the same properties.
+
+| Property | Value | |
+|---|---|---|
+| `type` | `"linear"`, `"log"`, `"time"`, `"category"` | How values are spaced. A value axis is linear or log. |
+| `title` | string | Written beside the axis. |
+| `min`, `max` | number, or a date on a time axis | The ends of the axis. Left out, the axis fits the data; an axis under bars or areas starts at zero. Not for a category axis. |
+| `prefix`, `suffix` | string | Written before and after every value: `"$"`, `"%"`, `" km"`. |
+| `reversed` | boolean | The values run the other way. |
+| `show` | boolean | The axis and its labels are drawn. Default true. |
+
+The prefix and suffix of `y` are written wherever a value is: on the axis,
+in the tooltip, in data labels, in the middle of a gauge and beside the
+slices of a pie.
+
+Charts on a circle read part of `y` and have no `x`:
+
+- A gauge runs from `y.min` to `y.max`, by default from 0 to 100. One end
+  alone leaves the other at its default.
+- A radar or rose chart takes its ends from `y.min` and `y.max`, and fits
+  the data otherwise.
+- A pie reads the prefix and suffix.
+
+### Reference lines
+
+A line has a `y` and lies across the plot at that value, or an `x` and
+stands at that position: a number, a category or a date.
+
+| Property | Value | |
+|---|---|---|
+| `y` or `x` | number, or for `x` a name or a date | Where the line is. |
+| `label` | string | A short text at the line. |
+| `color` | colour | |
+| `dash` | boolean | Default true. |
+| `axis` | `"y"`, `"y2"` | The value axis a horizontal line is measured on. |
+
+## Examples
+
+Bars and a line on two value axes, with a bar from a low to a high value:
+
+```json
+{
+  "title": "Rain and temperature",
+  "categories": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  "y": {"title": "Temperature", "suffix": "°"},
+  "y2": {"suffix": " mm", "min": 0, "max": 10},
+  "series": [
+    {"type": "bar", "name": "Rain", "axis": "y2", "data": [2, 0, 5, 8, 1]},
+    {"type": "bar", "name": "Min to max",
+     "data": [["Mon", 11, 19], ["Tue", 12, 21], ["Wed", 9, 17], ["Thu", 8, 15], ["Fri", 10, 18]]},
+    {"type": "line", "name": "Mean", "curve": "smooth", "points": true,
+     "data": [15, 16.5, 13, 11.5, 14]}
+  ],
+  "referenceLines": [{"y": 6, "axis": "y2", "label": "Heavy rain"}]
+}
+```
+
+A time series that can be panned and zoomed, with a line at a day:
+
+```json
+{
+  "title": "Visitors",
+  "zoom": true,
+  "series": [
+    {"type": "area", "name": "Visitors", "curve": "smooth",
+     "data": [["2026-03-01", 120], ["2026-03-02", 180], ["2026-03-03", 160],
+              ["2026-03-04", 240], ["2026-03-05", 210], ["2026-03-06", 300]]}
+  ],
+  "referenceLines": [{"x": "2026-03-05", "label": "Launch"}]
+}
+```
+
+Stacked bars that lie, with their values written in them:
+
+```json
+{
+  "title": "Sales by channel",
+  "categories": ["Q1", "Q2", "Q3", "Q4"],
+  "stacked": true,
+  "horizontal": true,
+  "series": [
+    {"type": "bar", "name": "Online", "data": [5, 7, 8, 11], "labels": true},
+    {"type": "bar", "name": "Retail", "data": [4, 4, 5, 6], "labels": true}
+  ]
+}
+```
+
+A scatter plot whose third value is the size of each bubble:
+
+```json
+{
+  "x": {"title": "Height", "suffix": " cm"},
+  "y": {"suffix": " kg"},
+  "series": [
+    {"type": "scatter", "name": "Group A",
+     "data": [[160, 55, 3], [165, 62, 8], [170, 68, 5], [175, 72, 12]]}
+  ]
+}
+```
+
+Candlesticks:
+
+```json
+{
+  "y": {"prefix": "$"},
+  "series": [
+    {"type": "candlestick", "name": "ACME", "style": "hollow",
+     "data": [["2026-03-02", 10, 12, 9.5, 11.5], ["2026-03-03", 11.5, 12.5, 11, 11.2],
+              ["2026-03-04", 11.2, 11.8, 10.2, 10.5], ["2026-03-05", 10.5, 11.9, 10.4, 11.7]]}
+  ]
+}
+```
+
+A doughnut with the share of each slice beside it:
+
+```json
+{
+  "title": "Spending",
+  "y": {"prefix": "€"},
+  "series": [
+    {"type": "pie", "hole": 0.6, "labels": true,
+     "data": [["Rent", 1200], ["Food", 640], ["Travel", 310], ["Savings", 520]]}
+  ]
+}
+```
+
+A radar chart of two series:
+
+```json
+{
+  "categories": ["Speed", "Range", "Comfort", "Price", "Safety"],
+  "y": {"min": 0, "max": 10},
+  "series": [
+    {"type": "radar", "name": "Model A", "data": [8, 6, 7, 4, 9]},
+    {"type": "radar", "name": "Model B", "fill": false, "data": [5, 9, 6, 8, 6]}
+  ]
+}
+```
+
+A rose chart:
+
+```json
+{
+  "y": {"suffix": " mm"},
+  "categories": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
+  "series": [{"type": "rose", "name": "Rain", "data": [78, 62, 55, 41, 48, 36]}]
+}
+```
+
+A gauge is a ring with its value in the middle:
+
+```json
+{
+  "title": "CPU load",
+  "y": {"suffix": "%"},
+  "series": [{"type": "gauge", "name": "Load", "value": 72}]
+}
+```
+
+With zones it is a dial with a needle:
+
+```json
+{
+  "y": {"min": 10, "max": 30, "suffix": " °C"},
+  "series": [
+    {"type": "gauge", "name": "Target", "value": 21,
+     "zones": [{"from": 10, "to": 18, "color": "#4E79A7"},
+               {"from": 18, "to": 24, "color": "#59A14F"},
+               {"from": 24, "to": 30, "color": "#E15759"}]}
+  ]
+}
+```
+
+Several gauges are rings:
+
+```json
+{
+  "y": {"suffix": "%"},
+  "series": [
+    {"type": "gauge", "name": "Stand", "value": 45},
+    {"type": "gauge", "name": "Exercise", "value": 64},
+    {"type": "gauge", "name": "Move", "value": 82}
+  ]
+}
+```
+
+A heatmap has a list of numbers for each of its rows, and `categories` name
+its columns:
+
+```json
+{
+  "categories": ["6:00", "12:00", "18:00"],
+  "series": [
+    {"type": "heatmap", "name": "Visits", "rows": ["Mon", "Tue"], "steps": 4, "labels": true,
+     "data": [[4, 62, 55], [6, 70, 60]]}
+  ]
+}
+```
+
+A calendar lays days out in weeks. A day that is not listed counts as 0:
+
+```json
+{
+  "title": "Commits",
+  "series": [
+    {"type": "calendar", "name": "Commits", "steps": 4, "color": "#2E7D32",
+     "data": [["2026-01-05", 3], ["2026-01-06", 5], ["2026-02-10", 8], ["2026-03-31", 2]]}
+  ]
+}
+```
+
+## What the widget adds
+
+A `JsonChart` puts around the series what a chart usually has, so a
+description stays short:
+
+- Axes with ticks, and labels that turn on a crowded category axis.
+- A tooltip with the values under the pointer, written with their prefix
+  and suffix. A single gauge has none: its value is in its middle.
+- A legend when there is more than one named series or slice, or when a
+  heatmap or a calendar has `steps`.
+- The title above the chart, and the description as its label for a screen
+  reader.
+- An animation that draws the series in.
+- The colours and text styles of the `ChartTheme` around it, as any
+  plot_twist chart takes them.
+
+Like a chart, it fills the space it is given. A calendar is the exception
+where the height is free, as in a list: its days are squares, so its height
+follows from its width. Where the height decides the size of a day, or the
+weeks are few, the weeks stand at the start of the chart and the rest of its
+width stays empty.
+
+Pass a `controller` to observe or move the chart from outside, as with a
+`Chart`.
+
+## Limits
+
+- A description is data. It has no widgets as tooltips or markers, no
+  callbacks and no series of your own. For those, write the chart with the
+  widgets: a `JsonChart` builds nothing else.
+- A new description is a new chart. Values do not move from one description
+  to the next, and a zoomed chart starts at its full range again.
+- Pan and zoom are along x, in a chart with x and y axes.
+- Numbers are written as the axis writes them, with the prefix and suffix.
+  There are no number formats and no locale.
+- A calendar has a value for a day. Write its dates without a time.
+- A number may reach 1e21 on either side of zero, and a date lies in the
+  years 1 to 9999. One beyond that is a problem `ChartSpec.check` lists.
+
+## What was checked
+
+The tests of the package read sixteen sample descriptions that between them
+use every property of the format, match them against both schemas with a
+small validator, and draw each one at three sizes. The examples and the
+messages on this page are run by `test/json_doc_test.dart`.
+
+`test/json_chart_fuzz_test.dart` damages the samples at random: it removes,
+replaces, repeats and misplaces their parts. Each result is either refused
+with reasons or drawn, at three sizes down to 120 by 80, with the pointer
+moved over it. 400,000 of them were run before this version was published
+without an exception; the test runs 3,000 each time.
+
+No model service was called while this was made: the schemas were checked
+against the rules above, not by sending them.

@@ -834,6 +834,68 @@ void main() {
     expect(ChartData.calendarDay(hit.x, hit.y.round()), DateTime.utc(2026, 3));
   });
 
+  testWidgets('charts from JSON: the description is drawn, and its problems are lines', (
+    WidgetTester tester,
+  ) async {
+    // The first JSON block of the section.
+    final String readme = File('README.md').readAsStringSync();
+    final String section = readme.substring(readme.indexOf('## Charts from JSON'));
+    Object answer = RegExp(r'```json\n(.*?)```', dotAll: true).firstMatch(section)![1]!;
+    String? sent;
+    void reply(String text) => sent = text;
+
+    await tester.pumpWidget(
+      host(
+        Center(
+          child:
+              // `answer` is the JSON above: a string, or the map it decodes to.
+              SizedBox(height: 280, child: JsonChart(answer)),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(JsonChart)), const Size(400, 280));
+    expect(find.byType(BarSeries), findsNWidgets(2));
+    expect(find.byType(ChartReferenceLine), findsOneWidget);
+    expect(find.text('Revenue by quarter'), findsOneWidget);
+    expect(find.text(r'$10m'), findsOneWidget);
+
+    void check() {
+      final List<ChartSpecError> errors = ChartSpec.check(answer);
+      if (errors.isNotEmpty) {
+        // One line for each problem, to send back to the model that wrote it.
+        reply('This chart cannot be drawn:\n${errors.join('\n')}');
+      }
+    }
+
+    check();
+    expect(sent, isNull);
+    // The two messages the section quotes.
+    answer = (answer as String)
+        .replaceFirst('"categories"', '"categorys"')
+        .replaceFirst('[12, 15, 14, 19]', '[12, "15", 14, 19]');
+    check();
+    expect(sent!.split('\n'), <String>[
+      'This chart cannot be drawn:',
+      'categorys: unknown property; did you mean "categories"?',
+      'series[1].data[1]: expected a number or null, got the string "15"',
+    ]);
+    for (final String line in sent!.split('\n').skip(1)) {
+      expect(section, contains('`$line`'));
+    }
+    // The types the section lists are the types of the format.
+    final Map<String, Object?> series =
+        (ChartSpec.schema['properties']! as Map<String, Object?>)['series']!
+            as Map<String, Object?>;
+    final Object? types =
+        (((series['items']! as Map<String, Object?>)['properties']!
+                as Map<String, Object?>)['type']!
+            as Map<String, Object?>)['enum'];
+    final String listed = RegExp(r'eleven types: (.*?)\.', dotAll: true).firstMatch(section)![1]!;
+    expect(RegExp(r'`(\w+)`').allMatches(listed).map((RegExpMatch m) => m[1]), types);
+  });
+
   test('the README shows the code that is tested here', () {
     // Ignores layout: white space, and the commas the formatter adds and removes.
     String normalise(String s) =>
@@ -843,7 +905,7 @@ void main() {
       r'```dart\n(.*?)```',
       dotAll: true,
     ).allMatches(File('README.md').readAsStringSync());
-    expect(samples.length, 12);
+    expect(samples.length, 14);
     final List<String> untested = <String>[
       for (final RegExpMatch sample in samples)
         for (final String line in sample[1]!.split('\n'))

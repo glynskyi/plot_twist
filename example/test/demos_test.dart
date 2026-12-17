@@ -14,6 +14,7 @@ import 'package:plot_twist_example/demos/a26_candlesticks.dart';
 import 'package:plot_twist_example/demos/a27_dials.dart';
 import 'package:plot_twist_example/demos/a28_axis_labels.dart';
 import 'package:plot_twist_example/demos/a29_heatmaps.dart';
+import 'package:plot_twist_example/demos/a30_json_chart.dart';
 import 'package:plot_twist_example/main.dart';
 import 'package:plot_twist_example/shared/fake.dart';
 import 'package:plot_twist_example/shared/ui.dart';
@@ -32,6 +33,14 @@ Future<void> _loadFonts() async {
   final FontLoader icons = FontLoader('MaterialIcons')..addFont(read('MaterialIcons-Regular.otf'));
   await roboto.load();
   await icons.load();
+  // The JSON of A30 is set in the platform's fixed-width font. Where this one is at hand, the
+  // screenshot shows it; elsewhere the test font draws boxes, which the checks do not look at.
+  final File mono = File('/System/Library/Fonts/SFNSMono.ttf');
+  if (mono.existsSync()) {
+    await (FontLoader(
+      'monospace',
+    )..addFont(Future<ByteData>.value(ByteData.sublistView(mono.readAsBytesSync())))).load();
+  }
 }
 
 void main() {
@@ -601,6 +610,83 @@ void main() {
     );
     expect(view.size.width, lessThan(5000));
     expect(boxes, inInclusiveRange(view.size.width * 0.9, view.size.width));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('A30: every preset is drawn; a description with mistakes lists them and the chart '
+      'stays; a repaired one is drawn', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(2000, 1400);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(colorSchemeSeed: const Color(0xFF3F6FB5), fontFamily: 'Roboto'),
+        home: const Scaffold(
+          body: Padding(padding: EdgeInsets.all(16), child: JsonChartDemo()),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    Future<void> choose(String preset) async {
+      await tester.tap(find.widgetWithText(ActionChip, preset));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull, reason: preset);
+    }
+
+    // The first preset: two series of bars, a target line and a legend.
+    expect(find.byType(BarSeries), findsNWidgets(2));
+    expect(find.byType(ChartReferenceLine), findsOneWidget);
+    expect(find.byType(ChartLegend), findsOneWidget);
+    expect(find.text('ChartSpec.check found no problems.'), findsOneWidget);
+
+    await choose('Two axes');
+    expect(find.byType(LineSeries), findsOneWidget);
+    expect(tester.widget<Chart>(find.byType(Chart)).yScales, hasLength(1));
+    await choose('Doughnut');
+    expect(find.byType(PieSeries), findsOneWidget);
+    await choose('Dial');
+    expect(find.byType(ChartNeedle), findsOneWidget);
+    expect(find.text('27 °C'), findsOneWidget);
+
+    // Three mistakes, each with its place. The dial stays.
+    await choose('With mistakes');
+    expect(find.byType(ChartNeedle), findsOneWidget);
+    final String problems = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((Text text) => text.data ?? '')
+        .firstWhere((String text) => text.startsWith('categorys'));
+    expect(problems.split('\n'), <Matcher>[
+      equals('categorys: unknown property; did you mean "categories"?'),
+      startsWith('series[0].type: expected one of "line", "area", "bar"'),
+      equals('series[1].data[1]: expected a number or null, got the string "15"'),
+    ]);
+
+    // Repaired by hand, as a model would with these three lines.
+    final String repaired = tester
+        .widget<TextField>(find.byType(TextField))
+        .controller!
+        .text
+        .replaceFirst('categorys', 'categories')
+        .replaceFirst('"bars"', '"bar"')
+        .replaceFirst('"15"', '15');
+    await tester.enterText(find.byType(TextField), repaired);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('ChartSpec.check found no problems.'), findsOneWidget);
+    expect(find.byType(ChartNeedle), findsNothing);
+    expect(find.byType(BarSeries), findsOneWidget);
+    expect(find.byType(LineSeries), findsOneWidget);
+    expect(find.text('Q3'), findsOneWidget);
+
+    // Text that is no JSON yet, as while it is being typed, changes nothing.
+    await tester.enterText(find.byType(TextField), '{"series": [');
+    await tester.pump();
+    expect(find.byType(BarSeries), findsOneWidget);
+    expect(find.textContaining('not valid JSON'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());

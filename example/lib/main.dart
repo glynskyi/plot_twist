@@ -30,6 +30,7 @@ import 'demos/a26_candlesticks.dart';
 import 'demos/a27_dials.dart';
 import 'demos/a28_axis_labels.dart';
 import 'demos/a29_heatmaps.dart';
+import 'demos/a30_json_chart.dart';
 import 'shared/ui.dart';
 
 /// One demo per aspect a chart package has to get right.
@@ -238,6 +239,14 @@ final List<Demo> demos = <Demo>[
         'labels and a tooltip.',
     'a29_heatmaps.dart',
     (_) => const HeatmapsDemo(),
+  ),
+  Demo(
+    'A30',
+    'A chart from JSON',
+    'A chart described as JSON, as a language model or a server writes it. Change the text: '
+        'the chart follows, and mistakes are listed.',
+    'a30_json_chart.dart',
+    (_) => const JsonChartDemo(),
   ),
 ];
 

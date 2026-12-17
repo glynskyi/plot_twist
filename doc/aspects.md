@@ -1,4 +1,4 @@
-# The 29 aspects
+# The 30 aspects
 
 This is the list of things a Flutter chart library is judged on, why each one
 matters, and how plot_twist meets it. Each aspect has one demo in
@@ -34,6 +34,13 @@ come from open requests in the issue tracker of a widely used Flutter chart
 package. A29 is a heatmap, which was missing from the built-in series; its
 reasons, like those of A26, are not from an issue tracker. Both are "should".
 
+A30 was added with version 0.6.0. It is not a kind of chart but a way to
+make one: from a description in JSON that a language model or a server
+writes. Its reasons come from pub.dev, where packages that let a language
+model or a server describe a user interface had tens of thousands of
+downloads a month in December 2026, and not from an issue tracker. It is a
+"nice to have".
+
 ## What "easy" means here
 
 A demo counts as proof only if it follows three rules, which a test in
@@ -46,7 +53,7 @@ A demo counts as proof only if it follows three rules, which a test in
 3. It has at most 120 lines that are neither blank nor comments, after
    `dart format` at 100 columns.
 
-The 29 demos have 2,531 such lines in total, 87 on average.
+The 30 demos have 2,650 such lines in total, 88 on average.
 
 ## Summary
 
@@ -81,6 +88,7 @@ The 29 demos have 2,531 such lines in total, 87 on average.
 | A27 | Dials, rings and a rose chart | should | `a27_dials.dart` | 113 | `ChartPolarZones`, `ChartPolarDrag`, `RadialBarSeries.value`, `RoseSeries` |
 | A28 | Axis labels that fit | should | `a28_axis_labels.dart` | 79 | `ChartAxis.labelFit`, `ChartLabelFit`, `ChartAxis.labelRotation` |
 | A29 | Heatmaps | should | `a29_heatmaps.dart` | 108 | `HeatmapSeries`, `ChartData.fromColumns`, `ChartData.calendar` |
+| A30 | A chart from JSON | nice | `a30_json_chart.dart` | 119 | `JsonChart`, `ChartSpec`, `ChartSpecError` |
 
 ---
 
@@ -924,20 +932,72 @@ with the months on the axis and a tooltip that names the day.
 
 ---
 
+## A30. A chart from JSON
+
+**What it is.** A chart that is described as data instead of written as
+widgets. A language model answers a question with it, a server sends it, a
+file holds it. The app draws what the description says, and when the
+description is wrong it can say what is wrong with it.
+
+**Why it matters.**
+
+- An app that lets a model answer with user interface needs everything the
+  model may show as data with a schema. A chart is what an answer about
+  numbers asks for.
+- The widgets of a chart package take closures, controllers and objects, and
+  none of those can be written as JSON. Without a format that belongs to the
+  package, every app writes its own mapping from JSON to chart widgets, and
+  its own checks.
+- A model makes the mistakes a compiler would catch: a misspelt property, a
+  string where a number belongs, a property of another kind of chart. A
+  chart that skips what it does not understand shows a wrong picture, and
+  one that throws shows an error screen. Neither tells the model what to
+  change.
+
+**In plot_twist.** `JsonChart(source)` draws a description, and `ChartSpec`
+reads and checks one.
+
+- A description is one object. Its `series` say what is drawn, in eleven
+  types that cover the built-in series, and everything else has a default.
+  Positions may be numbers, names or dates, and the axis follows from them.
+- `ChartSpec.schema` is the JSON Schema of the format with a description of
+  every property, for the model. It is built from the tables the reader
+  uses, so the two agree. `ChartSpec.strictSchema` is the same format with
+  every property required, for a mode that asks for that.
+- `ChartSpec.check` returns every problem it finds, not the first: the path
+  to the place, what was expected and what was there. A name the format
+  does not have is a problem, with the name that was probably meant.
+- The widget builds the public widgets of the package and nothing else: a
+  `Chart` or a `PolarChart` with the series and layers of the other demos.
+  It never throws for a description; it shows the problems in the place of
+  the chart, or what an `errorBuilder` returns.
+- It reads a description again only when the content differs, so a parent
+  may decode its JSON on every build.
+
+[charts_from_json.md](charts_from_json.md) documents the format.
+
+**Demo.** The JSON in an editor and the chart it describes beside it. Four
+descriptions can be loaded: bars with a target line, bars and a line on two
+value axes, a doughnut and a dial. A fifth has three mistakes, which are
+listed under the editor while the last chart stays. Any change to the text
+is drawn as soon as it is a description again.
+
+---
+
 ## How the demos were checked
 
 - **Automated.** `example/test/demos_test.dart` runs every demo with a real
   font: it builds it, hovers, drags, scrolls the wheel, disposes it, and fails
   on any exception. It also writes a screenshot of each demo to
-  `example/build/screenshots/`. A18, A19, A21 and A26 to A29 have a test of
+  `example/build/screenshots/`. A18, A19, A21 and A26 to A30 have a test of
   their own for what their descriptions claim.
 - **By hand.** Every demo was driven in Chrome on the web build: each
   behavior its description names was tried and seen to work.
 - **Package tests.** The mechanisms behind the demos have their own tests in
   `test/`: no widget builds during a pan, axis layout, the gesture matrix
   (list, page view, wheel, trackpad, pinch, fling), tooltips, linked charts,
-  data reduction, candlesticks, axis labels that fit, heatmaps and the
-  README's code.
+  data reduction, candlesticks, axis labels that fit, heatmaps, charts from
+  JSON and the README's code.
 - **On a phone.** A10, A15 and A26 ran on a Pixel 6a for their frame times,
   driven by simulated input.
 - **Not done.** No demo was tried with a screen reader.

@@ -1,3 +1,60 @@
+## 0.6.0
+
+A chart can be drawn from a description in JSON, as a language model or a
+server writes it, with a JSON Schema of the format and a check that says
+what is wrong with a description.
+
+### New
+
+- `JsonChart(source)`: draws the chart a description says. `source` is a
+  JSON string, the map it decodes to or a `ChartSpec`. The widget builds a
+  `Chart` or a `PolarChart` with the built-in series, axes, a legend, a
+  tooltip, a title and an appear animation, in the colours of the
+  `ChartTheme` around it. It never throws for a description: one that
+  cannot be drawn shows its problems in place of the chart, or what
+  `errorBuilder` returns. A description is read again only when its content
+  differs, so a parent may decode its JSON on every build.
+- The format is one object. Its `series` are of the types `line`, `area`,
+  `bar`, `scatter`, `candlestick`, `heatmap`, `calendar`, `pie`, `radar`,
+  `rose` and `gauge`, and everything else has a default: `categories`, the
+  axes `x`, `y` and `y2` with `type`, `title`, `min`, `max`, `prefix`,
+  `suffix`, `reversed` and `show`, and `title`, `description`, `stacked`,
+  `horizontal`, `legend`, `tooltip`, `zoom`, `grid`, `animate`, `colors` and
+  `referenceLines`. Positions along x are numbers, names or dates, and the
+  axis follows from them. `doc/charts_from_json.md` documents it with an
+  example of each chart.
+- `ChartSpec.check(source)`: everything that is wrong with a description, as
+  a list of `ChartSpecError`, each with the `path` to its place and a
+  `message` that says what was expected:
+  `series[1].data[1]: expected a number or null, got the string "15"`. A
+  property the format does not have is a problem, with the name that was
+  probably meant: `categorys: unknown property; did you mean "categories"?`
+  A string may be wrapped in a Markdown code fence, and a property that is
+  `null` counts as left out. A number beyond 1e21 and a date outside the
+  years 1 to 9999 are problems too.
+- `ChartSpec.parse(source)` and `ChartSpec.tryParse(source)`: read a
+  description once, to pass to a `JsonChart` later. `parse` throws a
+  `ChartSpecException`, a `FormatException` with the list of `errors`.
+- `ChartSpec.schema`: the JSON Schema of the format as a map, with a
+  description of every property, to give a language model as the schema of
+  a tool. Only `series` is required. `ChartSpec.strictSchema` is the same
+  format with every property required and `null` for one that is left out,
+  for a mode that holds a model to the schema.
+
+### Changed
+
+- A label of a `ChartLegend` that is wider than the legend ends in an
+  ellipsis instead of being drawn past its edge. A legend in a slot narrower
+  than its dot draws nothing.
+- The default tooltip shortens a name that is wider than the plot. The value
+  stays whole.
+
+### Gallery
+
+- A30, "A chart from JSON", is new: the JSON in an editor with the chart it
+  describes beside it, four descriptions to load, and one with three
+  mistakes, which are listed while the last chart stays.
+
 ## 0.5.2
 
 No code changes.

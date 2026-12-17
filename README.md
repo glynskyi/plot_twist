@@ -6,7 +6,7 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/glynskyi/plot_twist/blob/main/LICENSE)
 
 Composable charts for Flutter. **[Try the live gallery](https://glynskyi.github.io/plot_twist/)**:
-29 demos, each one small file.
+30 demos, each one small file.
 
 <table>
 <tr>
@@ -36,7 +36,8 @@ Each picture opens its demo in the gallery. Other demos show
 [linked charts](https://glynskyi.github.io/plot_twist/#/a16),
 [a custom series](https://glynskyi.github.io/plot_twist/#/a8),
 [progress rings](https://glynskyi.github.io/plot_twist/#/a27),
-[axis labels that turn when they have no room](https://glynskyi.github.io/plot_twist/#/a28)
+[axis labels that turn when they have no room](https://glynskyi.github.io/plot_twist/#/a28),
+[a chart drawn from JSON](https://glynskyi.github.io/plot_twist/#/a30)
 and [500 sparklines in a list](https://glynskyi.github.io/plot_twist/#/a24).
 
 A plot_twist chart is a `Stack` in data space. Series, grids, axes, tooltips
@@ -66,6 +67,9 @@ instead of forking the library.
   gauge can be a dial that the user turns.
 - Linear, log, time and band scales, or your own transform. A time scale
   draws a time series with ticks that follow the calendar.
+- Charts from JSON: a `JsonChart` draws a chart that a language model or a
+  server describes, with a JSON Schema to give the model and a check whose
+  messages the model can act on (see [Charts from JSON](#charts-from-json)).
 - Large datasets: a million-point line pans and zooms without a missed frame
   on a Mac (see [Performance](#performance)).
 - Real-time data and lazily loaded history: a streaming chart follows its
@@ -84,7 +88,7 @@ To hear about new versions, watch the repository's releases on GitHub
 
 ```yaml
 dependencies:
-  plot_twist: ^0.5.0
+  plot_twist: ^0.6.0
 ```
 
 ```dart
@@ -614,6 +618,58 @@ Chart(
 `ChartData.calendarDay(hit.x, hit.y.round())` is the day of a cell, for a
 tooltip.
 
+## Charts from JSON
+
+A `JsonChart` draws a chart from a description in JSON: what a language
+model, a server or a file can write. It builds the same series and layers
+you would write by hand.
+
+```json
+{
+  "title": "Revenue by quarter",
+  "categories": ["Q1", "Q2", "Q3", "Q4"],
+  "y": {"prefix": "$", "suffix": "m"},
+  "series": [
+    {"type": "bar", "name": "2025", "data": [9, 11, 12, 15]},
+    {"type": "bar", "name": "2026", "data": [12, 15, 14, 19]}
+  ],
+  "referenceLines": [{"y": 16, "label": "Target"}]
+}
+```
+
+```dart
+// `answer` is the JSON above: a string, or the map it decodes to.
+SizedBox(height: 280, child: JsonChart(answer))
+```
+
+<a href="https://glynskyi.github.io/plot_twist/#/a30"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/doc/screenshots/a30.png" width="720" alt="The JSON above in an editor, and beside it the bar chart it describes, with a legend, a target line and a tooltip"></a>
+
+- A description has `series` of eleven types: `line`, `area`, `bar`,
+  `scatter`, `candlestick`, `heatmap`, `calendar`, `pie`, `radar`, `rose`
+  and `gauge`. Everything else has a default: axes, a legend, a tooltip, a
+  title, stacking, a second value axis, reference lines, colours.
+- `ChartSpec.schema` is the JSON Schema of the format, with a description of
+  every property, to give a model as the schema of a tool.
+  `ChartSpec.strictSchema` is the same format for a mode that wants every
+  property required.
+- `ChartSpec.check` returns what is wrong with a description, each problem
+  with its place: `categorys: unknown property; did you mean "categories"?`
+  or `series[1].data[1]: expected a number or null, got the string "15"`.
+- A `JsonChart` never throws for a description. It shows the problems in
+  place of the chart, or what its `errorBuilder` returns.
+
+```dart
+final List<ChartSpecError> errors = ChartSpec.check(answer);
+if (errors.isNotEmpty) {
+  // One line for each problem, to send back to the model that wrote it.
+  reply('This chart cannot be drawn:\n${errors.join('\n')}');
+}
+```
+
+[doc/charts_from_json.md](doc/charts_from_json.md) has the whole format with
+an example of each chart, the steps for a language model, and a catalog item
+for [GenUI](https://pub.dev/packages/genui).
+
 ## Performance
 
 These numbers come from `example/test_driver/perf_test.dart`, run in profile
@@ -681,7 +737,7 @@ and a test fails if any demo goes over 120 lines.
 | A12 | Crosshair as shared state | 94 | A27 | Dials, rings and a rose chart | 113 |
 | A13 | Auto-fit Y | 61 | A28 | Axis labels that fit | 79 |
 | A14 | Pluggable scales | 86 | A29 | Heatmaps | 108 |
-| A15 | Live data | 85 | | | |
+| A15 | Live data | 85 | A30 | A chart from JSON | 119 |
 
 ```sh
 cd example
