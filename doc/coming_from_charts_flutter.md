@@ -43,7 +43,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Charts and data
 
-| charts_flutter | plot_twist 0.5 | Notes |
+| charts_flutter | plot_twist 0.6 | Notes |
 |---|---|---|
 | `LineChart`, `BarChart`, `TimeSeriesChart`, `ScatterPlotChart` | `Chart` with `LineSeries`, `BarSeries` or `ScatterSeries` children | |
 | `OrdinalComboChart`, `NumericComboChart`, `customSeriesRenderers` with `rendererIdKey` | several series in one `Chart` | There are no renderer ids: each series is a widget with its own parameters. |
@@ -59,7 +59,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Renderers
 
-| charts_flutter | plot_twist 0.5 | Notes |
+| charts_flutter | plot_twist 0.6 | Notes |
 |---|---|---|
 | `LineRendererConfig(includeArea: true)` | `LineSeries(fillColor:)` or `fillGradient:` | |
 | `LineRendererConfig(stacked: true)` | `ChartData.stacked(layers)` and `LineSeries(baseColumn: 1)` | `stacked` returns a store per layer with its top and its base. |
@@ -77,7 +77,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Axes
 
-| charts_flutter | plot_twist 0.5 | Notes |
+| charts_flutter | plot_twist 0.6 | Notes |
 |---|---|---|
 | `domainAxis`, `primaryMeasureAxis` | `Chart(x:, y:)` and a `ChartAxis` in a side slot | An axis measures its labels and sizes its gutter. Without a `ChartAxis` there is no axis. |
 | `secondaryMeasureAxis`, `disjointMeasureAxes`, `measureAxisIdKey` | `Chart(yScales: {'id': …})`, `ChartAxis(scale: 'id')`, `yScale: 'id'` on the series | |
@@ -96,7 +96,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Behaviors and selection
 
-| charts_flutter | plot_twist 0.5 | Notes |
+| charts_flutter | plot_twist 0.6 | Notes |
 |---|---|---|
 | `PanAndZoomBehavior`, `PanBehavior` | `ChartPanZoom()` | `zoomX: false` pans only; `panY` and `zoomY` add the other axis. |
 | `SelectNearest`, `LinePointHighlighter`, `DomainHighlighter` | `ChartCrosshair()` | Hover, long press or `tap: true` set the focus. `mode` picks the points at an x, at a y, or the single nearest point. |

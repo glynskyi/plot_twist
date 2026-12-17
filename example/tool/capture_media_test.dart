@@ -34,6 +34,14 @@ Future<void> _loadFonts() async {
         ..addFont(read('Roboto-Bold.ttf')))
       .load();
   await (FontLoader('MaterialIcons')..addFont(read('MaterialIcons-Regular.otf'))).load();
+  // A30's editor is in a monospace font, which the SDK does not bring: without this
+  // file its text is drawn as boxes.
+  final File mono = File('/System/Library/Fonts/SFNSMono.ttf');
+  if (mono.existsSync()) {
+    await (FontLoader(
+      'monospace',
+    )..addFont(Future<ByteData>.value(ByteData.sublistView(mono.readAsBytesSync())))).load();
+  }
 }
 
 ThemeData _theme(Brightness brightness) => ThemeData(
