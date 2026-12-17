@@ -28,6 +28,8 @@ import 'demos/a24_sparklines.dart';
 import 'demos/a25_export.dart';
 import 'demos/a26_candlesticks.dart';
 import 'demos/a27_dials.dart';
+import 'demos/a28_axis_labels.dart';
+import 'demos/a29_heatmaps.dart';
 import 'shared/ui.dart';
 
 /// One demo per aspect a chart package has to get right.
@@ -220,6 +222,22 @@ final List<Demo> demos = <Demo>[
     'A dial whose needle follows a drag, progress rings from a number each, and a rose chart.',
     'a27_dials.dart',
     (_) => const DialsDemo(),
+  ),
+  Demo(
+    'A28',
+    'Axis labels that fit',
+    'Labels with no room beside each other are turned, stood in rows or cut short. Zoom in '
+        'and they lie level again.',
+    'a28_axis_labels.dart',
+    (_) => const AxisLabelsDemo(),
+  ),
+  Demo(
+    'A29',
+    'Heatmaps',
+    'A week of hours and a year of days, each cell coloured by its value, with a legend, '
+        'labels and a tooltip.',
+    'a29_heatmaps.dart',
+    (_) => const HeatmapsDemo(),
   ),
 ];
 

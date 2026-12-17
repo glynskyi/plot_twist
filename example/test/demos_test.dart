@@ -12,6 +12,8 @@ import 'package:plot_twist_example/demos/a19_transitions.dart';
 import 'package:plot_twist_example/demos/a21_polar.dart';
 import 'package:plot_twist_example/demos/a26_candlesticks.dart';
 import 'package:plot_twist_example/demos/a27_dials.dart';
+import 'package:plot_twist_example/demos/a28_axis_labels.dart';
+import 'package:plot_twist_example/demos/a29_heatmaps.dart';
 import 'package:plot_twist_example/main.dart';
 import 'package:plot_twist_example/shared/fake.dart';
 import 'package:plot_twist_example/shared/ui.dart';
@@ -373,6 +375,162 @@ void main() {
     expect(find.text('Rain, mm: '), findsOneWidget);
     expect(find.text('96'), findsOneWidget);
     expect(chartOf(RoseSeries).series.single.entries, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('A28: hidden by default; turned, in rows or cut short with a fit; level again '
+      'when zoomed in', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(2000, 1400);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(colorSchemeSeed: const Color(0xFF3F6FB5), fontFamily: 'Roboto'),
+        home: const Scaffold(
+          body: Padding(padding: EdgeInsets.all(16), child: AxisLabelsDemo()),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    const List<String> teams = <String>[
+      'Payments', 'Onboarding', 'Notifications', 'Search', 'Checkout', 'Infrastructure', //
+      'Identity', 'Analytics', 'Billing', 'Design system', 'Localisation', 'Docs', //
+    ];
+    // The four panes in order: hidden, turned, in rows, cut short. A label
+    // that is painted can be hit where it stands.
+    bool shown(String team, int pane) =>
+        find.text(team).at(pane).hitTestable().evaluate().isNotEmpty;
+    RenderBox box(String team, int pane) => tester.renderObject(find.text(team).at(pane));
+    bool level(String team, int pane) =>
+        box(team, pane).localToGlobal(Offset.zero).dy ==
+        box(team, pane).localToGlobal(Offset(box(team, pane).size.width, 0)).dy;
+    int count(int pane) => teams.where((String team) => shown(team, pane)).length;
+
+    expect(count(0), inInclusiveRange(4, 8), reason: 'the default hides those that collide');
+    expect(teams.every((String team) => level(team, 0)), isTrue);
+
+    expect(count(1), 12, reason: 'turned, all of them have room');
+    expect(teams.any((String team) => level(team, 1)), isFalse);
+    // The end of a turned label is under its bar.
+    final ChartController turned = ChartScope.of(tester.element(find.byType(BarSeries).at(1)))
+        .controller;
+    final Offset plot = tester.getTopLeft(
+      find.ancestor(of: find.byType(BarSeries).at(1), matching: find.byType(ChartStack)).first,
+    );
+    final RenderBox search = box('Search', 1);
+    expect(
+      search.localToGlobal(Offset(search.size.width, search.size.height / 2)).dx,
+      moreOrLessEquals(plot.dx + turned.view!.x.toPixel(3), epsilon: 0.01),
+    );
+
+    expect(count(2), 12, reason: 'two rows hold all of them');
+    expect(
+      teams.map((String team) => tester.getTopLeft(find.text(team).at(2)).dy).toSet(),
+      hasLength(2),
+    );
+    expect(
+      tester.getTopLeft(find.text('Onboarding').at(2)).dy,
+      greaterThan(tester.getTopLeft(find.text('Payments').at(2)).dy),
+    );
+
+    expect(count(3), 12, reason: 'cut short, each fits under its own bar');
+    final RenderParagraph cut = tester.renderObject(find.text('Infrastructure').at(3));
+    expect(cut.didExceedMaxLines, isTrue);
+    expect(cut.size.width, lessThan(turned.view!.x.lengthToPixels(1)));
+    expect(
+      tester.renderObject<RenderParagraph>(find.text('Docs').at(3)).didExceedMaxLines,
+      isFalse,
+    );
+
+    // Zoomed in on four bars there is room: the turned labels lie level
+    // again, and the axis gives the plot its room back.
+    final double before = turned.view!.size.height;
+    turned.scale(kChartX).jumpTo(-0.5, 3.5);
+    await tester.pump();
+    expect(level('Search', 1), isTrue);
+    expect(shown('Search', 1), isTrue);
+    expect(turned.view!.size.height, greaterThan(before + 20));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('A29: a cell of the week and a day of the year answer the pointer, and the legend '
+      'lists the colours', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(2000, 1400);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(colorSchemeSeed: const Color(0xFF3F6FB5), fontFamily: 'Roboto'),
+        home: const Scaffold(
+          body: Padding(padding: EdgeInsets.all(16), child: HeatmapsDemo()),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    ChartController chartOf(int index) =>
+        ChartScope.of(tester.element(find.byType(HeatmapSeries).at(index))).controller;
+    Offset plotOf(int index) => tester.getTopLeft(
+      find
+          .ancestor(of: find.byType(HeatmapSeries).at(index), matching: find.byType(ChartStack))
+          .first,
+    );
+
+    // The week: 24 rows of seven values, in five bands the legend lists.
+    final ChartController week = chartOf(0);
+    final ChartSeries visits = week.series.single;
+    expect(
+      visits.bounds(),
+      const ChartDataBounds(x: ChartRange(-0.5, 23.5), y: ChartRange(-0.5, 6.5)),
+    );
+    expect(visits.entries, hasLength(5));
+    for (final ChartSeriesEntry entry in visits.entries) {
+      expect(find.text(entry.label!), findsOneWidget, reason: 'the legend');
+    }
+    // Every hour and every day has its label, and the hours lie level.
+    expect(find.text('23:00').hitTestable(), findsOneWidget);
+    expect(find.text('Tue').hitTestable(), findsOneWidget);
+
+    // Pointing at Thursday, 11:00: the cell, its value and its colour.
+    final Offset cell = Offset(week.view!.x.toPixel(11), week.view!.y.toPixel(3));
+    final ChartHit hit = week.hitTest(cell, mode: ChartHitMode.nearest).single;
+    expect((hit.x, hit.y), (11.0, 3.0));
+    expect(hit.value, greaterThan(60));
+    expect(hit.color, visits.entries.last.color, reason: 'the peak is in the top band');
+    final TestPointer mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(plotOf(0) + cell));
+    await tester.pump();
+    expect(find.text('Thu 11:00\n${hit.value.round()} visits'), findsOneWidget);
+    // Monday is the line on top.
+    expect(week.view!.y.toPixel(0), lessThan(week.view!.y.toPixel(6)));
+
+    // The year: 53 weeks from Monday 29 December. Its first day is a Thursday.
+    final ChartController year = chartOf(1);
+    expect(year.series.single.entries, hasLength(4));
+    final ChartRange weeks = year.series.single.bounds()!.x!;
+    expect(
+      DateTime.fromMillisecondsSinceEpoch(weeks.min.round(), isUtc: true),
+      DateTime.utc(2025, 12, 29),
+    );
+    expect(
+      DateTime.fromMillisecondsSinceEpoch(weeks.max.round(), isUtc: true),
+      DateTime.utc(2027, 1, 4),
+    );
+    final double first = weeks.min + ChartData.millisecondsPerWeek / 2;
+    Offset day(int weekday) =>
+        Offset(year.view!.x.toPixel(first), year.view!.y.toPixel(weekday.toDouble()));
+    expect(
+      year.hitTest(day(2), mode: ChartHitMode.nearest, maxDistance: 1),
+      isEmpty,
+      reason: 'Wednesday 31 December',
+    );
+    final ChartHit january = year.hitTest(day(3), mode: ChartHitMode.nearest).single;
+    expect(ChartData.calendarDay(january.x, january.y.round()), DateTime.utc(2026));
+    await tester.sendEventToBinding(mouse.hover(plotOf(1) + day(3)));
+    await tester.pump();
+    expect(find.text('Thu 1 Jan\n${january.value.round()} commits'), findsOneWidget);
+    // The time scale writes the months above the weeks.
+    expect(find.text('Mar'), findsOneWidget);
+    expect(find.text('Dec'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

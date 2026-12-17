@@ -99,8 +99,9 @@ class HeatmapSeries extends StatelessWidget {
   final List<String>? labels;
 
   /// The colours the values are shown in, from the lowest to the highest: a
-  /// value in between gets a colour in between. Defaults to [color], from
-  /// faint to full.
+  /// value in between gets a colour in between. Defaults to two: a tint of
+  /// [color] that is close to the background, light or dark as the chart
+  /// theme is, and [color] itself.
   final List<Color>? colors;
 
   /// The value the first of [colors] stands for; lower values get it too.
@@ -161,9 +162,15 @@ class HeatmapSeries extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<Color> palette = ChartTheme.of(context).palette;
+    final ChartThemeData theme = ChartTheme.of(context);
+    final List<Color> palette = theme.palette;
     final Color base =
         color ?? (palette.isEmpty ? ChartThemeData.defaultPalette.first : palette.first);
+    // The low end fades towards the background: white under dark text, black
+    // under light text. Opaque, so a label on a cell can tell how dark it is.
+    final Color ground = theme.foreground.computeLuminance() > 0.5
+        ? const Color(0xFF000000)
+        : const Color(0xFFFFFFFF);
     return ChartPaint(
       id: id,
       label: label,
@@ -175,7 +182,7 @@ class HeatmapSeries extends StatelessWidget {
         data: data,
         columns: columns,
         labels: labels,
-        colors: colors ?? <Color>[base.withValues(alpha: base.a * 0.12), base],
+        colors: colors ?? <Color>[Color.lerp(base, ground, 0.88)!, base],
         min: min,
         max: max,
         steps: steps,

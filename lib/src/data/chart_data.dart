@@ -90,13 +90,13 @@ class ChartData extends ChangeNotifier {
   /// Lays days out as a calendar: one row per week and one value column per
   /// day of the week, which a `HeatmapSeries` draws as a calendar heatmap.
   ///
-  /// The x of a row is the first day of its week at midnight UTC, in
-  /// milliseconds since the Unix epoch, so the rows are a week apart
-  /// ([millisecondsPerWeek]) and a `ChartScale.time(utc: true)` writes the
-  /// months along them. Column 0 is [firstDayOfWeek], Monday by default.
-  /// Only the calendar date of a key counts: its year, month and day,
-  /// whatever its time of day or its time zone. [calendarDay] gives the day
-  /// of a cell back.
+  /// The x of a row is the middle of its week in UTC, in milliseconds since
+  /// the Unix epoch. The rows are a week apart ([millisecondsPerWeek]), so a
+  /// cell that wide covers its seven days exactly, and a
+  /// `ChartScale.time(utc: true)` writes the months where they begin. Column
+  /// 0 is [firstDayOfWeek], Monday by default. Only the calendar date of a
+  /// key counts: its year, month and day, whatever its time of day or its
+  /// time zone. [calendarDay] gives the day of a cell back.
   ///
   /// The calendar runs from [from] to [to], which default to the earliest
   /// and the latest day in [days]. A day in between that has no value gets
@@ -125,7 +125,7 @@ class ChartData extends ChangeNotifier {
     final int weekday = DateTime.fromMillisecondsSinceEpoch(first * perDay, isUtc: true).weekday;
     final int start = first - (weekday - firstDayOfWeek) % 7;
     for (int week = start; week <= last; week += 7) {
-      data.addRow((week * perDay).toDouble(), <double>[
+      data.addRow(week * perDay + millisecondsPerWeek / 2, <double>[
         for (int day = week; day < week + 7; day++)
           day < first || day > last ? double.nan : byDay[day] ?? missing,
       ]);
@@ -139,8 +139,10 @@ class ChartData extends ChangeNotifier {
 
   /// The day a cell of a [calendar] stands for: [x] is the x of its row and
   /// [column] its value column. The result is in UTC.
-  static DateTime calendarDay(double x, int column) =>
-      DateTime.fromMillisecondsSinceEpoch(x.round(), isUtc: true).add(Duration(days: column));
+  static DateTime calendarDay(double x, int column) => DateTime.fromMillisecondsSinceEpoch(
+    (x - millisecondsPerWeek / 2).round(),
+    isUtc: true,
+  ).add(Duration(days: column));
 
   /// Creates a store from app objects. [more] maps additional value columns.
   static ChartData from<T>(

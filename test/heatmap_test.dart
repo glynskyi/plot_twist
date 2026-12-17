@@ -557,7 +557,8 @@ void main() {
       final ChartData data = ChartData.calendar(january);
       expect(data.valueColumns, 7);
       expect(data.length, 5);
-      expect(data.x(0), DateTime.utc(2025, 12, 29).millisecondsSinceEpoch);
+      // A row stands in the middle of its week: Monday 29 December to Sunday.
+      expect(data.x(0), DateTime.utc(2026, 1, 1, 12).millisecondsSinceEpoch);
       expect(data.x(1) - data.x(0), ChartData.millisecondsPerWeek);
       List<double> week(ChartData data, int row) => <double>[
         for (int column = 0; column < 7; column++) data.value(row, column),
@@ -573,7 +574,7 @@ void main() {
 
       // A week can begin on a Sunday.
       final ChartData sundays = ChartData.calendar(january, firstDayOfWeek: DateTime.sunday);
-      expect(sundays.x(0), DateTime.utc(2025, 12, 28).millisecondsSinceEpoch);
+      expect(sundays.x(0), DateTime.utc(2025, 12, 31, 12).millisecondsSinceEpoch);
       expect(week(sundays, 0).sublist(4), <double>[1, 2, 3]);
       expect(week(sundays, 4), <double>[25, 26, 27, 28, 29, 30, 31]);
 
@@ -629,6 +630,38 @@ void main() {
     expect(day(2, 4), _red.toARGB32(), reason: 'Friday 16 January');
     expect(day(4, 5), _red.toARGB32(), reason: 'Saturday 31 January');
     expect(day(4, 6), _white, reason: 'Sunday 1 February');
+  });
+
+  testWidgets('without colours of its own a heatmap fades its colour into the background', (
+    WidgetTester tester,
+  ) async {
+    Widget chart(Brightness brightness) => ChartTheme(
+      data: ChartThemeData.fallback(brightness: brightness),
+      child: Chart(
+        x: const ChartScale.band(),
+        y: const ChartScale.band(),
+        children: <Widget>[
+          HeatmapSeries(
+            data: ChartData.fromRows(<List<double>>[
+              <double>[0, 10],
+            ]),
+            color: _red,
+            gap: 0,
+          ),
+        ],
+      ),
+    );
+    int Function(int x, int y) pixel = await renderPixels(tester, chart(Brightness.light));
+    int green(int argb) => (argb >> 8) & 0xFF;
+    expect(pixel(200, 75), _red.toARGB32(), reason: 'the highest value');
+    // The lowest is nearly white, and opaque.
+    expect(pixel(200, 225) >> 24, 0xFF);
+    expect(green(pixel(200, 225)), greaterThan(200));
+    // In a dark theme it is nearly black.
+    pixel = await renderPixels(tester, chart(Brightness.dark));
+    expect(pixel(200, 75), _red.toARGB32());
+    expect((pixel(200, 225) >> 16) & 0xFF, lessThan(60));
+    expect(green(pixel(200, 225)), 0);
   });
 
   test('a hit can carry a value that is neither its x nor its y', () {

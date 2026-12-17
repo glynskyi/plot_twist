@@ -201,8 +201,9 @@ final class ShortenLabelFit extends ChartLabelFit {
   /// How many lines the default label may wrap onto.
   final int maxLines;
 
-  /// A label is given this much room even when its tick has less. Labels
-  /// that collide then are hidden.
+  /// The least room a label is worth showing in. Where the ticks are closer
+  /// together than that, only every second label is shown, or every third,
+  /// and so on, and each has the room of the ticks it stands for.
   final double minWidth;
 
   @override
@@ -545,7 +546,12 @@ class RenderChartAxis extends RenderBox
       if (last != null) gap = math.min(gap, (pixel - last).abs());
       last = pixel;
     }
-    final double between = gap - _labelSpacing;
+    double between = gap - _labelSpacing;
+    if (between < fit.minWidth && gap > 0) {
+      // Too little for a label: some will be hidden, so each one that stays
+      // has the ticks of its hidden neighbours to itself.
+      between = ((fit.minWidth + _labelSpacing) / gap).ceil() * gap - _labelSpacing;
+    }
     for (final RenderBox label in labels) {
       final ChartAxisParentData data = _data(label);
       final double? pixel = data._pixel;

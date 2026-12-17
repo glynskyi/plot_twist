@@ -465,20 +465,31 @@ void main() {
   testWidgets('a shortened label is never narrower than minWidth, and the ends stay inside', (
     WidgetTester tester,
   ) async {
-    // 10 pixels a band is less than any label can do with: each gets 32, and
-    // those that collide are hidden.
+    // 10 pixels a band is less than a label can do with. Four bands, less
+    // the spacing, is the least that is 32 or more: every fourth label is
+    // shown, in the room of four.
     final List<String> names = _names(40);
     await tester.pumpWidget(_chart(names, fit: const ChartLabelFit.shorten()));
-    expect(_box(tester, names[7]).size.width, lessThanOrEqualTo(32));
-    expect(_box(tester, names[7]).size.width, greaterThan(20));
+    expect(_box(tester, names[9]).size.width, 34);
+    expect(_box(tester, names[9]).size.width, lessThan(60), reason: 'cut short');
     // The first is moved inside the axis, which costs the one 40 pixels on.
     expect(_shownOf(tester, names), <String>[names[0], for (int i = 5; i < 40; i += 4) names[i]]);
 
     await tester.pumpWidget(
       _chart(names, fit: const ChartLabelFit.shorten(minWidth: 14), spacing: 0),
     );
-    expect(_box(tester, names[7]).size.width, lessThanOrEqualTo(14));
+    expect(_box(tester, names[9]).size.width, 20, reason: 'two bands are the least over 14');
     expect(_shownOf(tester, names), <String>[for (int i = 0; i < 40; i += 2) names[i]]);
+
+    // Just under the least room, the labels that stay are not kept that
+    // small: 8 bands of 37 leave 31 each, and every second label gets 68.
+    final List<String> eight = <String>[for (int i = 0; i < 8; i++) 'averylongname$i'];
+    await tester.pumpWidget(
+      _chart(eight, fit: const ChartLabelFit.shorten(), size: const Size(296, 300)),
+    );
+    expect(_box(tester, eight[2]).size.width, greaterThan(60));
+    expect(_box(tester, eight[2]).size.width, lessThanOrEqualTo(68));
+    expect(_shownOf(tester, eight), <String>[eight[0], eight[2], eight[4], eight[6]]);
 
     // Ticks at both ends of the axis: their labels are moved inside it, so
     // they get the half of their room that is there.
