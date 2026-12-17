@@ -39,6 +39,8 @@ class ChartAxis extends StatelessWidget {
     this.minorTickLength = 2,
     this.labelGap = 4,
     this.labelSpacing = 6,
+    this.labelRotation = 0,
+    this.labelFit = const ChartLabelFit.hide(),
     this.showLine = true,
     this.showLabels = true,
     this.color,
@@ -83,8 +85,29 @@ class ChartAxis extends StatelessWidget {
   /// Gap between tick marks and labels.
   final double labelGap;
 
-  /// Minimum room between neighbouring labels; closer labels are hidden.
+  /// Minimum room between neighbouring labels, measured along the axis;
+  /// closer labels are hidden.
   final double labelSpacing;
+
+  /// The angle the labels are turned by, in radians, clockwise: `-pi / 4`
+  /// for text that rises towards its tick, `-pi / 2` for text that reads
+  /// upwards.
+  ///
+  /// The end of a turned label that is nearest to the line of the axis stands
+  /// at its tick, and the axis is as thick as the turned labels need. Turned
+  /// labels take less room along the axis, so more of them are shown. One
+  /// near an end of the axis may reach past that end.
+  ///
+  /// To turn the labels only while they have no room, see [labelFit].
+  final double labelRotation;
+
+  /// What happens to labels that have no room beside each other: they are
+  /// hidden, which is the default, turned, stood in rows or cut short.
+  ///
+  /// ```dart
+  /// ChartAxis(labelFit: const ChartLabelFit.rotate())
+  /// ```
+  final ChartLabelFit labelFit;
 
   /// Whether the axis line is drawn.
   final bool showLine;
@@ -111,6 +134,18 @@ class ChartAxis extends StatelessWidget {
     final ChartThemeData theme = ChartTheme.of(context);
     final TextStyle style = theme.labelStyle.merge(labelStyle);
     final ChartTicks? override = ticks;
+    // A label that is cut short says so, and one that wraps is set against
+    // the line of the axis.
+    final ChartLabelFit fit = labelFit;
+    final int maxLines = fit is ShortenLabelFit ? fit.maxLines : 1;
+    final TextOverflow? overflow = fit is ShortenLabelFit ? TextOverflow.ellipsis : null;
+    final TextAlign? textAlign = maxLines == 1
+        ? null
+        : switch (side) {
+            ChartSide.left => TextAlign.right,
+            ChartSide.right => TextAlign.left,
+            ChartSide.top || ChartSide.bottom => TextAlign.center,
+          };
 
     return ChartLayoutBuilder<ChartTickSet>(
       selector: (ChartView view) {
@@ -134,6 +169,8 @@ class ChartAxis extends StatelessWidget {
           ticks: override,
           labelGap: labelGap,
           labelSpacing: labelSpacing,
+          labelRotation: labelRotation,
+          labelFit: fit,
           showLine: showLine,
           color: color ?? theme.axisColor,
           children: <Widget>[
@@ -147,7 +184,13 @@ class ChartAxis extends StatelessWidget {
                     style: style,
                     child:
                         labelBuilder?.call(context, tick) ??
-                        Text(format?.call(tick) ?? tick.label, maxLines: 1, softWrap: false),
+                        Text(
+                          format?.call(tick) ?? tick.label,
+                          maxLines: maxLines,
+                          softWrap: maxLines > 1,
+                          overflow: overflow,
+                          textAlign: textAlign,
+                        ),
                   ),
                 ),
             if (reserve != null)
@@ -251,6 +294,8 @@ class _ChartAxisBody extends MultiChildRenderObjectWidget {
     required this.ticks,
     required this.labelGap,
     required this.labelSpacing,
+    required this.labelRotation,
+    required this.labelFit,
     required this.showLine,
     required this.color,
     super.children,
@@ -266,6 +311,8 @@ class _ChartAxisBody extends MultiChildRenderObjectWidget {
   final ChartTicks? ticks;
   final double labelGap;
   final double labelSpacing;
+  final double labelRotation;
+  final ChartLabelFit labelFit;
   final bool showLine;
   final Color color;
 
@@ -283,6 +330,8 @@ class _ChartAxisBody extends MultiChildRenderObjectWidget {
     ticks: ticks,
     labelGap: labelGap,
     labelSpacing: labelSpacing,
+    labelRotation: labelRotation,
+    labelFit: labelFit,
     showLine: showLine,
     color: color,
   );
@@ -302,6 +351,8 @@ class _ChartAxisBody extends MultiChildRenderObjectWidget {
       ..ticks = ticks
       ..labelGap = labelGap
       ..labelSpacing = labelSpacing
+      ..labelRotation = labelRotation
+      ..labelFit = labelFit
       ..showLine = showLine
       ..color = color;
   }

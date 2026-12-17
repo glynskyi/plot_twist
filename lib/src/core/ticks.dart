@@ -99,6 +99,15 @@ abstract class ChartTicks {
   /// Ticks at exactly the given values.
   const factory ChartTicks.fixed(List<double> values, {ChartValueFormatter? format}) = FixedTicks;
 
+  /// Ticks at whole numbers, for a band (category) scale: one for every band
+  /// that is [spacing] logical pixels or more from the last.
+  const factory ChartTicks.band({
+    List<String>? labels,
+    double? spacing,
+    ChartValueFormatter? format,
+    bool minor,
+  }) = BandTicks;
+
   /// Returns the ticks to show for [context], in ascending order.
   List<ChartTick> generate(ChartTickContext context);
 
