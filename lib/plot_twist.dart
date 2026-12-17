@@ -47,6 +47,8 @@ export 'src/series/radar_series.dart';
 export 'src/series/radial_bar_series.dart';
 export 'src/series/rose_series.dart';
 export 'src/series/scatter_series.dart';
+export 'src/spec/chart_spec.dart' hide specChartOf;
+export 'src/spec/json_chart.dart';
 export 'src/widgets/chart.dart';
 export 'src/widgets/chart_axis.dart';
 export 'src/widgets/chart_gesture_detector.dart';
