@@ -11,6 +11,7 @@ import 'package:plot_twist_example/demos/a18_accessibility.dart';
 import 'package:plot_twist_example/demos/a19_transitions.dart';
 import 'package:plot_twist_example/demos/a21_polar.dart';
 import 'package:plot_twist_example/demos/a26_candlesticks.dart';
+import 'package:plot_twist_example/demos/a27_dials.dart';
 import 'package:plot_twist_example/main.dart';
 import 'package:plot_twist_example/shared/fake.dart';
 import 'package:plot_twist_example/shared/ui.dart';
@@ -254,6 +255,19 @@ void main() {
       'Savings',
       'Fun',
     ]);
+    // Every share stands beside the doughnut, joined to its slice by a line.
+    final TestRecordingCanvas labels = TestRecordingCanvas();
+    tester
+        .renderObject(
+          find.descendant(of: find.byType(ChartDataLabels), matching: find.byType(ChartPaint)),
+        )
+        .paint(TestRecordingPaintingContext(labels), Offset.zero);
+    int drawn(Symbol method) => labels.invocations
+        .where((RecordedInvocation call) => call.invocation.memberName == method)
+        .length;
+    expect(drawn(#drawParagraph), 5);
+    expect(drawn(#drawPath), 5);
+
     final Offset before = slices()[1].sector!.center;
     await tester.tap(find.text('Food'));
     await tester.pump();
@@ -294,6 +308,71 @@ void main() {
       6,
       9,
     });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('A27: a drag turns the dial and stops at its end, the rings read their numbers, '
+      'a bar of the rose is hit', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(2000, 1400);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(colorSchemeSeed: const Color(0xFF3F6FB5), fontFamily: 'Roboto'),
+        home: const Scaffold(
+          body: Padding(padding: EdgeInsets.all(16), child: DialsDemo()),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    ChartController chartOf(Type layer) =>
+        ChartScope.of(tester.element(find.byType(layer).first)).controller;
+    Offset plotOf(Type layer) => tester.getTopLeft(
+      find.ancestor(of: find.byType(layer).first, matching: find.byType(ChartStack)).first,
+    );
+    ChartPolarView circleOf(Type layer) =>
+        ChartPolarScope.of(tester.element(find.byType(layer).first)).resolve(chartOf(layer).view!);
+
+    // The dial reads 21 °C. Dragging to 26 turns the needle there, in steps
+    // of half a degree.
+    expect(find.text('21.0 °C'), findsOneWidget);
+    final ChartPolarView dial = circleOf(ChartPolarDrag);
+    Offset at(double degrees) =>
+        plotOf(ChartPolarDrag) + dial.pointAt(dial.angleOf(degrees), dial.radius * 0.6);
+    final TestGesture drag = await tester.startGesture(at(21), kind: PointerDeviceKind.mouse);
+    await drag.moveTo(at(23.2));
+    await drag.moveTo(at(26.1));
+    await tester.pump();
+    expect(find.text('26.0 °C'), findsOneWidget);
+    expect(tester.widget<ChartNeedle>(find.byType(ChartNeedle)).value, 26);
+    // Past the end of the scale, through the empty part of the dial and on
+    // to where the scale starts: the needle stays at 30.
+    await drag.moveTo(at(29.5));
+    await drag.moveTo(plotOf(ChartPolarDrag) + dial.center + Offset(20, dial.radius * 0.6));
+    await drag.moveTo(plotOf(ChartPolarDrag) + dial.center + Offset(-20, dial.radius * 0.6));
+    await drag.moveTo(at(11));
+    await tester.pump();
+    expect(find.text('30.0 °C'), findsOneWidget);
+    await drag.up();
+    // A tap sets it as well.
+    await tester.tapAt(at(18));
+    await tester.pump();
+    expect(find.text('18.0 °C'), findsOneWidget);
+
+    // Three rings, each a series with a name, at 45, 64 and 82 of 100.
+    final ChartController rings = chartOf(RadialBarSeries);
+    expect(rings.series.map((ChartSeries s) => s.label), <String>['Stand', 'Exercise', 'Move']);
+    expect(rings.series.map((ChartSeries s) => s.bounds()!.x!.max), <double>[45, 64, 82]);
+    expect(find.text('Exercise'), findsOneWidget, reason: 'the legend');
+
+    // The rose: pointing at the bar of November names the series and its value.
+    final ChartPolarView rose = circleOf(RoseSeries);
+    final TestPointer mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(plotOf(RoseSeries) + rose.toPixel(10, 50)));
+    await tester.pump();
+    expect(find.text('Rain, mm: '), findsOneWidget);
+    expect(find.text('96'), findsOneWidget);
+    expect(chartOf(RoseSeries).series.single.entries, isEmpty);
     expect(tester.takeException(), isNull);
   });
 

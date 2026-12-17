@@ -32,10 +32,11 @@ class _PolarDemoState extends State<PolarDemo> {
     super.dispose();
   }
 
-  // One slice per row. Tapping a legend item pulls its slice out.
+  // One slice per row, its share beside it. Tapping a legend item pulls its
+  // slice out, and the label and its line go with it.
   Widget _doughnut(TextTheme text) => PolarChart(
     innerRadius: 0.62,
-    margin: const EdgeInsets.all(10),
+    margin: const EdgeInsets.symmetric(horizontal: 52, vertical: 22),
     bottom: <Widget>[
       ChartLegend(
         alignment: .center,
@@ -55,7 +56,7 @@ class _PolarDemoState extends State<PolarDemo> {
         ),
       ),
       ChartDataLabels(
-        position: .center,
+        leader: const ChartLabelLeader(),
         format: (ChartHit mark) => '${(mark.value / 29).round()}%',
       ),
       Center(child: Text('€ 2,900', style: text.headlineSmall)),

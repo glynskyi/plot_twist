@@ -27,6 +27,7 @@ import 'demos/a23_navigator.dart';
 import 'demos/a24_sparklines.dart';
 import 'demos/a25_export.dart';
 import 'demos/a26_candlesticks.dart';
+import 'demos/a27_dials.dart';
 import 'shared/ui.dart';
 
 /// One demo per aspect a chart package has to get right.
@@ -212,6 +213,13 @@ final List<Demo> demos = <Demo>[
     'Daily candles with volume. The last candle trades live. Zoom out to see 5,000 trading days.',
     'a26_candlesticks.dart',
     (_) => const CandlesticksDemo(),
+  ),
+  Demo(
+    'A27',
+    'Dials, rings and a rose chart',
+    'A dial whose needle follows a drag, progress rings from a number each, and a rose chart.',
+    'a27_dials.dart',
+    (_) => const DialsDemo(),
   ),
 ];
 
