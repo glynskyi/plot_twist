@@ -287,4 +287,159 @@ void main() {
     pixel = await capturePixels(tester);
     expect(pixel(100, 150), _red.toARGB32());
   });
+
+  group('RadialBarSeries.value', () {
+    Widget ring(
+      double value, {
+      ChartController? controller,
+      Duration duration = Duration.zero,
+      bool track = false,
+      ChartBarColor? colorOf,
+    }) => PolarChart(
+      controller: controller,
+      angle: _percent,
+      innerRadius: 0.5,
+      children: <Widget>[
+        RadialBarSeries.value(
+          value,
+          label: 'Load',
+          color: _red,
+          colorOf: colorOf,
+          track: track,
+          trackColor: _green,
+          duration: duration,
+          curve: Curves.linear,
+          isolate: false,
+        ),
+      ],
+    );
+
+    testWidgets('draws one ring for a number, as a store of one row does', (
+      WidgetTester tester,
+    ) async {
+      final ChartController c = ChartController();
+      addTearDown(c.dispose);
+      int Function(int x, int y) pixel = await renderPixels(
+        tester,
+        ring(50, controller: c, track: true),
+      );
+      expect(pixel(300, 150), _red.toARGB32());
+      expect(pixel(205, 260), _red.toARGB32());
+      expect(pixel(100, 150), _green.toARGB32(), reason: 'the track');
+      expect(pixel(230, 150), _white, reason: 'the hole');
+      // The ring fills the space between the inner radius and the circle.
+      final ChartHit hit = c.hitTest(const Offset(300, 150), mode: ChartHitMode.nearest).single;
+      expect(hit.value, 50);
+      expect(hit.sector!.innerRadius, closeTo(75, 1e-9));
+      expect(hit.sector!.outerRadius, closeTo(150, 1e-9));
+      expect(hit.series!.label, 'Load');
+
+      // A new number moves the bar at once.
+      pixel = await renderPixels(tester, ring(75, controller: c, track: true));
+      expect(pixel(122, 72), _green.toARGB32(), reason: 'the last quarter is track');
+      expect(pixel(122, 228), _red.toARGB32(), reason: 'between six and nine o\'clock');
+      expect(c.hitTest(const Offset(300, 150), mode: ChartHitMode.nearest).single.value, 75);
+    });
+
+    testWidgets('colorOf colours the bar by its value', (WidgetTester tester) async {
+      Color? hot(int index, double x, double value) => value > 80 ? _blue : null;
+      int Function(int x, int y) pixel = await renderPixels(tester, ring(50, colorOf: hot));
+      expect(pixel(300, 150), _red.toARGB32());
+      pixel = await renderPixels(tester, ring(90, colorOf: hot));
+      expect(pixel(300, 150), _blue.toARGB32());
+    });
+
+    testWidgets('at puts the ring on the radius scale: three numbers, three rings', (
+      WidgetTester tester,
+    ) async {
+      // Three bands between 37.5 and 150 px, as in the test of the rows.
+      Widget rings(List<double> values) => PolarChart(
+        angle: _percent,
+        radius: const ChartScale.band(),
+        innerRadius: 0.25,
+        children: <Widget>[
+          for (final (int i, double value) in values.indexed)
+            RadialBarSeries.value(
+              value,
+              at: i.toDouble(),
+              color: i == 2 ? _blue : _red,
+              isolate: false,
+            ),
+        ],
+      );
+      int Function(int x, int y) pixel = await renderPixels(tester, rings(<double>[100, 50, 100]));
+      expect(pixel(144, 150), _red.toARGB32());
+      expect(pixel(106, 150), _white, reason: 'the middle ring is half');
+      expect(pixel(69, 150), _blue.toARGB32());
+      expect(pixel(294, 150), _red.toARGB32());
+
+      // A ring that moves to another place is drawn there.
+      pixel = await renderPixels(
+        tester,
+        PolarChart(
+          angle: _percent,
+          radius: const LinearScale(range: FixedRange(-0.5, 2.5)),
+          innerRadius: 0.25,
+          children: const <Widget>[
+            RadialBarSeries.value(100, at: 2, color: _red, step: 1, isolate: false),
+          ],
+        ),
+      );
+      expect(pixel(69, 150), _red.toARGB32());
+      expect(pixel(144, 150), _white);
+    });
+
+    testWidgets('with a duration the bar grows in, and moves to a new number', (
+      WidgetTester tester,
+    ) async {
+      const Duration second = Duration(seconds: 1);
+      int Function(int x, int y) pixel = await renderPixels(tester, ring(100, duration: second));
+      expect(pixel(300, 150), _white, reason: 'it starts from the baseline');
+      await tester.pump(const Duration(milliseconds: 500));
+      pixel = await capturePixels(tester);
+      expect(pixel(300, 150), _red.toARGB32(), reason: 'half way: 50 of 100');
+      expect(pixel(100, 150), _white);
+      await tester.pump(const Duration(milliseconds: 500));
+      pixel = await capturePixels(tester);
+      expect(pixel(100, 150), _red.toARGB32());
+
+      // From 100 to 0: after half the time it is at 50.
+      await tester.pumpWidget(
+        host(
+          RepaintBoundary(
+            key: const Key('shot'),
+            child: ColoredBox(
+              color: const Color(0xFFFFFFFF),
+              child: ring(0, duration: second),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      pixel = await capturePixels(tester);
+      expect(pixel(300, 150), _red.toARGB32());
+      expect(pixel(100, 150), _white);
+      await tester.pump(const Duration(milliseconds: 500));
+      pixel = await capturePixels(tester);
+      expect(pixel(300, 150), _white);
+    });
+
+    testWidgets('it has no data of its own to give, and cleans up after itself', (
+      WidgetTester tester,
+    ) async {
+      const RadialBarSeries series = RadialBarSeries.value(72);
+      expect(series.data, isNull);
+      expect(series.value, 72);
+      final ChartData rows = _one(40);
+      expect(RadialBarSeries(data: rows).data, same(rows));
+      expect(RadialBarSeries(data: rows).value, isNull);
+
+      // From a number to rows and back, and away.
+      await tester.pumpWidget(host(ring(50)));
+      await tester.pumpWidget(host(_gauge(rows)));
+      await tester.pumpWidget(host(ring(60, duration: const Duration(milliseconds: 100))));
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

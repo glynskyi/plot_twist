@@ -11,7 +11,7 @@ import '../../plot_twist.dart';
 /// PolarChart(
 ///   angle: const LinearScale(range: FixedRange(0, 100)),
 ///   innerRadius: 0.8,
-///   children: [RadialBarSeries(data: ChartData.fromValues([72]), track: true)],
+///   children: [const RadialBarSeries.value(72, track: true)],
 /// )
 /// ```
 ///
@@ -22,14 +22,16 @@ import '../../plot_twist.dart';
 /// on the default radius scale fills the space between the inner and the
 /// outer radius of the chart.
 ///
-/// For rings in different colours with a legend, as in an activity display,
-/// give each ring a series of its own: one row each, at x = 0, 1, 2 and so
-/// on, with the same [step].
-class RadialBarSeries extends StatelessWidget {
-  /// Creates a radial bar series.
+/// [RadialBarSeries.value] is a ring for one number, with no [ChartData] to
+/// keep. For rings in different colours with a legend, as in an activity
+/// display, give each ring a series of its own: `RadialBarSeries.value(v, at:
+/// 0)`, `at: 1` and so on, or one row each at x = 0, 1, 2 with the same
+/// [step].
+class RadialBarSeries extends StatefulWidget {
+  /// Creates a radial bar series from [data]: one ring per row.
   const RadialBarSeries({
     super.key,
-    required this.data,
+    required ChartData this.data,
     this.column = 0,
     this.baseColumn,
     this.baseline = 0,
@@ -44,10 +46,57 @@ class RadialBarSeries extends StatelessWidget {
     this.trackColor,
     this.visible = true,
     this.isolate = true,
-  });
+  }) : value = null,
+       at = 0,
+       duration = Duration.zero,
+       curve = Curves.easeInOutCubic;
 
-  /// The data to plot: one ring per row.
-  final ChartData data;
+  /// Creates one ring that shows [value]: a progress ring, or the bar of a
+  /// gauge.
+  ///
+  /// The series keeps the number itself, so there is no `ChartData` to
+  /// create or dispose. The ring is at [at] on the radius scale; give the
+  /// rings of an activity display 0, 1, 2 and so on. With a [duration] the
+  /// bar moves to a new value, and grows in when it is first shown, as an
+  /// `AnimatedChartData` does.
+  const RadialBarSeries.value(
+    double this.value, {
+    super.key,
+    this.at = 0,
+    this.duration = Duration.zero,
+    this.curve = Curves.easeInOutCubic,
+    this.baseline = 0,
+    this.id,
+    this.label,
+    this.color,
+    this.colorOf,
+    this.widthFactor = 0.7,
+    this.step,
+    this.cap = StrokeCap.butt,
+    this.track = false,
+    this.trackColor,
+    this.visible = true,
+    this.isolate = true,
+  }) : data = null,
+       column = 0,
+       baseColumn = null;
+
+  /// The data to plot: one ring per row. Null for a series created with
+  /// [RadialBarSeries.value], which keeps a store of its own.
+  final ChartData? data;
+
+  /// The number a series created with [RadialBarSeries.value] shows.
+  final double? value;
+
+  /// Where on the radius scale the ring of [value] is.
+  final double at;
+
+  /// How long the bar takes to move to a new [value]. Zero, the default,
+  /// moves it at once.
+  final Duration duration;
+
+  /// Easing of that move.
+  final Curve curve;
 
   /// The value column holding the end of each bar.
   final int column;
@@ -96,27 +145,81 @@ class RadialBarSeries extends StatelessWidget {
   final bool isolate;
 
   @override
-  Widget build(BuildContext context) {
+  State<RadialBarSeries> createState() => _RadialBarSeriesState();
+}
+
+class _RadialBarSeriesState extends State<RadialBarSeries> {
+  // The store of a series created from a value: one row.
+  ChartData? _own;
+
+  static ChartData _storeOf(RadialBarSeries widget) =>
+      ChartData.fromXY(<double>[widget.at], <double>[widget.value!]);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.value != null) _own = _storeOf(widget);
+  }
+
+  @override
+  void didUpdateWidget(RadialBarSeries oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final double? value = widget.value;
+    final ChartData? own = _own;
+    if (value == null) {
+      own?.dispose();
+      _own = null;
+    } else if (own == null || oldWidget.at != widget.at) {
+      // A ring elsewhere is another row: a new store, not a changed value.
+      own?.dispose();
+      _own = _storeOf(widget);
+    } else if (own.value(0) != value) {
+      own.setValue(0, value);
+    }
+  }
+
+  @override
+  void dispose() {
+    _own?.dispose();
+    super.dispose();
+  }
+
+  Widget _series(BuildContext context, ChartData data) {
+    final RadialBarSeries widget = this.widget;
     return ChartPaint(
-      id: id,
-      label: label,
-      color: color,
-      visible: visible,
+      id: widget.id,
+      label: widget.label,
+      color: widget.color,
+      visible: widget.visible,
       clip: false,
-      isolate: isolate,
+      isolate: widget.isolate,
       painter: RadialBarSeriesPainter(
         data: data,
         polar: ChartPolarScope.of(context),
-        column: column,
-        baseColumn: baseColumn,
-        baseline: baseline,
-        color: color,
-        colorOf: colorOf,
-        widthFactor: widthFactor,
-        step: step,
-        cap: cap,
-        trackColor: track ? trackColor ?? ChartTheme.of(context).gridColor : null,
+        column: widget.column,
+        baseColumn: widget.baseColumn,
+        baseline: widget.baseline,
+        color: widget.color,
+        colorOf: widget.colorOf,
+        widthFactor: widget.widthFactor,
+        step: widget.step,
+        cap: widget.cap,
+        trackColor: widget.track ? widget.trackColor ?? ChartTheme.of(context).gridColor : null,
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ChartData? own = _own;
+    if (own == null) return _series(context, widget.data!);
+    if (widget.duration == Duration.zero) return _series(context, own);
+    return AnimatedChartData(
+      data: own,
+      duration: widget.duration,
+      curve: widget.curve,
+      baseline: widget.baseline,
+      builder: _series,
     );
   }
 }
