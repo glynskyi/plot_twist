@@ -25,6 +25,41 @@ enum ChartDataLabelPosition {
   center,
 }
 
+/// The line that joins a label beside a circle to its slice: a leader line.
+///
+/// Give one to `ChartDataLabels.leader`. The line leaves the rim in the
+/// middle of the slice, [length] logical pixels straight out, and then runs
+/// level for [run] logical pixels to the label.
+@immutable
+class ChartLabelLeader {
+  /// Creates a leader line.
+  const ChartLabelLeader({this.length = 12, this.run = 8, this.width = 1, this.color})
+    : assert(length >= 0 && run >= 0 && width >= 0, 'Lengths and the width are not negative');
+
+  /// How far the line leaves the rim, in logical pixels.
+  final double length;
+
+  /// Length of the level part that ends at the label, in logical pixels.
+  final double run;
+
+  /// Width of the line in logical pixels; zero draws none.
+  final double width;
+
+  /// Colour of the line. Defaults to the colour of the slice.
+  final Color? color;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChartLabelLeader &&
+      other.length == length &&
+      other.run == run &&
+      other.width == width &&
+      other.color == color;
+
+  @override
+  int get hashCode => Object.hash(length, run, width, color);
+}
+
 /// Writes the value of every visible data point next to it.
 ///
 /// ```dart
@@ -41,6 +76,22 @@ enum ChartDataLabelPosition {
 /// once and kept, so they follow a pan or an animation cheaply. Labels are
 /// for a number of points that can be read: with more than [maxLabels] in
 /// view, none is drawn.
+///
+/// With a [leader], the labels of a pie stand beside the circle, each joined
+/// to its slice by a line:
+///
+/// ```dart
+/// PolarChart(
+///   margin: const EdgeInsets.symmetric(horizontal: 72, vertical: 24),
+///   children: [
+///     PieSeries(data: spending, labels: names),
+///     ChartDataLabels(
+///       leader: const ChartLabelLeader(),
+///       format: (ChartHit mark) => '${mark.label}\n${mark.value.round()}',
+///     ),
+///   ],
+/// )
+/// ```
 class ChartDataLabels extends StatefulWidget {
   /// Creates a layer of data labels.
   const ChartDataLabels({
@@ -48,6 +99,7 @@ class ChartDataLabels extends StatefulWidget {
     this.series,
     this.format,
     this.position = ChartDataLabelPosition.outside,
+    this.leader,
     this.style,
     this.padding = 4,
     this.hideOverlapping = true,
@@ -59,13 +111,27 @@ class ChartDataLabels extends StatefulWidget {
   final Object? series;
 
   /// Writes the text for a data point. Null or an empty text gives it no
-  /// label. Defaults to the value, formatted as a tick is.
+  /// label. Defaults to the value, formatted as a tick is. A text may have
+  /// more than one line.
   ///
   /// For one layer of a stack, `mark.value - mark.base!` is its own size.
   final String? Function(ChartHit mark)? format;
 
   /// Where the labels sit.
   final ChartDataLabelPosition position;
+
+  /// Joins the labels outside a pie to their slices, and lines them up
+  /// beside the circle; null, the default, writes each label at its slice.
+  ///
+  /// It applies to marks on a circle that cover an area (the slices of a
+  /// pie, and the bars of a gauge or a rose chart) when [position] is
+  /// [ChartDataLabelPosition.outside]. The labels stand left and right of
+  /// the circle at the height of their slices, and move apart where they
+  /// would cover each other. Where one side has more labels than room, the
+  /// narrowest slices have none. Give the chart a `margin` wide enough for
+  /// the texts: a label that does not fit beside the circle is written as it
+  /// is without a leader.
+  final ChartLabelLeader? leader;
 
   /// Text style merged into the label style of the chart theme. Without a
   /// colour of its own, a label inside a bar is white or dark, whichever
@@ -114,6 +180,7 @@ class _ChartDataLabelsState extends State<ChartDataLabels> {
         series: widget.series,
         format: widget.format,
         position: widget.position,
+        leader: widget.leader,
         padding: widget.padding,
         hideOverlapping: widget.hideOverlapping,
         maxLabels: widget.maxLabels,
@@ -124,12 +191,13 @@ class _ChartDataLabelsState extends State<ChartDataLabels> {
   }
 }
 
-// Laid-out texts by their string and colour, so a label that stays in view
-// is laid out once.
+// Laid-out texts by their string, colour and alignment, so a label that
+// stays in view is laid out once.
 class _LabelCache {
   static const int _capacity = 2000;
 
-  final Map<(String, int), TextPainter> _painters = <(String, int), TextPainter>{};
+  final Map<(String, int, TextAlign), TextPainter> _painters =
+      <(String, int, TextAlign), TextPainter>{};
   TextStyle? _style;
   TextDirection _direction = TextDirection.ltr;
   TextScaler _scaler = TextScaler.noScaling;
@@ -142,8 +210,9 @@ class _LabelCache {
     _scaler = scaler;
   }
 
-  TextPainter painterFor(String text, Color color) {
-    final (String, int) key = (text, color.toARGB32());
+  // [align] matters to a text of several lines only.
+  TextPainter painterFor(String text, Color color, [TextAlign align = TextAlign.left]) {
+    final (String, int, TextAlign) key = (text, color.toARGB32(), align);
     final TextPainter? known = _painters[key];
     if (known != null) return known;
     if (_painters.length >= _capacity) clear();
@@ -152,9 +221,9 @@ class _LabelCache {
         text: text,
         style: _style?.copyWith(color: color),
       ),
+      textAlign: align,
       textDirection: _direction,
       textScaler: _scaler,
-      maxLines: 1,
     )..layout();
   }
 
@@ -174,6 +243,7 @@ class _DataLabelsPainter extends ChartPainter {
     required this.series,
     required this.format,
     required this.position,
+    required this.leader,
     required this.padding,
     required this.hideOverlapping,
     required this.maxLabels,
@@ -192,6 +262,7 @@ class _DataLabelsPainter extends ChartPainter {
   final Object? series;
   final String? Function(ChartHit mark)? format;
   final ChartDataLabelPosition position;
+  final ChartLabelLeader? leader;
   final double padding;
   final bool hideOverlapping;
   final int maxLabels;
@@ -218,9 +289,25 @@ class _DataLabelsPainter extends ChartPainter {
     final Offset? centre = polar?.resolve(view).center;
     final Color outsideColor = style.color ?? _dark;
     final List<Rect> drawn = <Rect>[];
+    final List<(ChartHit, String)> labels = <(ChartHit, String)>[];
     for (final ChartHit mark in marks) {
       final String? text = format == null ? ChartTicks.formatNumber(mark.value) : format!(mark);
-      if (text == null || text.isEmpty) continue;
+      if (text != null && text.isNotEmpty) labels.add((mark, text));
+    }
+    // The labels beside the circle come first: they are placed together, and
+    // the others then keep clear of them.
+    final ChartLabelLeader? leader = position == ChartDataLabelPosition.outside
+        ? this.leader
+        : null;
+    if (leader != null) {
+      final List<(ChartHit, String)> beside = <(ChartHit, String)>[
+        for (final (ChartHit, String) label in labels)
+          if (label.$1.sector != null) label,
+      ];
+      final Set<ChartHit> done = _paintBeside(context, beside, leader, plot, outsideColor, drawn);
+      labels.removeWhere(((ChartHit, String) label) => done.contains(label.$1));
+    }
+    for (final (ChartHit mark, String text) in labels) {
       // Measured in the colour of a label outside a bar; one inside may need
       // the other colour, which is the same size.
       final Size size = cache.painterFor(text, outsideColor).size;
@@ -238,6 +325,122 @@ class _DataLabelsPainter extends ChartPainter {
           ? _colorOn(mark.color ?? mark.series?.color)
           : outsideColor;
       cache.painterFor(text, color).paint(context.canvas, rect.topLeft);
+    }
+  }
+
+  // The least distance between two labels on one side of a circle.
+  static const double _between = 2;
+
+  // Writes [labels] beside their circle, left and right of it, and joins
+  // each to its sector with [leader]. Returns the marks it dealt with: the
+  // ones it wrote a label for and the ones a crowded side has no room for.
+  // The caller places the others, whose text is too wide for the room
+  // beside the circle, as if there were no leader.
+  Set<ChartHit> _paintBeside(
+    ChartPaintContext context,
+    List<(ChartHit, String)> labels,
+    ChartLabelLeader leader,
+    Rect plot,
+    Color color,
+    List<Rect> drawn,
+  ) {
+    final List<_Beside> left = <_Beside>[];
+    final List<_Beside> right = <_Beside>[];
+    for (final (ChartHit mark, String text) in labels) {
+      final ChartSector sector = mark.sector!;
+      final double angle = sector.middleAngle;
+      // A slice that points straight up or down reads as one on the right.
+      final bool onRight = math.cos(angle) >= -1e-9;
+      final TextPainter painter = cache.painterFor(
+        text,
+        color,
+        text.contains('\n') && !onRight ? TextAlign.right : TextAlign.left,
+      );
+      (onRight ? right : left).add(
+        _Beside(
+          mark: mark,
+          painter: painter,
+          onRight: onRight,
+          // The line bends on this circle, at the height of the label.
+          bend: sector.outerRadius + leader.length,
+          wanted: sector.pointAt(angle, sector.outerRadius + leader.length).dy,
+        ),
+      );
+    }
+    final Set<ChartHit> done = <ChartHit>{for (final (ChartHit, String) label in labels) label.$1};
+    final Paint line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = leader.width;
+    for (final List<_Beside> side in <List<_Beside>>[left, right]) {
+      _spread(side, plot);
+      for (final _Beside label in side) {
+        final ChartSector sector = label.mark.sector!;
+        final Size size = label.painter.size;
+        final double dy = label.centre - sector.center.dy;
+        final double reach = math.sqrt(math.max(0, label.bend * label.bend - dy * dy));
+        final double way = label.onRight ? 1 : -1;
+        final Offset bend = Offset(sector.center.dx + way * reach, label.centre);
+        final Offset end = bend + Offset(way * leader.run, 0);
+        final double near = end.dx + way * padding;
+        final Rect rect = Rect.fromLTWH(
+          label.onRight ? near : near - size.width,
+          label.centre - size.height / 2,
+          size.width,
+          size.height,
+        );
+        if (rect.left < plot.left || rect.right > plot.right) {
+          done.remove(label.mark);
+          continue;
+        }
+        drawn.add(rect);
+        if (leader.width > 0) {
+          final double angle = sector.middleAngle;
+          final Offset rim = sector.pointAt(angle, sector.outerRadius);
+          final Offset out = sector.pointAt(angle, label.bend);
+          final Path path = Path()..moveTo(rim.dx, rim.dy);
+          // A label that was moved has its bend away from the middle of its
+          // slice: the line first leaves the rim straight, then turns.
+          if ((out - bend).distance > 0.5) path.lineTo(out.dx, out.dy);
+          path
+            ..lineTo(bend.dx, bend.dy)
+            ..lineTo(end.dx, end.dy);
+          line.color = leader.color ?? label.mark.color ?? label.mark.series?.color ?? color;
+          context.canvas.drawPath(path, line);
+        }
+        label.painter.paint(context.canvas, rect.topLeft);
+      }
+    }
+    return done;
+  }
+
+  // Gives the labels of one side their heights: each at the height it wants
+  // where there is room, moved down or up where there is not. While they do
+  // not all fit between the top and the bottom of [plot], the label of the
+  // narrowest sector is left out.
+  static void _spread(List<_Beside> side, Rect plot) {
+    side.sort((_Beside a, _Beside b) => a.wanted.compareTo(b.wanted));
+    while (side.isNotEmpty) {
+      double next = plot.top;
+      for (final _Beside label in side) {
+        final double height = label.painter.height;
+        label.centre = math.max(label.wanted, next + height / 2);
+        next = label.centre + height / 2 + _between;
+      }
+      double limit = plot.bottom;
+      for (final _Beside label in side.reversed) {
+        final double height = label.painter.height;
+        label.centre = math.min(label.centre, limit - height / 2);
+        limit = label.centre - height / 2 - _between;
+      }
+      final _Beside first = side.first;
+      if (first.centre - first.painter.height / 2 >= plot.top - 0.01) return;
+      _Beside narrowest = side.first;
+      for (final _Beside label in side) {
+        if (label.mark.sector!.sweepAngle.abs() < narrowest.mark.sector!.sweepAngle.abs()) {
+          narrowest = label;
+        }
+      }
+      side.remove(narrowest);
     }
   }
 
@@ -370,9 +573,34 @@ class _DataLabelsPainter extends ChartPainter {
       oldDelegate.series != series ||
       oldDelegate.format != format ||
       oldDelegate.position != position ||
+      oldDelegate.leader != leader ||
       oldDelegate.padding != padding ||
       oldDelegate.hideOverlapping != hideOverlapping ||
       oldDelegate.maxLabels != maxLabels ||
       oldDelegate.style != style ||
       oldDelegate.contrast != contrast;
+}
+
+// A label beside a circle while it is being placed.
+class _Beside {
+  _Beside({
+    required this.mark,
+    required this.painter,
+    required this.onRight,
+    required this.bend,
+    required this.wanted,
+  });
+
+  final ChartHit mark;
+  final TextPainter painter;
+  final bool onRight;
+
+  // The radius of the circle the leader bends on.
+  final double bend;
+
+  // The height the label has when nothing is in its way.
+  final double wanted;
+
+  // The height it gets: the middle of the label.
+  double centre = 0;
 }

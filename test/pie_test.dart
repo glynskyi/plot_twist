@@ -62,7 +62,27 @@ List<Rect> _labels(WidgetTester tester) {
   ];
 }
 
+/// The boxes around the leader lines the labels layer of the chart draws.
+List<Rect> _leaders(WidgetTester tester) {
+  final RenderObject layer = tester.renderObject(
+    find.descendant(of: find.byType(ChartDataLabels), matching: find.byType(ChartPaint)),
+  );
+  final TestRecordingCanvas canvas = TestRecordingCanvas();
+  layer.paint(TestRecordingPaintingContext(canvas), Offset.zero);
+  return <Rect>[
+    for (final RecordedInvocation call in canvas.invocations)
+      if (call.invocation.memberName == #drawPath)
+        (call.invocation.positionalArguments[0] as ui.Path).getBounds(),
+  ];
+}
+
 Matcher _near(Offset point) => within<Offset>(distance: 0.01, from: point);
+
+Matcher _nearRect(Rect rect) => within<Rect>(distance: 0.01, from: rect);
+
+// With this margin the circle has a radius of 100 around (200, 150), and
+// there are 100 px beside it for labels.
+const EdgeInsets _room = EdgeInsets.symmetric(horizontal: 100, vertical: 50);
 
 void main() {
   testWidgets('slices follow each other clockwise from twelve o\'clock, as wide as their values', (
@@ -321,6 +341,227 @@ void main() {
       ),
     );
     expect(_labels(tester), hasLength(1));
+  });
+
+  group('leader lines', () {
+    Widget chart(
+      ChartData data, {
+      ChartLabelLeader leader = const ChartLabelLeader(),
+      ChartDataLabelPosition position = ChartDataLabelPosition.outside,
+      String? Function(ChartHit mark)? format,
+      TextStyle style = _style,
+      EdgeInsets margin = _room,
+      double Function(int index)? offsetOf,
+    }) => PolarChart(
+      margin: margin,
+      children: <Widget>[
+        _pie(data, offsetOf: offsetOf),
+        ChartDataLabels(leader: leader, position: position, format: format, style: style),
+      ],
+    );
+
+    testWidgets('a label stands beside the circle, joined to the middle of its slice', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(host(chart(_three())));
+      // A label is a square of 10 px. Its line leaves the rim 12 px, runs
+      // level for 8 px and ends 4 px before the text.
+      final Offset bend0 = _at(-45, 112);
+      final Offset bend1 = _at(45, 112);
+      // The layer writes the left side first, then the right side, each from
+      // the top down. The left half points to nine o'clock: its label is
+      // left of the circle.
+      final List<Rect> labels = _labels(tester);
+      expect(labels, hasLength(3));
+      expect(labels[0].centerRight, _near(const Offset(76, 150)));
+      expect(labels[1].centerLeft, _near(bend0 + const Offset(12, 0)));
+      expect(labels[2].centerLeft, _near(bend1 + const Offset(12, 0)));
+
+      final List<Rect> lines = _leaders(tester);
+      expect(lines, hasLength(3));
+      expect(lines[0], _nearRect(const Rect.fromLTRB(80, 150, 100, 150)));
+      expect(lines[1], _nearRect(Rect.fromPoints(_at(-45, 100), bend0 + const Offset(8, 0))));
+      expect(lines[2], _nearRect(Rect.fromPoints(_at(45, 100), bend1 + const Offset(8, 0))));
+    });
+
+    testWidgets('the line has the colour of its slice, or one of its own', (
+      WidgetTester tester,
+    ) async {
+      // Three pixels wide, so that a row of pixels is covered whole.
+      int Function(int x, int y) pixel = await renderPixels(
+        tester,
+        chart(_three(), leader: const ChartLabelLeader(width: 3)),
+      );
+      expect(pixel(84, 150), _blue.toARGB32(), reason: 'the level part, left of the circle');
+      expect(pixel(94, 150), _blue.toARGB32(), reason: 'the part that leaves the rim');
+      expect(pixel(283, 71), _red.toARGB32());
+      expect(pixel(283, 229), _green.toARGB32());
+      expect(pixel(84, 140), _white);
+
+      pixel = await renderPixels(
+        tester,
+        chart(_three(), leader: const ChartLabelLeader(width: 3, color: Color(0xFF000000))),
+      );
+      expect(pixel(84, 150), 0xFF000000);
+      expect(pixel(283, 71), 0xFF000000);
+
+      // No width, no line: the labels stay where they are.
+      await tester.pumpWidget(host(chart(_three(), leader: const ChartLabelLeader(width: 0))));
+      expect(_leaders(tester), isEmpty);
+      expect(_labels(tester)[0].centerRight, _near(const Offset(76, 150)));
+    });
+
+    testWidgets('a longer line and a longer level part move the label out', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        host(chart(_three(), leader: const ChartLabelLeader(length: 20, run: 30))),
+      );
+      expect(_labels(tester)[0].centerRight, _near(const Offset(200 - 120 - 30 - 4, 150)));
+      expect(_labels(tester)[1].centerLeft, _near(_at(-45, 120) + const Offset(34, 0)));
+      expect(_leaders(tester)[0], _nearRect(const Rect.fromLTRB(50, 150, 100, 150)));
+    });
+
+    testWidgets('a slice that is pulled out takes its line and its label with it', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(host(chart(_three(), offsetOf: (int index) => index == 2 ? 10 : 0)));
+      expect(_labels(tester)[0].centerRight, _near(const Offset(66, 150)));
+      expect(_leaders(tester)[0], _nearRect(const Rect.fromLTRB(70, 150, 90, 150)));
+      expect(_labels(tester)[1].centerLeft, _near(_at(-45, 112) + const Offset(12, 0)));
+    });
+
+    testWidgets('labels that would cover each other move apart, and stay off the pie', (
+      WidgetTester tester,
+    ) async {
+      // Four slices of a hundredth each, just right of twelve o'clock: their
+      // labels all want to be at about y = 38 to 41.
+      await tester.pumpWidget(host(chart(ChartData.fromValues(<double>[1, 1, 1, 1, 96]))));
+      final List<Rect> labels = _labels(tester);
+      expect(labels, hasLength(5));
+      // The big slice has its label on the left; the four are on the right,
+      // from the top down in the order of their slices.
+      final List<Rect> right = labels.where((Rect r) => r.left > 200).toList()
+        ..sort((Rect a, Rect b) => a.top.compareTo(b.top));
+      expect(right, hasLength(4));
+      // The first one is where it wants to be, at the height of its bend.
+      expect(right[0].center.dy, closeTo(_at(-90 + 1.8, 112).dy, 0.01));
+      for (int i = 1; i < 4; i++) {
+        expect(right[i].top, closeTo(right[i - 1].bottom + 2, 0.01), reason: 'label $i');
+      }
+      for (final Rect label in right) {
+        // Each starts 12 px right of the circle of the bends, at its height.
+        final double dy = label.center.dy - 150;
+        expect(label.left, closeTo(200 + math.sqrt(112 * 112 - dy * dy) + 12, 0.01));
+      }
+      // The lines of the labels that moved have one more corner, and all of
+      // them start on the rim.
+      final List<Rect> lines = _leaders(tester);
+      expect(lines, hasLength(5));
+      for (final Rect line in lines.where((Rect r) => r.left > 200)) {
+        expect(line.left, greaterThan(200));
+        expect(line.left, lessThan(200 + 100 * math.sin(4 * 3.6 * math.pi / 180)));
+      }
+    });
+
+    testWidgets('where a side has more labels than room, the narrowest slices have none', (
+      WidgetTester tester,
+    ) async {
+      // Labels of 30 px: nine fit one side of the plot of 300 px. The right
+      // half of the pie has twelve slices, three of them half as wide.
+      const List<double> rightHalf = <double>[2, 1, 2, 2, 1, 2, 2, 1, 2, 2, 2, 2];
+      await tester.pumpWidget(
+        host(
+          chart(
+            ChartData.fromValues(<double>[...rightHalf, 21]),
+            style: _style.copyWith(fontSize: 30),
+            // The label of a narrow slice is twice as wide as the others.
+            format: (ChartHit mark) => mark.value == 1 ? 'ab' : 'a',
+          ),
+        ),
+      );
+      final List<Rect> labels = _labels(tester);
+      final List<Rect> right = labels.where((Rect r) => r.left > 200).toList()
+        ..sort((Rect a, Rect b) => a.top.compareTo(b.top));
+      expect(right, hasLength(9));
+      expect(labels, hasLength(10), reason: 'nine on the right and the one of the left half');
+      expect(right.first.top, greaterThanOrEqualTo(0));
+      expect(right.last.bottom, lessThanOrEqualTo(300));
+      for (int i = 1; i < right.length; i++) {
+        expect(right[i].top, greaterThanOrEqualTo(right[i - 1].bottom + 2 - 0.01));
+      }
+      // The three narrow slices are the ones left out.
+      expect(right.map((Rect r) => r.width.round()).toSet(), <int>{30});
+      expect(_leaders(tester), hasLength(10));
+    });
+
+    testWidgets('a label of two lines is aligned to its side of the circle', (
+      WidgetTester tester,
+    ) async {
+      final int Function(int x, int y) pixel = await renderPixels(
+        tester,
+        chart(_three(), format: (ChartHit mark) => 'ab\nabcd'),
+      );
+      final List<Rect> labels = _labels(tester);
+      expect(labels[0].size, const Size(40, 20));
+      expect(labels[0].centerRight, _near(const Offset(76, 150)));
+      // Left of the circle the short line ends where the long one does.
+      expect(pixel(46, 145), _white);
+      expect(pixel(66, 145), 0xFF000000);
+      expect(pixel(46, 155), 0xFF000000);
+      // Right of it both lines start together, 12 px from the bend.
+      final double left = _at(-45, 112).dx + 12;
+      final int y = _at(-45, 112).dy.round();
+      expect(pixel((left + 5).round(), y - 5), 0xFF000000);
+      expect(pixel((left + 25).round(), y - 5), _white);
+      expect(pixel((left + 25).round(), y + 5), 0xFF000000);
+    });
+
+    testWidgets('a label too wide for the room beside the circle is written without a line', (
+      WidgetTester tester,
+    ) async {
+      // No margin: the circle has a radius of 150, and left of it are 50 px.
+      await tester.pumpWidget(
+        host(
+          chart(
+            _three(),
+            margin: EdgeInsets.zero,
+            format: (ChartHit mark) => 'slice ${mark.index}',
+          ),
+        ),
+      );
+      final List<Rect> labels = _labels(tester);
+      expect(labels, hasLength(3));
+      expect(_leaders(tester), hasLength(2), reason: 'the two on the right have room');
+      // The third is inside its slice, at the rim, as it is without a leader.
+      expect(labels.where((Rect r) => r.center.dx < 200).single.center, _near(_at(180, 111)));
+    });
+
+    testWidgets('a leader applies to labels outside only, and other marks are placed as before', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(host(chart(_three(), position: ChartDataLabelPosition.center)));
+      expect(_leaders(tester), isEmpty);
+      expect(_labels(tester)[2].center, _near(_at(180, 50)));
+
+      // The corners of a radar chart are points: no lines, the same places.
+      Widget radar(ChartLabelLeader? leader) => host(
+        PolarChart(
+          angle: const ChartScale.band(),
+          radius: const LinearScale(range: FixedRange(0, 10)),
+          margin: _room,
+          children: <Widget>[
+            RadarSeries(data: ChartData.fromValues(<double>[5, 5, 5, 5]), isolate: false),
+            ChartDataLabels(leader: leader, style: _style),
+          ],
+        ),
+      );
+      await tester.pumpWidget(radar(null));
+      final List<Rect> plain = _labels(tester);
+      await tester.pumpWidget(radar(const ChartLabelLeader()));
+      expect(_labels(tester), plain);
+      expect(_leaders(tester), isEmpty);
+    });
   });
 
   testWidgets('a legend shows one item per named slice and reports taps on them', (

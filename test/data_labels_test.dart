@@ -160,6 +160,17 @@ void main() {
     expect(seen.first.base, 0);
   });
 
+  testWidgets('a text may have more than one line', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      _chart(<Widget>[
+        BarSeries(data: _three(), step: 10, widthFactor: 0.5),
+        ChartDataLabels(style: _style, format: (ChartHit mark) => 'top\n${mark.value.round()}'),
+      ]),
+    );
+    // Three characters wide and two lines high, 4 px above the bar.
+    expect(_labels(tester).first, const Rect.fromLTWH(65, 126, 30, 20));
+  });
+
   testWidgets('series: labels only that one; a hidden series has none', (
     WidgetTester tester,
   ) async {
