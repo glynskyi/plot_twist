@@ -940,8 +940,7 @@ with the months on the axis and a tooltip that names the day.
   README's code.
 - **On a phone.** A10, A15 and A26 ran on a Pixel 6a for their frame times,
   driven by simulated input.
-- **Not done.** No demo was tried by touch on a phone or tablet, none was run
-  on an iPhone, and none was tried with a screen reader.
+- **Not done.** No demo was tried with a screen reader.
 
 ## Considered and left out
 

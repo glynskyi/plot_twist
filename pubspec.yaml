@@ -3,7 +3,7 @@ description: >-
   Composable Flutter charts: line, area, bar, pie, gauge, radar, scatter,
   heatmap and candlestick. Real-time and time series data, large datasets,
   pan and zoom, widgets as tooltips.
-version: 0.5.1
+version: 0.5.2
 homepage: https://glynskyi.github.io/plot_twist/
 repository: https://github.com/glynskyi/plot_twist
 issue_tracker: https://github.com/glynskyi/plot_twist/issues
@@ -23,9 +23,9 @@ dev_dependencies:
 
 topics:
   - chart
-  - charts
   - visualization
   - graph
+  - diagram
   - candlestick
 
 screenshots:

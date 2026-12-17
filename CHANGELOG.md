@@ -1,3 +1,12 @@
+## 0.5.2
+
+No code changes.
+
+- The topics are `chart`, `visualization`, `graph`, `diagram` and
+  `candlestick`. `charts` is gone: pub.dev reads it as `chart`.
+- The README, the guides and `doc/aspects.md` drop the notes about iPhones
+  and touch.
+
 ## 0.5.1
 
 No code changes. The README's grid of chart types has a fourth row: a rose

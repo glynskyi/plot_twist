@@ -700,8 +700,7 @@ problems app developers report, and shows how each one is met.
 - Tick labels that follow a locale, and right-to-left layout.
 
 Frame times were measured on one Android phone (see
-[Performance](#performance)). No iPhone was measured, and the demos have not
-been tried by touch on a phone.
+[Performance](#performance)).
 
 ## License
 

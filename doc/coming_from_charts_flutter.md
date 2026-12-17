@@ -378,7 +378,6 @@ What changes:
 - A Material theme adapter. The example's `MaterialChartTheme` helper shows
   the mapping in about 25 lines.
 - The API is 0.x and can still change. plot_twist needs Flutter 3.41 or later.
-- Frame times were measured on one Android phone, a Pixel 6a. No iPhone was
-  measured, the gallery has not been tried by touch on a phone, and
-  accessibility has been checked by widget tests only, not with a screen
+- Frame times were measured on one Android phone, a Pixel 6a.
+  Accessibility has been checked by widget tests only, not with a screen
   reader.
