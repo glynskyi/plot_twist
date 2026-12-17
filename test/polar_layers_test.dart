@@ -15,6 +15,7 @@ const ChartScale _four = ChartScale.band(labels: <String>['N', 'E', 'S', 'W']);
 const int _white = 0xFFFFFFFF;
 const Color _red = Color(0xFFFF0000);
 const Color _green = Color(0xFF00FF00);
+const Color _blue = Color(0xFF0000FF);
 const TextStyle _style = TextStyle(fontSize: 10, height: 1, color: Color(0xFF000000));
 
 /// A series that draws nothing and gives a band scale its four bands.
@@ -310,6 +311,179 @@ void main() {
     });
   });
 
+  group('ChartPolarZones', () {
+    // The value [value] of the scale, [radius] px from the centre: 25 is
+    // three o'clock.
+    Offset at(double value, double radius) =>
+        const Offset(200, 150) +
+        Offset.fromDirection(-math.pi / 2 + 2 * math.pi * value / 100, radius);
+
+    Widget gauge(ChartPolarZones zones, {double innerRadius = 0.5, ChartController? controller}) =>
+        PolarChart(
+          controller: controller,
+          angle: _percent,
+          innerRadius: innerRadius,
+          children: <Widget>[zones],
+        );
+
+    const List<ChartPolarZone> two = <ChartPolarZone>[
+      ChartPolarZone(0, 25, _red),
+      ChartPolarZone(25, 75, _green),
+    ];
+
+    testWidgets('an arc for each zone, between its two values, on the ring of the chart', (
+      WidgetTester tester,
+    ) async {
+      final int Function(int x, int y) pixel = await renderPixels(
+        tester,
+        gauge(const ChartPolarZones(zones: two)),
+      );
+      int read(double value, double radius) {
+        final Offset p = at(value, radius);
+        return pixel(p.dx.round(), p.dy.round());
+      }
+
+      expect(read(12.5, 110), _red.toARGB32());
+      expect(read(24, 110), _red.toARGB32());
+      expect(read(26, 110), _green.toARGB32());
+      expect(read(50, 110), _green.toARGB32());
+      expect(read(74, 110), _green.toARGB32());
+      expect(read(85, 110), _white, reason: 'no zone there');
+      expect(read(50, 70), _white, reason: 'the hole: the ring starts at 75 px');
+      expect(read(50, 145), _green.toARGB32());
+    });
+
+    testWidgets('inner and outer put the arcs elsewhere; without a hole they reach the centre', (
+      WidgetTester tester,
+    ) async {
+      int Function(int x, int y) pixel = await renderPixels(
+        tester,
+        gauge(const ChartPolarZones(zones: two, inner: 0.9)),
+      );
+      int read(double value, double radius) {
+        final Offset p = at(value, radius);
+        return pixel(p.dx.round(), p.dy.round());
+      }
+
+      // From 135 px to the circle.
+      expect(read(12.5, 142), _red.toARGB32());
+      expect(read(12.5, 130), _white);
+
+      pixel = await renderPixels(tester, gauge(const ChartPolarZones(zones: two, outer: 0.6)));
+      expect(read(12.5, 85), _red.toARGB32(), reason: 'from the inner radius to 90 px');
+      expect(read(12.5, 95), _white);
+
+      pixel = await renderPixels(tester, gauge(const ChartPolarZones(zones: two), innerRadius: 0));
+      expect(read(12.5, 20), _red.toARGB32());
+    });
+
+    testWidgets('a zone is cut off at the ends of the scale, and runs either way', (
+      WidgetTester tester,
+    ) async {
+      int Function(int x, int y) pixel = await renderPixels(
+        tester,
+        gauge(const ChartPolarZones(zones: <ChartPolarZone>[ChartPolarZone(80, 140, _red)])),
+      );
+      int read(double value, double radius) {
+        final Offset p = at(value, radius);
+        return pixel(p.dx.round(), p.dy.round());
+      }
+
+      expect(read(90, 110), _red.toARGB32());
+      expect(read(10, 110), _white, reason: 'it does not go on past the end');
+      expect(read(70, 110), _white);
+
+      pixel = await renderPixels(
+        tester,
+        gauge(const ChartPolarZones(zones: <ChartPolarZone>[ChartPolarZone(25, 0, _red)])),
+      );
+      expect(read(12.5, 110), _red.toARGB32());
+      expect(read(30, 110), _white);
+
+      // All of it beyond the scale: nothing.
+      pixel = await renderPixels(
+        tester,
+        gauge(const ChartPolarZones(zones: <ChartPolarZone>[ChartPolarZone(120, 160, _red)])),
+      );
+      expect(read(99, 110), _white);
+      expect(read(50, 110), _white);
+    });
+
+    testWidgets('on part of a circle the zones follow the sweep of the chart', (
+      WidgetTester tester,
+    ) async {
+      // Half a circle from nine to three o'clock over the top: a radius of
+      // 200 around (200, 250), and 50 is twelve o'clock.
+      final int Function(int x, int y) pixel = await renderPixels(
+        tester,
+        PolarChart(
+          angle: _percent,
+          startAngle: math.pi,
+          sweepAngle: math.pi,
+          innerRadius: 0.5,
+          children: const <Widget>[
+            ChartPolarZones(
+              zones: <ChartPolarZone>[ChartPolarZone(0, 50, _green), ChartPolarZone(50, 100, _red)],
+            ),
+          ],
+        ),
+      );
+      expect(pixel(94, 144), _green.toARGB32());
+      expect(pixel(306, 144), _red.toARGB32());
+      expect(pixel(200, 200), _white, reason: 'inside the ring');
+    });
+
+    testWidgets('a gap separates two zones that touch; corners are rounded', (
+      WidgetTester tester,
+    ) async {
+      const List<ChartPolarZone> halves = <ChartPolarZone>[
+        ChartPolarZone(0, 50, _red),
+        ChartPolarZone(50, 100, _blue),
+      ];
+      int Function(int x, int y) pixel = await renderPixels(
+        tester,
+        gauge(const ChartPolarZones(zones: halves)),
+      );
+      // The two meet on the line below the centre.
+      expect(pixel(203, 260), _red.toARGB32());
+      expect(pixel(196, 260), _blue.toARGB32());
+
+      pixel = await renderPixels(tester, gauge(const ChartPolarZones(zones: halves, gap: 10)));
+      expect(pixel(203, 260), _white);
+      expect(pixel(196, 260), _white);
+      expect(pixel(207, 260), _red.toARGB32());
+      expect(pixel(207, 297), _red.toARGB32(), reason: 'a square corner, at the circle');
+
+      pixel = await renderPixels(
+        tester,
+        gauge(const ChartPolarZones(zones: halves, gap: 10, cornerRadius: 12)),
+      );
+      expect(pixel(207, 297), _white, reason: 'the corner is rounded off');
+      expect(pixel(207, 260), _red.toARGB32());
+    });
+
+    testWidgets('zones are not a series: no legend item, no part in a range', (
+      WidgetTester tester,
+    ) async {
+      final ChartController c = ChartController();
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        host(
+          PolarChart(
+            controller: c,
+            bottom: const <Widget>[ChartLegend()],
+            children: <Widget>[
+              const ChartPolarZones(zones: <ChartPolarZone>[ChartPolarZone(0, 500, _red)]),
+              RadialBarSeries(data: ChartData.fromValues(<double>[40]), label: 'Load'),
+            ],
+          ),
+        ),
+      );
+      expect(c.series, hasLength(1));
+      expect(c.view!.scale(kChartAngle).range, const ChartRange(0, 40));
+    });
+  });
+
   testWidgets('ChartPolarPositioned places a widget by an angle and a radius', (
     WidgetTester tester,
   ) async {
@@ -372,6 +546,7 @@ void main() {
       ChartPolarGrid(),
       ChartPolarAxis.angle(),
       ChartNeedle(value: 1),
+      ChartPolarZones(zones: <ChartPolarZone>[ChartPolarZone(0, 1, _red)]),
       ChartPolarPositioned(angle: 1, child: SizedBox()),
     ]) {
       await tester.pumpWidget(host(Chart(children: <Widget>[layer])));

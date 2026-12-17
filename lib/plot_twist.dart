@@ -29,6 +29,7 @@ export 'src/layers/chart_legend.dart';
 export 'src/layers/chart_needle.dart';
 export 'src/layers/chart_polar_axis.dart';
 export 'src/layers/chart_polar_grid.dart';
+export 'src/layers/chart_polar_zones.dart';
 export 'src/layers/chart_reference_line.dart';
 export 'src/rendering/render_chart_axis.dart'
     hide RenderChartAxis, ChartAxisParentData, ChartAxisChildKind;
