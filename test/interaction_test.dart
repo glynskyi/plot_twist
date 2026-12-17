@@ -123,6 +123,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the default tooltip shortens a name that is wider than the plot', (
+    WidgetTester tester,
+  ) async {
+    final ChartController c = ChartController();
+    addTearDown(c.dispose);
+    final ChartData data = _line();
+    const String long = 'Revenue of the northern region, in millions';
+    await tester.pumpWidget(
+      host(
+        Chart(
+          controller: c,
+          x: _x,
+          y: _y,
+          children: <Widget>[
+            LineSeries(data: data, label: long),
+            const ChartTooltip(),
+          ],
+        ),
+        size: const Size(160, 120),
+      ),
+    );
+    c.focus.value = const ChartFocus(x: 50);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('$long: '), findsOneWidget);
+    // The value is whole, and inside the plot.
+    expect(tester.getRect(find.text('50')).right, lessThanOrEqualTo(160));
+  });
+
   testWidgets('an overlay tooltip escapes the chart and tracks its anchor in the same frame', (
     WidgetTester tester,
   ) async {

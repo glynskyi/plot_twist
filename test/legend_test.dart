@@ -273,4 +273,68 @@ void main() {
     );
     handle.dispose();
   });
+
+  testWidgets('a legend in a slot narrower than a dot draws nothing, and nothing past its edge', (
+    WidgetTester tester,
+  ) async {
+    Future<void> pump(Widget legend, double width) => tester.pumpWidget(
+      host(
+        Chart(
+          // An axis that leaves the plot, and the legend above it, a few pixels.
+          left: const <Widget>[SizedBox(width: 108)],
+          top: <Widget>[legend],
+          children: <Widget>[LineSeries(data: data, label: 'North')],
+        ),
+        size: Size(width, 120),
+      ),
+    );
+    await pump(const ChartLegend(), 120);
+    expect(tester.takeException(), isNull);
+    expect(_texts(tester), isEmpty);
+    // With room for the dot, the item is there again.
+    await pump(const ChartLegend(), 140);
+    expect(tester.takeException(), isNull);
+    expect(_texts(tester), <String>['North']);
+    // Items of your own are yours to fit.
+    await pump(ChartLegend(itemBuilder: (_, ChartSeries series) => const SizedBox(width: 4)), 120);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Wrap), findsOneWidget);
+  });
+
+  testWidgets('a label wider than the legend is shortened instead of drawn past its edge', (
+    WidgetTester tester,
+  ) async {
+    const String long = 'Revenue of the northern region, in millions';
+    for (final bool above in <bool>[true, false]) {
+      const Widget legend = ChartLegend();
+      await tester.pumpWidget(
+        host(
+          Chart(
+            top: <Widget>[if (above) legend],
+            right: <Widget>[if (!above) legend],
+            children: <Widget>[
+              LineSeries(data: data, label: long),
+              LineSeries(data: data, label: 'South'),
+            ],
+          ),
+          size: const Size(160, 120),
+        ),
+      );
+      expect(tester.takeException(), isNull, reason: above ? 'above' : 'at the right');
+      expect(_texts(tester), <String>[long, 'South']);
+    }
+    // Above the plot the label is as wide as the chart lets it be.
+    await tester.pumpWidget(
+      host(
+        Chart(
+          top: const <Widget>[ChartLegend()],
+          children: <Widget>[LineSeries(data: data, label: long)],
+        ),
+        size: const Size(160, 120),
+      ),
+    );
+    final Rect label = tester.getRect(find.text(long));
+    expect(label.right, lessThanOrEqualTo(160));
+    expect(tester.widget<Text>(find.text(long)).overflow, TextOverflow.ellipsis);
+  });
 }

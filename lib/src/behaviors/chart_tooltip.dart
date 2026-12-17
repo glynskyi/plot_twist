@@ -140,8 +140,16 @@ class ChartTooltip extends StatelessWidget {
                         ),
                       ),
                     // A slice of a pie has a name of its own.
+                    // A name wider than the plot is shortened; the value stays whole.
                     if ((hit.label ?? hit.series?.label) != null)
-                      Text('${hit.label ?? hit.series!.label}: '),
+                      Flexible(
+                        child: Text(
+                          '${hit.label ?? hit.series!.label}: ',
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     Text(ChartTicks.formatNumber(hit.value)),
                   ],
                 ),

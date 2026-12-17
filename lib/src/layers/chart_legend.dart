@@ -112,30 +112,40 @@ class ChartLegend extends StatelessWidget {
       // Built during layout: by then the series of this frame are in the
       // chart, so the legend is complete on the first frame it is shown.
       builder: (BuildContext context, Widget? child) => LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) => Padding(
-          padding: padding,
-          child: DefaultTextStyle(
-            style: style,
-            child: Wrap(
-              direction: axis,
-              alignment: alignment,
-              spacing: spacing,
-              runSpacing: runSpacing,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                for (final ChartSeries series in chart.series)
-                  if (series.entries.isNotEmpty) ...<Widget>[
-                    for (final ChartSeriesEntry entry in series.entries)
-                      if (entry.label != null) _entry(context, series, entry),
-                  ] else if (series.label != null)
-                    _item(context, series),
-              ],
-            ),
-          ),
-        ),
+        builder: (BuildContext context, BoxConstraints constraints) {
+          // A slot narrower than a dot and its gap has no room for an item.
+          if (itemBuilder == null &&
+              entryBuilder == null &&
+              constraints.maxWidth - padding.horizontal < swatchSize + 6) {
+            return const SizedBox.shrink();
+          }
+          return _items(context, chart, axis, style);
+        },
       ),
     );
   }
+
+  Widget _items(BuildContext context, ChartController chart, Axis axis, TextStyle style) => Padding(
+    padding: padding,
+    child: DefaultTextStyle(
+      style: style,
+      child: Wrap(
+        direction: axis,
+        alignment: alignment,
+        spacing: spacing,
+        runSpacing: runSpacing,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          for (final ChartSeries series in chart.series)
+            if (series.entries.isNotEmpty) ...<Widget>[
+              for (final ChartSeriesEntry entry in series.entries)
+                if (entry.label != null) _entry(context, series, entry),
+            ] else if (series.label != null)
+              _item(context, series),
+        ],
+      ),
+    ),
+  );
 
   // A dot in [color] and [label], dimmed when what it stands for is hidden.
   Widget _swatch(Color? color, String label, bool visible) => Opacity(
@@ -150,7 +160,8 @@ class ChartLegend extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        Text(label, maxLines: 1, softWrap: false),
+        // A label wider than the legend is shortened, not drawn past its edge.
+        Flexible(child: Text(label, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis)),
       ],
     ),
   );
