@@ -11,6 +11,7 @@ export 'src/behaviors/chart_appear.dart';
 export 'src/behaviors/chart_crosshair.dart';
 export 'src/behaviors/chart_loader.dart';
 export 'src/behaviors/chart_pan_zoom.dart';
+export 'src/behaviors/chart_polar_drag.dart';
 export 'src/behaviors/chart_tooltip.dart';
 export 'src/core/chart_controller.dart';
 export 'src/core/chart_view.dart';

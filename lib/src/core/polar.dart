@@ -412,17 +412,21 @@ class ChartPolarView {
     return polar.sweepAngle >= 0 ? t : 1 - t;
   }
 
+  /// The value of the angle scale that is drawn [fraction] of the way around
+  /// the sweep: the inverse of [angleFraction]. NaN in a chart without an
+  /// angle scale.
+  double angleValue(double fraction) {
+    final ChartScaleView? angles = angleScale;
+    if (angles == null) return double.nan;
+    final double t = angles.scale.reversed ? 1 - fraction : fraction;
+    return angles.scale.invert(angles.scaledMin + _shift(angles) + t * angles.scaledSpan);
+  }
+
   /// The values under a plot-local [position]: where it is on the angle
   /// scale and on the radius scale.
   ({double angle, double radius}) toValue(Offset position) {
-    double angle = double.nan;
     double radiusValue = double.nan;
-    final ChartScaleView? angles = angleScale;
-    if (angles != null) {
-      final double f = fractionAt(position);
-      final double t = angles.scale.reversed ? 1 - f : f;
-      angle = angles.scale.invert(angles.scaledMin + _shift(angles) + t * angles.scaledSpan);
-    }
+    final double angle = angleValue(fractionAt(position));
     final ChartScaleView? radii = radiusScale;
     final double length = radius - innerRadius;
     if (radii != null && length > 0) {
