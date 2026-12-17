@@ -65,7 +65,8 @@ class ChartHit {
     this.valueAxis = Axis.vertical,
     this.label,
     this.color,
-  });
+    double? value,
+  }) : _value = value;
 
   /// The position of the data point on the horizontal scale.
   final double x;
@@ -112,7 +113,11 @@ class ChartHit {
   final Axis valueAxis;
 
   /// The value of the data point: [y], or [x] for a horizontal bar.
-  double get value => valueAxis == Axis.vertical ? y : x;
+  ///
+  /// A mark whose value is a third number says so when it is created: a
+  /// cell of a heatmap stands at an [x] and a [y] and has a value of its own.
+  double get value => _value ?? (valueAxis == Axis.vertical ? y : x);
+  final double? _value;
 
   /// Where the data point sits along its series: [x], or [y] for a
   /// horizontal bar.
@@ -133,6 +138,7 @@ class ChartHit {
     valueAxis: valueAxis,
     label: label,
     color: color,
+    value: _value,
   );
 
   /// Whether this hit refers to the same data point as [other], regardless of

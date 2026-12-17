@@ -40,6 +40,7 @@ export 'src/rendering/render_chart_stack.dart'
 export 'src/rendering/view_channel.dart';
 export 'src/series/bar_series.dart';
 export 'src/series/candlestick_series.dart';
+export 'src/series/heatmap_series.dart';
 export 'src/series/line_series.dart';
 export 'src/series/pie_series.dart';
 export 'src/series/radar_series.dart';

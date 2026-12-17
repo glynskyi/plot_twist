@@ -53,6 +53,95 @@ class ChartData extends ChangeNotifier {
     return data;
   }
 
+  /// Creates a store from a table: each list in [rows] is one row, with a
+  /// value for every value column. The x values start at [start] and are
+  /// [step] apart.
+  ///
+  /// This is the shape a `HeatmapSeries` reads: a row is one position along
+  /// x, a value column one position along y.
+  factory ChartData.fromRows(List<List<double>> rows, {double start = 0, double step = 1}) {
+    final int columns = rows.isEmpty ? 1 : rows.first.length;
+    final ChartData data = ChartData(valueColumns: columns, capacity: rows.length);
+    data._reserve(back: rows.length);
+    for (int i = 0; i < rows.length; i++) {
+      assert(rows[i].length == columns, 'Every row needs a value for each of the $columns columns');
+      final int row = data._start + i;
+      data._columns[0][row] = start + i * step;
+      for (int c = 0; c < columns; c++) {
+        data._columns[c + 1][row] = rows[i][c];
+      }
+    }
+    data._appended(rows.length);
+    return data;
+  }
+
+  /// Creates a store from one list per value column, each with a value for
+  /// every row. The x values start at [start] and are [step] apart.
+  ///
+  /// For a `HeatmapSeries` each list is one line of cells along x: the
+  /// first list is the line at the first position on the y scale.
+  factory ChartData.fromColumns(List<List<double>> columns, {double start = 0, double step = 1}) {
+    assert(columns.isNotEmpty, 'A store has at least one value column');
+    final int length = columns.first.length;
+    return ChartData(valueColumns: columns.length, capacity: length)
+      ..addRows(List<double>.generate(length, (int i) => start + i * step), columns);
+  }
+
+  /// Lays days out as a calendar: one row per week and one value column per
+  /// day of the week, which a `HeatmapSeries` draws as a calendar heatmap.
+  ///
+  /// The x of a row is the first day of its week at midnight UTC, in
+  /// milliseconds since the Unix epoch, so the rows are a week apart
+  /// ([millisecondsPerWeek]) and a `ChartScale.time(utc: true)` writes the
+  /// months along them. Column 0 is [firstDayOfWeek], Monday by default.
+  /// Only the calendar date of a key counts: its year, month and day,
+  /// whatever its time of day or its time zone. [calendarDay] gives the day
+  /// of a cell back.
+  ///
+  /// The calendar runs from [from] to [to], which default to the earliest
+  /// and the latest day in [days]. A day in between that has no value gets
+  /// [missing]: NaN by default, which leaves its cell out. The days of the
+  /// first and the last week that are outside the calendar are always NaN.
+  static ChartData calendar(
+    Map<DateTime, double> days, {
+    DateTime? from,
+    DateTime? to,
+    int firstDayOfWeek = DateTime.monday,
+    double missing = double.nan,
+  }) {
+    assert(firstDayOfWeek >= DateTime.monday && firstDayOfWeek <= DateTime.sunday);
+    const int perDay = Duration.millisecondsPerDay;
+    // Midnight UTC is a whole number of days, so days can be counted.
+    int number(DateTime day) =>
+        DateTime.utc(day.year, day.month, day.day).millisecondsSinceEpoch ~/ perDay;
+    final Map<int, double> byDay = <int, double>{
+      for (final MapEntry<DateTime, double> day in days.entries) number(day.key): day.value,
+    };
+    final ChartData data = ChartData(valueColumns: 7);
+    if (byDay.isEmpty && (from == null || to == null)) return data;
+    final int first = from != null ? number(from) : byDay.keys.reduce(math.min);
+    final int last = to != null ? number(to) : byDay.keys.reduce(math.max);
+    if (last < first) return data;
+    final int weekday = DateTime.fromMillisecondsSinceEpoch(first * perDay, isUtc: true).weekday;
+    final int start = first - (weekday - firstDayOfWeek) % 7;
+    for (int week = start; week <= last; week += 7) {
+      data.addRow((week * perDay).toDouble(), <double>[
+        for (int day = week; day < week + 7; day++)
+          day < first || day > last ? double.nan : byDay[day] ?? missing,
+      ]);
+    }
+    return data;
+  }
+
+  /// The distance between two rows of a [calendar]: the `step` of the
+  /// `HeatmapSeries` that draws it.
+  static const double millisecondsPerWeek = 7.0 * Duration.millisecondsPerDay;
+
+  /// The day a cell of a [calendar] stands for: [x] is the x of its row and
+  /// [column] its value column. The result is in UTC.
+  static DateTime calendarDay(double x, int column) =>
+      DateTime.fromMillisecondsSinceEpoch(x.round(), isUtc: true).add(Duration(days: column));
+
   /// Creates a store from app objects. [more] maps additional value columns.
   static ChartData from<T>(
     Iterable<T> items, {
