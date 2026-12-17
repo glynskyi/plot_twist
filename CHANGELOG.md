@@ -1,3 +1,54 @@
+## 0.4.0
+
+A pie can have its labels beside it on leader lines, a gauge can be a dial
+with coloured zones that the user turns, a progress ring is written from one
+number, and bars can stand around the centre in a rose chart.
+
+### New
+
+- `ChartDataLabels(leader: ChartLabelLeader())`: with `position: outside`,
+  the labels of a pie stand left and right of the circle, each joined to its
+  slice by a line that leaves the rim, bends and runs level. Labels on one
+  side are pushed apart so that none covers another. Where a side has more
+  labels than room, the narrowest slices lose theirs. `length`, `run`,
+  `width` and `color` style the line, which takes the colour of its slice by
+  default. Give the chart a `margin` wide enough for the labels.
+- `ChartPolarZones`: one coloured arc per `ChartPolarZone(from, to, color)`
+  of the angle scale, for the zones of a gauge. `inner` and `outer` are
+  fractions of the radius, and `gap` and `cornerRadius` shape the arcs. It
+  is a layer: it has no legend entry and does not affect the ranges.
+- `ChartPolarDrag`: reports the value of the angle scale under a drag or a
+  tap, through `onChanged`, `onChangeStart` and `onChangeEnd`. `step` snaps
+  the value. A drag that passes the gap between the two ends of a gauge
+  stays at the end it reached. With `value:` it is a slider for screen
+  readers, named by `semanticLabel`. `tap: false` leaves taps to the app.
+- `RadialBarSeries.value(72)`: a ring for one number, with no `ChartData` to
+  create and dispose of. `at:` says which ring it is on a band scale, and
+  with a `duration` the ring moves to a new number instead of jumping.
+- `RoseSeries`: bars that stand around the centre of a `PolarChart`, with
+  their rows on the angle scale and their values on the radius scale. It has
+  the parameters of `BarSeries` (`baseColumn` for stacked bars, `colorOf`,
+  `widthFactor`, `step`), a `gap` in pixels and a `cornerRadius`, and works
+  with the legend, the crosshair, the tooltip, the data labels, `ChartAppear`
+  and `AnimatedChartData`.
+- `ChartPolarView.angleValue(fraction)`: the value at a fraction of the way
+  around the angle scale, the inverse of `angleFraction`.
+
+### Changed
+
+- `RadialBarSeries` is a `StatefulWidget`, and its `data` field is nullable:
+  it is null for a ring made with `RadialBarSeries.value`. The default
+  constructor takes the same arguments.
+- A text of `ChartDataLabels` may have more than one line (`\n`). Only its
+  first line used to be shown.
+
+### Gallery
+
+- A27, "Dials, rings and a rose chart", is new: a thermostat dial whose
+  needle follows a drag, three progress rings from a number each, and a rose
+  chart of rain by month.
+- A21's doughnut has its shares beside it on leader lines.
+
 ## 0.3.2
 
 Lines with many more points than pixels pan and zoom with less work per

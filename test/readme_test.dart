@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -369,7 +370,6 @@ void main() {
 
   testWidgets('pie, gauge and radar', (WidgetTester tester) async {
     final ChartData spending = ChartData.fromValues(<double>[1200, 640, 310]);
-    final ChartData load = ChartData.fromValues(<double>[72]);
     final ChartData modelA = ChartData.fromValues(<double>[8, 6, 7, 4]);
     final ChartData modelB = ChartData.fromValues(<double>[5, 9, 6, 8]);
     final ChartController pie = ChartController();
@@ -421,7 +421,7 @@ void main() {
                 sweepAngle: 1.5 * math.pi,
                 innerRadius: 0.8,
                 children: <Widget>[
-                  RadialBarSeries(data: load, track: true, cap: StrokeCap.round),
+                  const RadialBarSeries.value(72, track: true, cap: StrokeCap.round),
                   const ChartPolarAxis.angle(inside: true),
                 ],
               ),
@@ -499,6 +499,178 @@ void main() {
     expect(range.map((ChartHit hit) => hit.value).toSet(), <double>{6, 9});
   });
 
+  testWidgets('leader lines, a dial, progress rings and a rose chart', (WidgetTester tester) async {
+    final ChartData spending = ChartData.fromValues(<double>[1200, 640, 310]);
+    final ChartData wind = ChartData.fromValues(<double>[4, 9, 6, 2]);
+    double volume = 40;
+    final List<ChartController> controllers = List<ChartController>.generate(
+      4,
+      (_) => ChartController(),
+    );
+    for (final ChartController controller in controllers) {
+      addTearDown(controller.dispose);
+    }
+    // The samples, each with a controller to look at it by.
+    Widget controlled(PolarChart chart, int index) => Expanded(
+      child: PolarChart(
+        controller: controllers[index],
+        angle: chart.angle,
+        radius: chart.radius,
+        startAngle: chart.startAngle,
+        sweepAngle: chart.sweepAngle,
+        innerRadius: chart.innerRadius,
+        margin: chart.margin,
+        children: chart.children,
+      ),
+    );
+
+    await tester.pumpWidget(
+      host(
+        size: const Size(1200, 320),
+        StatefulBuilder(
+          builder: (BuildContext context, StateSetter setState) => Row(
+            children: <Widget>[
+              controlled(
+                // A pie with its labels beside it, each joined to its slice by a line.
+                PolarChart(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 72,
+                    vertical: 24,
+                  ), // room for the labels
+                  children: <Widget>[
+                    PieSeries(data: spending, labels: const <String>['Rent', 'Food', 'Fun']),
+                    ChartDataLabels(
+                      leader: const ChartLabelLeader(),
+                      format: (ChartHit mark) => '${mark.label}\n${mark.value.round()}',
+                    ),
+                  ],
+                ),
+                0,
+              ),
+              controlled(
+                // A dial: zones, a needle, and a drag or a tap that turns it.
+                PolarChart(
+                  angle: const LinearScale(range: FixedRange(0, 100)),
+                  startAngle: 0.75 * math.pi,
+                  sweepAngle: 1.5 * math.pi,
+                  innerRadius: 0.85,
+                  children: <Widget>[
+                    const ChartPolarZones(
+                      zones: <ChartPolarZone>[
+                        ChartPolarZone(0, 60, Color(0xFF59A14F)),
+                        ChartPolarZone(60, 85, Color(0xFFEDC948)),
+                        ChartPolarZone(85, 100, Color(0xFFE15759)),
+                      ],
+                    ),
+                    ChartNeedle(value: volume),
+                    ChartPolarDrag(
+                      value: volume,
+                      onChanged: (double value) => setState(() => volume = value),
+                    ),
+                  ],
+                ),
+                1,
+              ),
+              controlled(
+                // Progress rings: a number each.
+                PolarChart(
+                  angle: const LinearScale(range: FixedRange(0, 100)),
+                  radius: const ChartScale.band(),
+                  innerRadius: 0.4,
+                  children: const <Widget>[
+                    RadialBarSeries.value(
+                      64,
+                      at: 0,
+                      label: 'Exercise',
+                      track: true,
+                      cap: StrokeCap.round,
+                    ),
+                    RadialBarSeries.value(
+                      82,
+                      at: 1,
+                      label: 'Move',
+                      track: true,
+                      cap: StrokeCap.round,
+                    ),
+                  ],
+                ),
+                2,
+              ),
+              controlled(
+                // A rose chart: a bar for each category, around the centre.
+                PolarChart(
+                  angle: const ChartScale.band(labels: <String>['N', 'E', 'S', 'W']),
+                  children: <Widget>[
+                    const ChartPolarGrid(),
+                    RoseSeries(data: wind, gap: 2),
+                  ],
+                ),
+                3,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+
+    // The pie: three labels of two lines beside the circle, each with a line.
+    final TestRecordingCanvas labels = TestRecordingCanvas();
+    tester
+        .renderObject(
+          find.descendant(of: find.byType(ChartDataLabels), matching: find.byType(ChartPaint)),
+        )
+        .paint(TestRecordingPaintingContext(labels), Offset.zero);
+    final List<ui.Paragraph> texts = <ui.Paragraph>[
+      for (final RecordedInvocation call in labels.invocations)
+        if (call.invocation.memberName == #drawParagraph)
+          call.invocation.positionalArguments[0] as ui.Paragraph,
+    ];
+    expect(texts, hasLength(3));
+    expect(texts.every((ui.Paragraph text) => text.computeLineMetrics().length == 2), isTrue);
+    expect(
+      labels.invocations.where((RecordedInvocation c) => c.invocation.memberName == #drawPath),
+      hasLength(3),
+    );
+
+    // The dial: a tap at twelve o'clock, half way round, sets the value, and
+    // the needle points there.
+    final ChartView dialView = controllers[1].view!;
+    final ChartPolarView dial = const ChartPolar(
+      startAngle: 0.75 * math.pi,
+      sweepAngle: 1.5 * math.pi,
+      innerRadius: 0.85,
+    ).resolve(dialView);
+    final Offset dialPlot = tester.getTopLeft(
+      find.ancestor(of: find.byType(ChartNeedle), matching: find.byType(ChartStack)),
+    );
+    expect(tester.widget<ChartNeedle>(find.byType(ChartNeedle)).value, 40);
+    await tester.tapAt(dialPlot + dial.pointAt(dial.angleOf(50), dial.radius * 0.5));
+    await tester.pump();
+    expect(volume, closeTo(50, 1e-6));
+    expect(tester.widget<ChartNeedle>(find.byType(ChartNeedle)).value, closeTo(50, 1e-6));
+
+    // The rings: two series, one number each.
+    expect(controllers[2].series.map((ChartSeries series) => series.label), <String>[
+      'Exercise',
+      'Move',
+    ]);
+    expect(controllers[2].series.map((ChartSeries series) => series.bounds()!.x!.max), <double>[
+      64,
+      82,
+    ]);
+
+    // The rose: four bars around the centre, the longest to the east.
+    final List<ChartHit> bars = <ChartHit>[];
+    controllers[3].series.single.visitMarks(controllers[3].view!, (ChartHit mark) {
+      bars.add(mark);
+      return true;
+    });
+    expect(bars.map((ChartHit mark) => mark.value), <double>[4, 9, 6, 2]);
+    expect(bars[1].sector!.middleAngle, closeTo(0, 1e-9), reason: 'three o\'clock');
+    expect(bars[1].sector!.outerRadius, greaterThan(bars[0].sector!.outerRadius));
+  });
+
   test('the README shows the code that is tested here', () {
     // Ignores layout: white space, and the commas the formatter adds and removes.
     String normalise(String s) =>
@@ -508,7 +680,7 @@ void main() {
       r'```dart\n(.*?)```',
       dotAll: true,
     ).allMatches(File('README.md').readAsStringSync());
-    expect(samples.length, 8);
+    expect(samples.length, 9);
     final List<String> untested = <String>[
       for (final RegExpMatch sample in samples)
         for (final String line in sample[1]!.split('\n'))

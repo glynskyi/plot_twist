@@ -1,4 +1,4 @@
-# The 26 aspects
+# The 27 aspects
 
 This is the list of things a Flutter chart library is judged on, why each one
 matters, and how plot_twist meets it. Each aspect has one demo in
@@ -23,6 +23,11 @@ chart packages showed a built-in candlestick series that plot_twist lacked. It
 is a "should", and its "Why it matters" section gives reasons instead of
 reported problems, because no issue tracker was read for it.
 
+A27 was added with version 0.4.0, for the circular charts that A21 left out:
+a dial that the user turns, progress rings and a rose chart. It is a "should"
+too, and its reasons come from what other Flutter packages are downloaded
+for, not from an issue tracker.
+
 ## What "easy" means here
 
 A demo counts as proof only if it follows three rules, which a test in
@@ -35,7 +40,7 @@ A demo counts as proof only if it follows three rules, which a test in
 3. It has at most 120 lines that are neither blank nor comments, after
    `dart format` at 100 columns.
 
-The 26 demos have 2,231 such lines in total, 86 on average.
+The 27 demos have 2,344 such lines in total, 87 on average.
 
 ## Summary
 
@@ -61,12 +66,13 @@ The 26 demos have 2,231 such lines in total, 86 on average.
 | A18 | Accessibility | should | `a18_accessibility.dart` | 95 | `Chart.semanticLabel`, `ChartLayoutBuilder` |
 | A19 | Animated transitions | should | `a19_transitions.dart` | 78 | `AnimatedChartData`, `BarSeries(direction:)`, `ChartDataLabels` |
 | A20 | Legend outside the chart | should | `a20_legend.dart` | 68 | `ChartLegend`, `ChartController.series` |
-| A21 | Pie, gauge and radar | should | `a21_polar.dart` | 113 | `PolarChart`, `PieSeries`, `RadialBarSeries`, `RadarSeries` |
+| A21 | Pie, gauge and radar | should | `a21_polar.dart` | 113 | `PolarChart`, `PieSeries`, `RadialBarSeries`, `RadarSeries`, `ChartDataLabels(leader:)` |
 | A22 | Data-driven styling | nice | `a22_styling.dart` | 86 | `LineSeries.shader`, `ChartTheme` |
 | A23 | Navigator by composition | nice | `a23_navigator.dart` | 90 | `ChartPositioned.span`, `panBy` |
 | A24 | Many small charts | nice | `a24_sparklines.dart` | 65 | `Chart(isolate: false)` |
 | A25 | Export | nice | `a25_export.dart` | 85 | `RepaintBoundary.toImage` |
 | A26 | Candlesticks | should | `a26_candlesticks.dart` | 109 | `CandlestickSeries`, `ChartCandle` |
+| A27 | Dials, rings and a rose chart | should | `a27_dials.dart` | 113 | `ChartPolarZones`, `ChartPolarDrag`, `RadialBarSeries.value`, `RoseSeries` |
 
 ---
 
@@ -618,7 +624,11 @@ that the Cartesian series use work unchanged:
 
 - `ChartLegend` shows one item per series, or per slice of a pie.
 - `ChartCrosshair.point` and `ChartTooltip` follow the pointer.
-- `ChartDataLabels` writes in the middle of a slice, at its rim or outside it.
+- `ChartDataLabels` writes in the middle of a slice, at its rim or outside
+  it. With `leader: ChartLabelLeader()` the labels stand left and right of
+  the circle, each joined to its slice by a line. Labels on one side are
+  pushed apart so that none covers another, and where a side has more labels
+  than room, the narrowest slices lose theirs.
 - `ChartAppear` grows a series out of the centre or uncovers it around it,
   and `AnimatedChartData` moves slices, bars and corners to new values.
 
@@ -626,14 +636,13 @@ Any widget still goes over the plot, and `ChartPolarPositioned` places one by
 an angle and a radius. A chart that turns less than a whole circle is laid
 out so that the drawn part fills the plot.
 
-**Demo.** A doughnut whose legend pulls a slice out, with the share written
-on every slice and a total in the hole. A gauge on three quarters of a circle
-that follows a slider. A radar chart of two series whose tooltip lists both
-at the category under the pointer.
+**Demo.** A doughnut whose legend pulls a slice out, with every share written
+beside it on a leader line and a total in the hole. A gauge on three quarters
+of a circle that follows a slider. A radar chart of two series whose tooltip
+lists both at the category under the pointer.
 
-A polar chart is not panned or zoomed. Bars that stand around the circle (a
-rose chart) and leader lines from a pie to its outside labels are not built
-in.
+A polar chart is not panned or zoomed. A dial that the user turns, progress
+rings and a rose chart are A27.
 
 ## A22. Data-driven styling
 
@@ -764,6 +773,51 @@ them in 8.9 ms or less, and missed 2 to 7 of 77 frames. The 100,000 candles
 built in 10.0 ms or less and rastered in 6.4 ms or less, and missed up to 4
 frames of 116 while zooming and of 310 while panning.
 
+## A27. Dials, rings and a rose chart
+
+**What it is.** The circular charts an app has outside its reports: a dial
+with coloured zones whose pointer the user turns, a progress ring written
+from one number, and bars that stand around a centre.
+
+**Why it matters.**
+
+- A gauge or a progress ring is often the only chart on a screen: a
+  thermostat, a daily goal, a score. Packages that draw only these are
+  downloaded more than most chart packages. An app that already has a chart
+  package should not need a second one, with a second theme, for a ring.
+- A dial is an input as well as a display. If the chart cannot say which
+  value is under a finger, the app has to do the trigonometry itself, and
+  has to decide what happens when a drag passes the gap between the two ends.
+- A ring shows one number. A data table that the app has to create, keep and
+  dispose of is a lot to ask for it.
+- Bars around a centre (a rose chart) are how wind by direction and values by
+  month or hour are read at a glance.
+
+**In plot_twist.** All four are small pieces on the polar frame of A21, so
+the legend, the tooltip, the data labels and the animations of A21 work with
+them unchanged.
+
+- `ChartPolarZones` draws one coloured arc per part of the angle scale, cut
+  off at the ends of the scale. It is a layer, like a grid: it has no legend
+  entry and no effect on the ranges.
+- `ChartPolarDrag` reports the value of the angle scale under a drag or a
+  tap. `step` snaps it. One drag cannot jump across the gap from one end of
+  a dial to the other: it stays at the end it reached. With `value:` it is
+  also a slider for a screen reader. The pointer stays a `ChartNeedle`, or
+  any widget in a `ChartPolarPositioned`.
+- `RadialBarSeries.value(72)` is a ring for one number, with no `ChartData`
+  to keep. `at:` says which ring it is, and with a `duration` it moves to a
+  new number instead of jumping.
+- `RoseSeries` has its rows on the angle scale and its values on the radius
+  scale, with the parameters of `BarSeries`: `gap`, `cornerRadius`,
+  `colorOf`, and `baseColumn` for stacked bars.
+
+**Demo.** A thermostat dial with three zones: dragging or tapping turns its
+needle in steps of half a degree, and it stops at 10 and at 30. Three
+activity rings, each from one number, with a legend and a tooltip. A rose
+chart of rain by month with a ring grid and a tooltip, where the wettest
+months have a colour of their own.
+
 ---
 
 ## How the demos were checked
@@ -771,8 +825,8 @@ frames of 116 while zooming and of 310 while panning.
 - **Automated.** `example/test/demos_test.dart` runs every demo with a real
   font: it builds it, hovers, drags, scrolls the wheel, disposes it, and fails
   on any exception. It also writes a screenshot of each demo to
-  `example/build/screenshots/`. A18, A19, A21 and A26 have a test of their own
-  for what their descriptions claim.
+  `example/build/screenshots/`. A18, A19, A21, A26 and A27 have a test of
+  their own for what their descriptions claim.
 - **By hand.** Every demo was driven in Chrome on the web build: each
   behavior its description names was tried and seen to work.
 - **Package tests.** The mechanisms behind the demos have their own tests in

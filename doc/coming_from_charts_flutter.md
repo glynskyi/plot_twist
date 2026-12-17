@@ -6,8 +6,9 @@ it under the same API, such as `community_charts_flutter` and
 `nimble_charts`. It is meant for porting an existing chart one at a time.
 
 The charts_flutter names on this page were verified against
-community_charts_flutter 1.0.4 on 27 November 2026, and its three examples
-compile against that version. The plot_twist examples are compiled and run by
+community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
+`ArcLabelDecorator` on 17 December 2026), and its three examples compile
+against that version. The plot_twist examples are compiled and run by
 `test/guides_test.dart`.
 
 ## The differences that matter most
@@ -42,7 +43,7 @@ compile against that version. The plot_twist examples are compiled and run by
 
 ### Charts and data
 
-| charts_flutter | plot_twist 0.3 | Notes |
+| charts_flutter | plot_twist 0.4 | Notes |
 |---|---|---|
 | `LineChart`, `BarChart`, `TimeSeriesChart`, `ScatterPlotChart` | `Chart` with `LineSeries`, `BarSeries` or `ScatterSeries` children | |
 | `OrdinalComboChart`, `NumericComboChart`, `customSeriesRenderers` with `rendererIdKey` | several series in one `Chart` | There are no renderer ids: each series is a widget with its own parameters. |
@@ -58,7 +59,7 @@ compile against that version. The plot_twist examples are compiled and run by
 
 ### Renderers
 
-| charts_flutter | plot_twist 0.3 | Notes |
+| charts_flutter | plot_twist 0.4 | Notes |
 |---|---|---|
 | `LineRendererConfig(includeArea: true)` | `LineSeries(fillColor:)` or `fillGradient:` | |
 | `LineRendererConfig(stacked: true)` | `ChartData.stacked(layers)` and `LineSeries(baseColumn: 1)` | `stacked` returns a store per layer with its top and its base. |
@@ -71,12 +72,12 @@ compile against that version. The plot_twist examples are compiled and run by
 | `BarRendererConfig(cornerStrategy: ConstCornerStrategy(4))` | `BarSeries(cornerRadius: 4)` | |
 | `BarLabelDecorator` with `labelAccessorFn` | `ChartDataLabels(format:, position:)` | One layer labels every series, whichever way its bars point. |
 | `ArcRendererConfig(arcWidth:, startAngle:, arcLength:)` | `PolarChart(innerRadius:, startAngle:, sweepAngle:)` | `arcWidth` is in pixels; `innerRadius` is a fraction of the radius. Angles are in radians in both. |
-| `ArcLabelDecorator` | `ChartDataLabels` | In the middle of a slice, at its rim or outside it. There are no leader lines. |
+| `ArcLabelDecorator(labelPosition:, showLeaderLines:, leaderLineStyleSpec:)` | `ChartDataLabels(position:, leader:)` | In the middle of a slice, at its rim or outside it. `leader: ChartLabelLeader(length:, width:, color:)` puts the labels beside the pie, each joined to its slice by a line. |
 | `PointRendererConfig` | `ScatterSeries` | |
 
 ### Axes
 
-| charts_flutter | plot_twist 0.3 | Notes |
+| charts_flutter | plot_twist 0.4 | Notes |
 |---|---|---|
 | `domainAxis`, `primaryMeasureAxis` | `Chart(x:, y:)` and a `ChartAxis` in a side slot | An axis measures its labels and sizes its gutter. Without a `ChartAxis` there is no axis. |
 | `secondaryMeasureAxis`, `disjointMeasureAxes`, `measureAxisIdKey` | `Chart(yScales: {'id': …})`, `ChartAxis(scale: 'id')`, `yScale: 'id'` on the series | |
@@ -93,7 +94,7 @@ compile against that version. The plot_twist examples are compiled and run by
 
 ### Behaviors and selection
 
-| charts_flutter | plot_twist 0.3 | Notes |
+| charts_flutter | plot_twist 0.4 | Notes |
 |---|---|---|
 | `PanAndZoomBehavior`, `PanBehavior` | `ChartPanZoom()` | `zoomX: false` pans only; `panY` and `zoomY` add the other axis. |
 | `SelectNearest`, `LinePointHighlighter`, `DomainHighlighter` | `ChartCrosshair()` | Hover, long press or `tap: true` set the focus. `mode` picks the points at an x, at a y, or the single nearest point. |
@@ -352,8 +353,13 @@ What changes:
   [A8](https://glynskyi.github.io/plot_twist/#/a8)
 - **Candlesticks**, which charts_flutter does not have.
   [A26](https://glynskyi.github.io/plot_twist/#/a26)
+- **A dial that the user turns, progress rings and a rose chart.**
+  `ChartPolarZones`, `ChartNeedle` and `ChartPolarDrag` make the dial,
+  `RadialBarSeries.value(72)` is a ring for one number, and `RoseSeries`
+  stands its bars around the centre.
+  [A27](https://glynskyi.github.io/plot_twist/#/a27)
 
-[aspects.md](aspects.md) describes all 26 aspects, and
+[aspects.md](aspects.md) describes all 27 aspects, and
 [architecture.md](architecture.md) explains the design.
 
 ## Not included yet
@@ -363,7 +369,6 @@ What changes:
 - `PercentInjector`: compute the shares in your data.
 - Legends that show the selected measures (`showMeasures`). An `itemBuilder`
   can read `ChartController.focus`.
-- Leader lines from a pie to labels outside it.
 - Right-to-left layout (`RTLSpec`) and tick labels that follow a locale.
 - A Material theme adapter. The example's `MaterialChartTheme` helper shows
   the mapping in about 25 lines.

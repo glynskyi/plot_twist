@@ -6,7 +6,7 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/glynskyi/plot_twist/blob/main/LICENSE)
 
 Composable charts for Flutter. **[Try the live gallery](https://glynskyi.github.io/plot_twist/)**:
-26 demos, each one small file.
+27 demos, each one small file.
 
 <table>
 <tr>
@@ -29,8 +29,9 @@ Composable charts for Flutter. **[Try the live gallery](https://glynskyi.github.
 Each picture opens its demo in the gallery. Other demos show
 [live data](https://glynskyi.github.io/plot_twist/#/a15),
 [linked charts](https://glynskyi.github.io/plot_twist/#/a16),
-[a custom series](https://glynskyi.github.io/plot_twist/#/a8) and
-[500 sparklines in a list](https://glynskyi.github.io/plot_twist/#/a24).
+[a custom series](https://glynskyi.github.io/plot_twist/#/a8),
+[a dial, progress rings and a rose chart](https://glynskyi.github.io/plot_twist/#/a27)
+and [500 sparklines in a list](https://glynskyi.github.io/plot_twist/#/a24).
 
 A plot_twist chart is a `Stack` in data space. Series, grids, axes, tooltips
 and your own widgets are ordinary children that share one coordinate system.
@@ -50,8 +51,10 @@ instead of forking the library.
   and candlestick charts. Stacked bars and stacked areas; candles that are
   filled, hollow or OHLC bars. Data labels, a legend, reference lines and an
   appear animation are layers you add.
-- Pie and doughnut (donut) charts, gauges and radar charts on a
-  `PolarChart`, with the same legend, tooltip, data labels and animations.
+- Pie and doughnut (donut) charts, gauges, progress rings, radar and rose
+  charts on a `PolarChart`, with the same legend, tooltip, data labels and
+  animations. A pie can have its labels beside it on leader lines, and a
+  gauge can be a dial that the user turns.
 - Linear, log, time and band scales, or your own transform. A time scale
   draws a time series with ticks that follow the calendar.
 - Large datasets: a million-point line pans and zooms without a missed frame
@@ -72,7 +75,7 @@ To hear about new versions, watch the repository's releases on GitHub
 
 ```yaml
 dependencies:
-  plot_twist: ^0.3.0
+  plot_twist: ^0.4.0
 ```
 
 ```dart
@@ -329,7 +332,7 @@ PolarChart(
   sweepAngle: 1.5 * math.pi,
   innerRadius: 0.8,
   children: <Widget>[
-    RadialBarSeries(data: load, track: true, cap: StrokeCap.round),
+    const RadialBarSeries.value(72, track: true, cap: StrokeCap.round),
     const ChartPolarAxis.angle(inside: true),
   ],
 )
@@ -355,17 +358,91 @@ PolarChart(
   fixed range they fill their share of it. `innerRadius` is the hole of a
   doughnut, `offsetOf` pulls a slice out, and with `labels` the legend shows
   one item per slice.
-- A `RadialBarSeries` draws one ring per row. Give each ring a series of its
-  own to get rings in different colours with a legend.
+- A `RadialBarSeries` draws one ring per row of a `ChartData`.
+  `RadialBarSeries.value(72)` is a ring for one number, with no data to
+  keep: a progress ring. Give each ring a series of its own to get rings in
+  different colours with a legend.
 - A chart that turns less than a whole circle is laid out so that the part
   that is drawn fills the plot: a half-circle gauge is as wide as its plot.
 - `ChartNeedle(value: …)` is the pointer of a gauge, and
   `ChartPolarPositioned` places any widget by an angle and a radius.
 - `ChartAppear` with `ChartAppearEffect.reveal` draws a pie in around its
   centre. `AnimatedChartData` moves slices, bars and corners to new values.
-- The three series are painters on the public contract, like the Cartesian
+- The polar series are painters on the public contract, like the Cartesian
   ones. In a painter of your own, `ChartPolar.resolve(view)` gives the
   centre, the radius and the pixel of every value.
+
+Labels on leader lines, a dial, progress rings and a rose chart are more
+children of the same chart:
+
+```dart
+// A pie with its labels beside it, each joined to its slice by a line.
+PolarChart(
+  margin: const EdgeInsets.symmetric(horizontal: 72, vertical: 24), // room for the labels
+  children: <Widget>[
+    PieSeries(data: spending, labels: const <String>['Rent', 'Food', 'Fun']),
+    ChartDataLabels(
+      leader: const ChartLabelLeader(),
+      format: (ChartHit mark) => '${mark.label}\n${mark.value.round()}',
+    ),
+  ],
+)
+
+// A dial: zones, a needle, and a drag or a tap that turns it.
+PolarChart(
+  angle: const LinearScale(range: FixedRange(0, 100)),
+  startAngle: 0.75 * math.pi,
+  sweepAngle: 1.5 * math.pi,
+  innerRadius: 0.85,
+  children: <Widget>[
+    const ChartPolarZones(
+      zones: <ChartPolarZone>[
+        ChartPolarZone(0, 60, Color(0xFF59A14F)),
+        ChartPolarZone(60, 85, Color(0xFFEDC948)),
+        ChartPolarZone(85, 100, Color(0xFFE15759)),
+      ],
+    ),
+    ChartNeedle(value: volume),
+    ChartPolarDrag(
+      value: volume,
+      onChanged: (double value) => setState(() => volume = value),
+    ),
+  ],
+)
+
+// Progress rings: a number each.
+PolarChart(
+  angle: const LinearScale(range: FixedRange(0, 100)),
+  radius: const ChartScale.band(),
+  innerRadius: 0.4,
+  children: const <Widget>[
+    RadialBarSeries.value(64, at: 0, label: 'Exercise', track: true, cap: StrokeCap.round),
+    RadialBarSeries.value(82, at: 1, label: 'Move', track: true, cap: StrokeCap.round),
+  ],
+)
+
+// A rose chart: a bar for each category, around the centre.
+PolarChart(
+  angle: const ChartScale.band(labels: <String>['N', 'E', 'S', 'W']),
+  children: <Widget>[
+    const ChartPolarGrid(),
+    RoseSeries(data: wind, gap: 2),
+  ],
+)
+```
+
+- `ChartDataLabels(leader: …)` puts the labels of a pie left and right of
+  the circle and joins each to its slice. Labels that would cover each other
+  move apart. The chart needs a `margin` wide enough for the texts.
+- `ChartPolarZones` colours parts of the angle scale: the green, amber and
+  red of a gauge.
+- `ChartPolarDrag` reports the value at the angle of a drag or a tap, and
+  stops at the ends of the scale. With `value:` a screen reader can raise
+  and lower it. What shows the value is yours: a needle, a bar, or a widget
+  in a `ChartPolarPositioned`.
+- With a `duration`, a `RadialBarSeries.value` moves to a new number.
+- A `RoseSeries` stands a bar per row around the centre. `baseColumn` and
+  `ChartData.stacked` stack several of them, as with `BarSeries`.
 
 ## Candlesticks
 
@@ -502,6 +579,7 @@ and a test fails if any demo goes over 120 lines.
 | A11 | Mixed series, two Y axes | 87 | A24 | Many small charts | 65 |
 | A12 | Crosshair as shared state | 94 | A25 | Export to PNG | 85 |
 | A13 | Auto-fit Y | 61 | A26 | Candlesticks | 109 |
+| | | | A27 | Dials, rings and a rose chart | 113 |
 
 ```sh
 cd example
@@ -513,8 +591,7 @@ problems app developers report, and shows how each one is met.
 
 ## Not included yet
 
-- In a polar chart: pan and zoom, bars that stand around the circle (a rose
-  chart), and leader lines from a pie to labels outside it.
+- Pan and zoom in a polar chart.
 - A Material theme adapter and a `Scrollbar` adapter.
 - Financial indicators such as moving averages and bands. Compute them in the
   app and draw the result with the built-in series.
