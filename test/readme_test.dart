@@ -671,6 +671,169 @@ void main() {
     expect(bars[1].sector!.outerRadius, greaterThan(bars[0].sector!.outerRadius));
   });
 
+  testWidgets('axis labels that fit: turned while they collide, level when they have room', (
+    WidgetTester tester,
+  ) async {
+    const List<String> teams = <String>[
+      'Payments', 'Onboarding', 'Notifications', 'Search', 'Checkout', 'Infrastructure', //
+      'Identity', 'Analytics', 'Billing', 'Design system', 'Localisation', 'Docs', //
+    ];
+    final ChartData closed = ChartData.fromValues(<double>[
+      48, 31, 22, 57, 64, 19, 73, 35, 14, 27, 41, 52, //
+    ]);
+    final ChartController chart = ChartController();
+    addTearDown(chart.dispose);
+    await tester.pumpWidget(
+      host(
+        Chart(
+          controller: chart,
+          // A band scale labels a band every 56 pixels; here every band has a tick.
+          x: const BandScale(labels: teams, ticks: BandTicks(spacing: 1)),
+          left: const <Widget>[ChartAxis()],
+          bottom: const <Widget>[
+            // Turned while they would collide, level again when they have room.
+            ChartAxis(labelFit: ChartLabelFit.rotate()),
+          ],
+          children: <Widget>[
+            BarSeries(data: closed),
+            const ChartPanZoom(),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    // Every name is painted where it can be hit, and none is level: its end
+    // is higher than its start, and under its bar.
+    Offset corner(String team, Alignment at) {
+      final RenderBox box = tester.renderObject(find.text(team));
+      return box.localToGlobal(at.alongSize(box.size));
+    }
+
+    final Offset plot = -chart.view!.chartRect.topLeft;
+    for (final (int i, String team) in teams.indexed) {
+      expect(find.text(team).hitTestable(), findsOneWidget, reason: team);
+      expect(
+        corner(team, Alignment.centerRight).dy,
+        lessThan(corner(team, Alignment.centerLeft).dy),
+      );
+      expect(
+        corner(team, Alignment.centerRight).dx,
+        moreOrLessEquals(plot.dx + chart.view!.x.toPixel(i.toDouble()), epsilon: 0.01),
+      );
+    }
+    final double turned = tester.getSize(find.byType(ChartAxis).last).height;
+
+    // Zoomed in on two bars, the names have room and lie level.
+    chart.scale(kChartX).jumpTo(-0.5, 1.5);
+    await tester.pump();
+    expect(
+      corner('Onboarding', Alignment.centerRight).dy,
+      corner('Onboarding', Alignment.centerLeft).dy,
+    );
+    expect(tester.getSize(find.byType(ChartAxis).last).height, lessThan(turned));
+  });
+
+  testWidgets('heatmaps: a table of cells, and a calendar', (WidgetTester tester) async {
+    const List<String> weekdays = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final List<List<double>> visitsByWeekday = <List<double>>[
+      for (int day = 0; day < 7; day++)
+        <double>[for (int hour = 0; hour < 6; hour++) day * 10.0 + hour],
+    ];
+    final ChartController week = ChartController();
+    addTearDown(week.dispose);
+
+    // One list per weekday, with a value for each hour.
+    final ChartData visits = ChartData.fromColumns(visitsByWeekday);
+
+    await tester.pumpWidget(
+      host(
+        Chart(
+          controller: week,
+          x: const BandScale(),
+          y: const BandScale(labels: weekdays, reversed: true),
+          left: const <Widget>[ChartAxis()],
+          bottom: const <Widget>[ChartAxis(), ChartLegend()],
+          children: <Widget>[
+            HeatmapSeries(data: visits, labels: weekdays, steps: 5, gap: 2),
+            const ChartDataLabels(position: ChartDataLabelPosition.center),
+            const ChartCrosshair.point(), // picks the cell under the pointer
+            const ChartTooltip(),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    // Six hours along x, seven days along y with Monday on top.
+    expect(week.x.range, const ChartRange(-0.5, 5.5));
+    expect(week.y.range, const ChartRange(-0.5, 6.5));
+    expect(week.view!.y.toPixel(0), lessThan(week.view!.y.toPixel(6)));
+    // The legend lists the five bands of the values, 0 to 65.
+    expect(find.text('0 – 13'), findsOneWidget);
+    expect(find.text('52 – 65'), findsOneWidget);
+    // 42 cells, each with its value written in it.
+    final TestRecordingCanvas canvas = TestRecordingCanvas();
+    tester
+        .renderObject(
+          find.descendant(of: find.byType(ChartDataLabels), matching: find.byType(ChartPaint)),
+        )
+        .paint(TestRecordingPaintingContext(canvas), Offset.zero);
+    expect(
+      canvas.invocations.where((RecordedInvocation i) => i.invocation.memberName == #drawParagraph),
+      hasLength(42),
+    );
+    // Pointing at Wednesday, hour 4.
+    final TestPointer mouse = TestPointer(1, PointerDeviceKind.mouse);
+    final Offset plot = -week.view!.chartRect.topLeft;
+    await tester.sendEventToBinding(
+      mouse.hover(plot + Offset(week.view!.x.toPixel(4), week.view!.y.toPixel(2))),
+    );
+    await tester.pump();
+    expect(find.text('Wed: '), findsOneWidget);
+    expect(find.text('24'), findsWidgets);
+    expect(week.hitsFor(week.focus.value!).single.value, 24);
+
+    // A calendar: March 2026, which begins on a Sunday.
+    final Map<DateTime, double> commitsByDay = <DateTime, double>{
+      for (int day = 1; day <= 31; day++) DateTime(2026, 3, day): day.toDouble(),
+    };
+    final ChartController year = ChartController();
+    addTearDown(year.dispose);
+    await tester.pumpWidget(
+      host(
+        Chart(
+          controller: year,
+          x: const TimeScale(utc: true), // writes the months above the weeks
+          y: const BandScale(labels: weekdays, reversed: true),
+          left: const <Widget>[ChartAxis()],
+          top: const <Widget>[ChartAxis()],
+          children: <Widget>[
+            HeatmapSeries(
+              data: ChartData.calendar(commitsByDay),
+              step: ChartData.millisecondsPerWeek,
+              gap: 3,
+              cornerRadius: 2,
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    // Six weeks, from Monday 23 February to Sunday 5 April.
+    final ChartRange weeks = year.x.range;
+    DateTime at(double x) => DateTime.fromMillisecondsSinceEpoch(x.round(), isUtc: true);
+    expect(at(weeks.min), DateTime.utc(2026, 2, 23));
+    expect(at(weeks.max), DateTime.utc(2026, 4, 6));
+    // The first week has one day of the month, its Sunday.
+    final ChartView view = year.view!;
+    final double first = weeks.min + ChartData.millisecondsPerWeek / 2;
+    Offset cell(double week, int day) =>
+        Offset(view.x.toPixel(week), view.y.toPixel(day.toDouble()));
+    expect(year.hitTest(cell(first, 5), mode: ChartHitMode.nearest, maxDistance: 1), isEmpty);
+    final ChartHit hit = year.hitTest(cell(first, 6), mode: ChartHitMode.nearest).single;
+    expect(hit.value, 1);
+    expect(ChartData.calendarDay(hit.x, hit.y.round()), DateTime.utc(2026, 3));
+  });
+
   test('the README shows the code that is tested here', () {
     // Ignores layout: white space, and the commas the formatter adds and removes.
     String normalise(String s) =>
@@ -680,7 +843,7 @@ void main() {
       r'```dart\n(.*?)```',
       dotAll: true,
     ).allMatches(File('README.md').readAsStringSync());
-    expect(samples.length, 9);
+    expect(samples.length, 12);
     final List<String> untested = <String>[
       for (final RegExpMatch sample in samples)
         for (final String line in sample[1]!.split('\n'))

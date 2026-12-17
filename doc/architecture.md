@@ -10,7 +10,7 @@ everything, but an app developer must be able to add what a project needs
 without forking. The test case is a real one: draw a dot where the line
 crosses the Y axis, and keep it on the axis while the user scrolls.
 
-[aspects.md](aspects.md) lists the 27 things the architecture was checked
+[aspects.md](aspects.md) lists the 29 things the architecture was checked
 against.
 
 ## Why this design fits a chart
@@ -287,10 +287,10 @@ lib/src/data/            ChartData
 lib/src/rendering/       the chart, stack and axis render objects, the view channel
 lib/src/widgets/         Chart, PolarChart, ChartStack, ChartPositioned, ChartPaint, ChartAxis, themes
 lib/src/interaction/     the pointer hub and the pan and zoom recognizer
-lib/src/series/          line, bar, scatter, candlestick, pie, radial bar, radar, rose  (public API only)
+lib/src/series/          line, bar, scatter, candlestick, heatmap, pie, radial bar, radar, rose  (public API only)
 lib/src/layers/          grids, reference lines, data labels, the legend, the polar axis, zones, the needle  (public API only)
 lib/src/behaviors/       pan and zoom, crosshair, tooltip, loader, animated data, appear, the polar drag  (public API only)
 ```
 
-The package is about 15,900 lines of Dart and has no dependencies besides
+The package is about 17,200 lines of Dart and has no dependencies besides
 Flutter.

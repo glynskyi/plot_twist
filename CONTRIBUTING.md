@@ -3,7 +3,7 @@
 Thanks for helping. Issues, questions, demos and pull requests are all welcome.
 
 - **A bug:** open an issue with the smallest code that shows it.
-- **A missing feature:** open a feature request and say which of the 27 aspects
+- **A missing feature:** open a feature request and say which of the 29 aspects
   comes closest. Many needs can be met by adding a child to a chart; the issue
   is a good place to find out together.
 - **A question or something you built:** use

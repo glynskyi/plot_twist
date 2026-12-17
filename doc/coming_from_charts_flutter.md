@@ -7,8 +7,8 @@ it under the same API, such as `community_charts_flutter` and
 
 The charts_flutter names on this page were verified against
 community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
-`ArcLabelDecorator` on 17 December 2026), and its three examples compile
-against that version. The plot_twist examples are compiled and run by
+`ArcLabelDecorator` and the label rotation of a render spec on 17 December
+2026), and its three examples compile against that version. The plot_twist examples are compiled and run by
 `test/guides_test.dart`.
 
 ## The differences that matter most
@@ -43,7 +43,7 @@ against that version. The plot_twist examples are compiled and run by
 
 ### Charts and data
 
-| charts_flutter | plot_twist 0.4 | Notes |
+| charts_flutter | plot_twist 0.5 | Notes |
 |---|---|---|
 | `LineChart`, `BarChart`, `TimeSeriesChart`, `ScatterPlotChart` | `Chart` with `LineSeries`, `BarSeries` or `ScatterSeries` children | |
 | `OrdinalComboChart`, `NumericComboChart`, `customSeriesRenderers` with `rendererIdKey` | several series in one `Chart` | There are no renderer ids: each series is a widget with its own parameters. |
@@ -59,7 +59,7 @@ against that version. The plot_twist examples are compiled and run by
 
 ### Renderers
 
-| charts_flutter | plot_twist 0.4 | Notes |
+| charts_flutter | plot_twist 0.5 | Notes |
 |---|---|---|
 | `LineRendererConfig(includeArea: true)` | `LineSeries(fillColor:)` or `fillGradient:` | |
 | `LineRendererConfig(stacked: true)` | `ChartData.stacked(layers)` and `LineSeries(baseColumn: 1)` | `stacked` returns a store per layer with its top and its base. |
@@ -77,7 +77,7 @@ against that version. The plot_twist examples are compiled and run by
 
 ### Axes
 
-| charts_flutter | plot_twist 0.4 | Notes |
+| charts_flutter | plot_twist 0.5 | Notes |
 |---|---|---|
 | `domainAxis`, `primaryMeasureAxis` | `Chart(x:, y:)` and a `ChartAxis` in a side slot | An axis measures its labels and sizes its gutter. Without a `ChartAxis` there is no axis. |
 | `secondaryMeasureAxis`, `disjointMeasureAxes`, `measureAxisIdKey` | `Chart(yScales: {'id': …})`, `ChartAxis(scale: 'id')`, `yScale: 'id'` on the series | |
@@ -89,12 +89,14 @@ against that version. The plot_twist examples are compiled and run by
 | `OrdinalAxisSpec(viewport: OrdinalViewport('2018', 4))` | `chart.x.jumpTo(min, max)` in band units | |
 | `renderSpec: GridlineRendererSpec()` | `ChartGrid()` as a child | |
 | `renderSpec: NoneRenderSpec()` | leave the `ChartAxis` out | |
-| a label style or rotation in a render spec | `ChartAxis(labelStyle:)`, `ChartAxis(labelBuilder:)` | A label is a widget, so a rotated one is a `RotatedBox`. |
+| `labelStyle:` in a render spec | `ChartAxis(labelStyle:)`, `ChartAxis(labelBuilder:)` | A label is a widget. |
+| `labelRotation:` in a render spec | `ChartAxis(labelRotation:)` | In radians, where charts_flutter takes whole degrees. The end of a turned label sits at its tick and the gutter grows to it. |
+| `labelCollisionRotation:` in a render spec | `ChartAxis(labelFit: ChartLabelFit.rotate())` | Turned only while the labels would collide. `.stagger()` stands them in rows and `.shorten()` cuts them short instead. [A28](https://glynskyi.github.io/plot_twist/#/a28) |
 | `flipVerticalAxis` | `reversed: true` on the scale | |
 
 ### Behaviors and selection
 
-| charts_flutter | plot_twist 0.4 | Notes |
+| charts_flutter | plot_twist 0.5 | Notes |
 |---|---|---|
 | `PanAndZoomBehavior`, `PanBehavior` | `ChartPanZoom()` | `zoomX: false` pans only; `panY` and `zoomY` add the other axis. |
 | `SelectNearest`, `LinePointHighlighter`, `DomainHighlighter` | `ChartCrosshair()` | Hover, long press or `tap: true` set the focus. `mode` picks the points at an x, at a y, or the single nearest point. |
@@ -358,8 +360,11 @@ What changes:
   `RadialBarSeries.value(72)` is a ring for one number, and `RoseSeries`
   stands its bars around the centre.
   [A27](https://glynskyi.github.io/plot_twist/#/a27)
+- **Heatmaps.** `HeatmapSeries` colours a grid of cells by their values, with
+  a legend of its colours, and `ChartData.calendar` lays the days of a year
+  out in weeks. [A29](https://glynskyi.github.io/plot_twist/#/a29)
 
-[aspects.md](aspects.md) describes all 27 aspects, and
+[aspects.md](aspects.md) describes all 29 aspects, and
 [architecture.md](architecture.md) explains the design.
 
 ## Not included yet

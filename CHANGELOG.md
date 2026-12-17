@@ -1,3 +1,65 @@
+## 0.5.0
+
+Axis labels with no room beside each other can be turned, stood in rows or
+cut short instead of hidden, and a heatmap is a built-in series, with a
+calendar of days as one of its shapes.
+
+### New
+
+- `ChartAxis(labelFit: …)`: what an axis does with labels that would run
+  into each other. `ChartLabelFit.hide()`, the default, hides them as before.
+  `.rotate()` turns all labels by `angle` (an eighth of a turn unless told
+  otherwise) while they collide, and lays them level again when they have
+  room. `.stagger()` stands the labels of a horizontal axis in `rows` rows,
+  and a label keeps its row while the chart is panned. `.shorten()` gives
+  each label the room up to its neighbours: the default label ends in an
+  ellipsis or wraps onto `maxLines` lines, and when that room is less than
+  `minWidth`, every second or third label is shown with the room of two or
+  three. A fit is taken at once and given up only when the labels fit with
+  room to spare and no gesture is running, so labels do not flip back and
+  forth during a zoom. All four work with `labelBuilder`.
+- `ChartAxis(labelRotation: …)`: labels that are always turned, by an angle
+  in radians. The end of a label nearest the line of the axis stands at its
+  tick, the gutter is as thick as the turned labels need, and a turned label
+  is hit where it is drawn.
+- `HeatmapSeries`: a grid of cells coloured by their values. A row of a wide
+  `ChartData` is a position on X and each value column a position on Y.
+  `colors` are the stops of the colour scale, `min` and `max` its ends, and
+  `steps` paints bands instead of a smooth scale; `colorOf` decides a cell's
+  colour itself. `gap` and `cornerRadius` shape the cells. The series lists
+  its colours in `ChartLegend`, answers `ChartCrosshair.point()` and
+  `ChartTooltip` with the cell under the pointer, and gives
+  `ChartDataLabels(position: .center)` the value of each cell. Cells keep
+  whole pixels while the chart is panned and zoomed, and columns narrower
+  than a pixel show the largest value that falls on each pixel.
+- `ChartData.fromRows` and `ChartData.fromColumns`: a `ChartData` from a
+  table of numbers, with X counting from `start` in steps of `step`.
+- `ChartData.calendar`: a `ChartData` from a map of days, with one row per
+  week and one column per weekday, for a calendar heatmap. `from`, `to` and
+  `firstDayOfWeek` set the range and the first column, and days outside the
+  range are `NaN`, which a heatmap leaves empty. `ChartData.calendarDay`
+  gives the date of a cell, and `ChartData.millisecondsPerWeek` is the
+  `step` of such a heatmap on a time scale.
+- `ChartHit(value: …)`: a hit can carry a value that is neither its x nor
+  its y, as a cell of a heatmap does. `ChartHit.value` returns it.
+- `ChartTicks.band(…)`: `BandTicks` by its short name, so a band scale that
+  labels every band is `ticks: .band(spacing: 1)`.
+
+### Changed
+
+- `ChartAxis.labelSpacing` is measured along the axis. For level labels
+  that is the distance it has always been.
+- A label of an axis that reaches outside the axis, as a turned one can,
+  still receives pointer events.
+
+### Gallery
+
+- A28, "Axis labels that fit", is new: one bar chart of twelve teams four
+  times, with the default and the three fits, which all lie level again when
+  the chart is zoomed in.
+- A29, "Heatmaps", is new: visits by weekday and hour in five bands with a
+  legend and a tooltip, and the commits of a year as a calendar.
+
 ## 0.4.0
 
 A pie can have its labels beside it on leader lines, a gauge can be a dial

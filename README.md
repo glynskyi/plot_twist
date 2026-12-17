@@ -6,7 +6,7 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/glynskyi/plot_twist/blob/main/LICENSE)
 
 Composable charts for Flutter. **[Try the live gallery](https://glynskyi.github.io/plot_twist/)**:
-27 demos, each one small file.
+29 demos, each one small file.
 
 <table>
 <tr>
@@ -30,7 +30,9 @@ Each picture opens its demo in the gallery. Other demos show
 [live data](https://glynskyi.github.io/plot_twist/#/a15),
 [linked charts](https://glynskyi.github.io/plot_twist/#/a16),
 [a custom series](https://glynskyi.github.io/plot_twist/#/a8),
-[a dial, progress rings and a rose chart](https://glynskyi.github.io/plot_twist/#/a27)
+[a dial, progress rings and a rose chart](https://glynskyi.github.io/plot_twist/#/a27),
+[heatmaps and a calendar](https://glynskyi.github.io/plot_twist/#/a29),
+[axis labels that turn when they have no room](https://glynskyi.github.io/plot_twist/#/a28)
 and [500 sparklines in a list](https://glynskyi.github.io/plot_twist/#/a24).
 
 A plot_twist chart is a `Stack` in data space. Series, grids, axes, tooltips
@@ -47,10 +49,13 @@ instead of forking the library.
 - One small painter contract covers custom series. A custom series gets
   automatic ranges, tooltips and crosshairs for free, the same way the
   built-in line, bar, scatter and candlestick series do.
-- Line and area charts, vertical and horizontal bar charts, scatter plots
-  and candlestick charts. Stacked bars and stacked areas; candles that are
-  filled, hollow or OHLC bars. Data labels, a legend, reference lines and an
-  appear animation are layers you add.
+- Line and area charts, vertical and horizontal bar charts, scatter plots,
+  candlestick charts and heatmaps, a calendar heatmap among them. Stacked
+  bars and stacked areas; candles that are filled, hollow or OHLC bars. Data
+  labels, a legend, reference lines and an appear animation are layers you
+  add.
+- Axis labels that fit: on a crowded axis they turn, stand in rows or are
+  cut short instead of disappearing, and lie level again when there is room.
 - Pie and doughnut (donut) charts, gauges, progress rings, radar and rose
   charts on a `PolarChart`, with the same legend, tooltip, data labels and
   animations. A pie can have its labels beside it on leader lines, and a
@@ -75,7 +80,7 @@ To hear about new versions, watch the repository's releases on GitHub
 
 ```yaml
 dependencies:
-  plot_twist: ^0.4.0
+  plot_twist: ^0.5.0
 ```
 
 ```dart
@@ -304,6 +309,39 @@ Chart(
 - `ChartReferenceLine.y(value)` draws a threshold or a target, with an
   optional label.
 
+## Axis labels that fit
+
+Twelve names under twelve bars have no room beside each other. An axis hides
+the labels that would collide. With a `labelFit` it turns them, stands them
+in rows or cuts them short instead.
+
+```dart
+Chart(
+  // A band scale labels a band every 56 pixels; here every band has a tick.
+  x: const BandScale(labels: teams, ticks: BandTicks(spacing: 1)),
+  left: const <Widget>[ChartAxis()],
+  bottom: const <Widget>[
+    // Turned while they would collide, level again when they have room.
+    ChartAxis(labelFit: ChartLabelFit.rotate()),
+  ],
+  children: <Widget>[BarSeries(data: closed), const ChartPanZoom()],
+)
+```
+
+- `ChartLabelFit.rotate()` turns the labels by an eighth of a turn, or by
+  the `angle` you give. `ChartLabelFit.stagger()` stands them in two rows,
+  or more. `ChartLabelFit.shorten()` gives each label the room of its own
+  tick: a longer one ends in an ellipsis, or wraps with `maxLines`.
+- The axis decides while it lays its labels out, so the answer follows the
+  size of the chart and the zoom level. It turns the labels at once, and
+  lays them level again when they have room and the gesture has ended, so
+  they do not flip back and forth during a zoom.
+- `ChartAxis(labelRotation: -pi / 2)` turns the labels whatever room they
+  have. The end of a turned label stands at its tick, and the axis grows as
+  thick as the turned labels need.
+- Whatever the choice, a label that still runs into another one is hidden.
+  `labelSpacing` is the room two labels keep, measured along the axis.
+
 ## Pie, gauge and radar
 
 A `PolarChart` is a chart on a circle: its angle scale runs around the centre
@@ -513,6 +551,65 @@ candles.addRow(time, <double>[open, high, low, close]); // the next candle opens
 The gallery's A26 demo adds volume bars on a second Y scale, a last-price pill
 on the axis and a last candle that trades live.
 
+## Heatmaps
+
+A `HeatmapSeries` reads a table: a row of the `ChartData` for each position
+along x and a value column for each position along y. Each cell is coloured
+by its value.
+
+```dart
+// One list per weekday, with a value for each hour.
+final ChartData visits = ChartData.fromColumns(visitsByWeekday);
+
+Chart(
+  x: const BandScale(),
+  y: const BandScale(labels: weekdays, reversed: true),
+  left: const <Widget>[ChartAxis()],
+  bottom: const <Widget>[ChartAxis(), ChartLegend()],
+  children: <Widget>[
+    HeatmapSeries(data: visits, labels: weekdays, steps: 5, gap: 2),
+    const ChartDataLabels(position: ChartDataLabelPosition.center),
+    const ChartCrosshair.point(), // picks the cell under the pointer
+    const ChartTooltip(),
+  ],
+)
+```
+
+- The colours stand for the values from the lowest of the data to the
+  highest, or from `min` to `max`. By default they are tints of the colour
+  of the series; `colors` takes a list of your own, and `colorOf` decides
+  for a single cell. With `steps` the values fall into bands of one colour
+  each.
+- A `ChartLegend` lists the colours with the values they stand for.
+- A cell is a mark like a bar: `ChartCrosshair.point` and `ChartTooltip`
+  show the one under the pointer, and `ChartDataLabels` writes each value in
+  its cell, dark or light as the cell needs.
+- A value of NaN leaves its cell out. With more rows than pixels, each pixel
+  shows the highest value of the rows that share it.
+
+`ChartData.calendar` lays days out in weeks, a row for each week and a value
+column for each day of the week, and the same series draws a calendar:
+
+```dart
+Chart(
+  x: const TimeScale(utc: true), // writes the months above the weeks
+  y: const BandScale(labels: weekdays, reversed: true),
+  left: const <Widget>[ChartAxis()],
+  top: const <Widget>[ChartAxis()],
+  children: <Widget>[
+    HeatmapSeries(
+      data: ChartData.calendar(commitsByDay),
+      step: ChartData.millisecondsPerWeek,
+      gap: 3,
+      cornerRadius: 2,
+    ),
+  ],
+)
+```
+
+`ChartData.calendarDay(hit.x, hit.y.round())` is the day of a cell, for a
+tooltip.
+
 ## Performance
 
 These numbers come from `example/test_driver/perf_test.dart`, run in profile
@@ -566,20 +663,21 @@ and a test fails if any demo goes over 120 lines.
 
 | | Aspect | Lines | | Aspect | Lines |
 |---|---|---|---|---|---|
-| A1 | Viewport controller | 76 | A14 | Pluggable scales | 86 |
-| A2 | 2D pan and zoom | 54 | A15 | Live data | 85 |
-| A3 | Edge-crossing marker | 90 | A16 | Linked charts | 82 |
-| A4 | Widgets as tooltips | 93 | A17 | Editable annotations | 106 |
-| A5 | Infinite history | 86 | A18 | Accessibility | 95 |
-| A6 | Lazy widget markers | 82 | A19 | Animated transitions | 78 |
-| A7 | Widgets as axis labels | 82 | A20 | Legend outside the chart | 68 |
-| A8 | Custom series | 99 | A21 | Pie, gauge and radar | 113 |
-| A9 | Gestures that coexist | 113 | A22 | Data-driven styling | 86 |
-| A10 | One million points | 66 | A23 | Navigator by composition | 90 |
-| A11 | Mixed series, two Y axes | 87 | A24 | Many small charts | 65 |
-| A12 | Crosshair as shared state | 94 | A25 | Export to PNG | 85 |
-| A13 | Auto-fit Y | 61 | A26 | Candlesticks | 109 |
-| | | | A27 | Dials, rings and a rose chart | 113 |
+| A1 | Viewport controller | 76 | A16 | Linked charts | 82 |
+| A2 | 2D pan and zoom | 54 | A17 | Editable annotations | 106 |
+| A3 | Edge-crossing marker | 90 | A18 | Accessibility | 95 |
+| A4 | Widgets as tooltips | 93 | A19 | Animated transitions | 78 |
+| A5 | Infinite history | 86 | A20 | Legend outside the chart | 68 |
+| A6 | Lazy widget markers | 82 | A21 | Pie, gauge and radar | 113 |
+| A7 | Widgets as axis labels | 82 | A22 | Data-driven styling | 86 |
+| A8 | Custom series | 99 | A23 | Navigator by composition | 90 |
+| A9 | Gestures that coexist | 113 | A24 | Many small charts | 65 |
+| A10 | One million points | 66 | A25 | Export to PNG | 85 |
+| A11 | Mixed series, two Y axes | 87 | A26 | Candlesticks | 109 |
+| A12 | Crosshair as shared state | 94 | A27 | Dials, rings and a rose chart | 113 |
+| A13 | Auto-fit Y | 61 | A28 | Axis labels that fit | 79 |
+| A14 | Pluggable scales | 86 | A29 | Heatmaps | 108 |
+| A15 | Live data | 85 | | | |
 
 ```sh
 cd example

@@ -1,4 +1,4 @@
-# The 27 aspects
+# The 29 aspects
 
 This is the list of things a Flutter chart library is judged on, why each one
 matters, and how plot_twist meets it. Each aspect has one demo in
@@ -28,6 +28,12 @@ a dial that the user turns, progress rings and a rose chart. It is a "should"
 too, and its reasons come from what other Flutter packages are downloaded
 for, not from an issue tracker.
 
+A28 and A29 were added with version 0.5.0. A28 is the other half of A7: what
+an axis does with labels that have no room beside each other. Its reasons
+come from open requests in the issue tracker of a widely used Flutter chart
+package. A29 is a heatmap, which was missing from the built-in series; its
+reasons, like those of A26, are not from an issue tracker. Both are "should".
+
 ## What "easy" means here
 
 A demo counts as proof only if it follows three rules, which a test in
@@ -40,7 +46,7 @@ A demo counts as proof only if it follows three rules, which a test in
 3. It has at most 120 lines that are neither blank nor comments, after
    `dart format` at 100 columns.
 
-The 27 demos have 2,344 such lines in total, 87 on average.
+The 29 demos have 2,531 such lines in total, 87 on average.
 
 ## Summary
 
@@ -73,6 +79,8 @@ The 27 demos have 2,344 such lines in total, 87 on average.
 | A25 | Export | nice | `a25_export.dart` | 85 | `RepaintBoundary.toImage` |
 | A26 | Candlesticks | should | `a26_candlesticks.dart` | 109 | `CandlestickSeries`, `ChartCandle` |
 | A27 | Dials, rings and a rose chart | should | `a27_dials.dart` | 113 | `ChartPolarZones`, `ChartPolarDrag`, `RadialBarSeries.value`, `RoseSeries` |
+| A28 | Axis labels that fit | should | `a28_axis_labels.dart` | 79 | `ChartAxis.labelFit`, `ChartLabelFit`, `ChartAxis.labelRotation` |
+| A29 | Heatmaps | should | `a29_heatmaps.dart` | 108 | `HeatmapSeries`, `ChartData.fromColumns`, `ChartData.calendar` |
 
 ---
 
@@ -261,7 +269,8 @@ need. It grows at once and shrinks only while the chart is idle, so it does
 not jitter. `labelBuilder: (context, tick) => …` returns any widget, and
 `format: (tick) => …` covers the text-only case. Labels are keyed by tick and
 rebuilt only when a tick enters or leaves. Labels that would collide are
-dropped; rotating or staggering them is not built in.
+dropped unless the axis is told to turn them, stand them in rows or cut them
+short, which is A28.
 
 **Demo.** An icon over two lines of text on the X axis and chips on the Y
 axis. A switch makes the chips longer and the gutter makes room.
@@ -818,6 +827,101 @@ activity rings, each from one number, with a legend and a tooltip. A rose
 chart of rain by month with a ring grid and a tooltip, where the wettest
 months have a colour of their own.
 
+## A28. Axis labels that fit
+
+**What it is.** Labels with no room beside each other are still shown: turned,
+stood in two rows, or cut short. When there is room again, after a zoom or on
+a wider screen, they lie level as before.
+
+**Why it matters.**
+
+- Names on a category axis are as long as they are: teams, products,
+  countries. On a phone, twelve of them do not fit beside each other, and an
+  axis that drops every second one leaves bars that nobody can name.
+- A fixed rotation solves the narrow screen and spoils the wide one, where
+  the same labels would fit level. The app would have to measure the text
+  itself to know which case it is in.
+- A turned label needs a deeper gutter and has to end at its tick. Where the
+  gutter is sized by hand, turned labels are cut off or sit beside the wrong
+  bar.
+- Labels that flip between level and turned while the user pinches are worse
+  than either.
+
+**In plot_twist.** `ChartAxis(labelFit: …)` says what the axis does when two
+neighbours would collide. Every choice works with `labelBuilder`, because the
+axis moves and measures the widgets it is given.
+
+- `ChartLabelFit.hide()`, the default, drops the labels that collide, as
+  before.
+- `.rotate()` turns all labels by `angle`, 45° unless told otherwise, and
+  only while they would collide level. The end of each label nearest the axis
+  sits at its tick, and the gutter of A7 grows to the turned labels.
+- `.stagger()` stands the labels of a horizontal axis in `rows` rows. A label
+  keeps its row while the chart is panned.
+- `.shorten()` gives each label the room up to its neighbours, and the
+  default label ends in an ellipsis or wraps to `maxLines`. When that room is
+  less than `minWidth`, every second or third label is shown with the room
+  of two or three.
+- `labelRotation:` turns the labels always, by an angle in radians.
+- A fit is chosen at once when labels collide, and given up only when the
+  chart is idle and the labels fit with some room to spare, so it does not
+  flicker during a gesture. Labels that still collide after the fit are
+  dropped. `labelSpacing` is the smallest gap between two labels, measured
+  along the axis.
+
+To label every category, the band scale needs `ticks: .band(spacing: 1)`;
+without it the scale itself labels one band in every 56 pixels.
+
+**Demo.** One bar chart of twelve teams, four times: the default, which hides
+the names that collide, then `.rotate()`, `.stagger()` and `.shorten()`.
+Zooming in gives the bars room, and the labels of all four lie level again.
+
+## A29. Heatmaps
+
+**What it is.** A grid of cells, each coloured by its value: hours against
+weekdays, a correlation table, or the days of a year laid out in weeks. The
+colours have a legend, a cell can show its number, and the pointer reads the
+cell under it.
+
+**Why it matters.**
+
+- A heatmap is how two categories and a value are read at once: when the
+  visits come, which pairs correlate, on which days something happened.
+- The drawing is the small part, as with a candlestick. The colours need a
+  scale from the values, and a legend that says what a colour means. Lines
+  must not appear between the cells at an odd zoom. A year of days has to be
+  cut into weeks, and its tooltip has to name the day.
+- A heatmap written as a table of widgets cannot be panned or zoomed, and
+  builds a widget for every cell.
+
+**In plot_twist.** `HeatmapSeries(data: …)` reads a wide `ChartData`: a row is
+a position on X and each value column is a position on Y. It is written on
+the `ChartSeriesPainter` contract of A8, so the axes, the legend, the
+tooltip, the data labels and pan and zoom are the ones of every other chart.
+
+- `colors` are the stops of the colour scale and `min` and `max` are its
+  ends; by default they are a tint and the full shade of the series' colour,
+  and the smallest and largest value. `steps: 5` paints five bands instead
+  of a smooth scale. `colorOf` decides a cell's colour itself.
+- The series puts one entry per band into `ChartLegend`, or five sampled
+  values when the scale is smooth.
+- A hit is the cell under the pointer in `ChartHitMode.nearest`, with the
+  cell's `value` and the label of its column, so `ChartCrosshair.point()`
+  and `ChartTooltip` work unchanged. `ChartDataLabels(position: .center)`
+  writes each value on its cell in a colour that can be read on it.
+- Cells of three pixels or more are snapped to whole pixels, and `gap` is
+  taken off in whole pixels, so the grid stays even while it is zoomed. When
+  a cell is narrower than a pixel, each pixel column shows the largest value
+  of its rows.
+- `ChartData.fromRows` and `fromColumns` make the data from a table of
+  numbers. `ChartData.calendar` makes it from a map of days: one row per
+  week and one column per weekday, with `NaN` for days outside the range.
+  `ChartData.calendarDay` gives the date of a cell back.
+
+**Demo.** Visits by weekday and hour in five bands, with the number on each
+cell, a legend and a tooltip. Below it the commits of a year as a calendar,
+with the months on the axis and a tooltip that names the day.
+
 ---
 
 ## How the demos were checked
@@ -825,14 +929,15 @@ months have a colour of their own.
 - **Automated.** `example/test/demos_test.dart` runs every demo with a real
   font: it builds it, hovers, drags, scrolls the wheel, disposes it, and fails
   on any exception. It also writes a screenshot of each demo to
-  `example/build/screenshots/`. A18, A19, A21, A26 and A27 have a test of
+  `example/build/screenshots/`. A18, A19, A21 and A26 to A29 have a test of
   their own for what their descriptions claim.
 - **By hand.** Every demo was driven in Chrome on the web build: each
   behavior its description names was tried and seen to work.
 - **Package tests.** The mechanisms behind the demos have their own tests in
   `test/`: no widget builds during a pan, axis layout, the gesture matrix
   (list, page view, wheel, trackpad, pinch, fling), tooltips, linked charts,
-  data reduction, candlesticks and the README's code.
+  data reduction, candlesticks, axis labels that fit, heatmaps and the
+  README's code.
 - **On a phone.** A10, A15 and A26 ran on a Pixel 6a for their frame times,
   driven by simulated input.
 - **Not done.** No demo was tried by touch on a phone or tablet, none was run
@@ -859,5 +964,5 @@ months have a colour of their own.
 4. Widgets should be real children of a custom multi-child render object:
    placed during layout from data coordinates, built lazily, and laid out
    again instead of rebuilt during a pan.
-5. The core should stay small. plot_twist has about 14,600 lines and depends on
+5. The core should stay small. plot_twist has about 17,200 lines and depends on
    nothing but Flutter.
