@@ -24,14 +24,18 @@ Composable charts for Flutter. **[Try the live gallery](https://glynskyi.github.
 <td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/gauge.webp" width="232" height="232" alt="A gauge whose ring follows a slider and turns red above 80 percent"></a><br><b>Gauge</b><br><sub>follows a slider · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
 <td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/radar.webp" width="232" height="232" alt="A radar chart of two models; the tooltip lists both values of the trait under the pointer"></a><br><b>Radar</b><br><sub>one tooltip for both · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
 </tr>
+<tr>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a27"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/rose.webp" width="232" height="232" alt="A rose chart of rain by month grows in, then a tooltip goes round the months"></a><br><b>Rose</b><br><sub>a bar for each month · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a27_dials.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a27"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/dial.webp" width="232" height="232" alt="A dial with three coloured zones; its needle follows a drag up to 28, down to 12 and back to 21"></a><br><b>Dial</b><br><sub>zones and a needle you drag · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a27_dials.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a29"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/heatmap.webp" width="232" height="232" alt="A heatmap of visits by weekday and hour and a calendar of a year of commits, with a tooltip on the cell under the pointer"></a><br><b>Heatmap</b><br><sub>and a calendar of a year · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a29_heatmaps.dart">code</a></sub></td>
+</tr>
 </table>
 
 Each picture opens its demo in the gallery. Other demos show
 [live data](https://glynskyi.github.io/plot_twist/#/a15),
 [linked charts](https://glynskyi.github.io/plot_twist/#/a16),
 [a custom series](https://glynskyi.github.io/plot_twist/#/a8),
-[a dial, progress rings and a rose chart](https://glynskyi.github.io/plot_twist/#/a27),
-[heatmaps and a calendar](https://glynskyi.github.io/plot_twist/#/a29),
+[progress rings](https://glynskyi.github.io/plot_twist/#/a27),
 [axis labels that turn when they have no room](https://glynskyi.github.io/plot_twist/#/a28)
 and [500 sparklines in a list](https://glynskyi.github.io/plot_twist/#/a24).
 

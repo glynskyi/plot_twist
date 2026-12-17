@@ -1,3 +1,9 @@
+## 0.5.1
+
+No code changes. The README's grid of chart types has a fourth row: a rose
+chart, a dial with zones and a needle you drag, and the heatmaps of a week and
+of a year. Each is a short clip that opens its demo in the gallery.
+
 ## 0.5.0
 
 Axis labels with no room beside each other can be turned, stood in rows or
