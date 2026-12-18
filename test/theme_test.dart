@@ -174,4 +174,131 @@ void main() {
       isTrue,
     );
   });
+
+  group('ChartThemeData.fromColors', () {
+    test('takes the colours it is given and derives the rest from the foreground', () {
+      const Color label = Color(0xFF555555);
+      const Color outline = Color(0xFF777777);
+      const Color soft = Color(0xFFDDDDDD);
+      const Color inverse = Color(0xFF303030);
+      const Color onInverse = Color(0xFFF0F0F0);
+      final ChartThemeData theme = ChartThemeData.fromColors(
+        foreground: _ink,
+        labelColor: label,
+        axisColor: outline,
+        gridColor: soft,
+        tooltipColor: inverse,
+        tooltipForeground: onInverse,
+        textStyle: const TextStyle(fontFamily: 'Serif', fontSize: 30),
+      );
+      expect(theme.foreground, _ink);
+      expect(theme.labelStyle.color, label);
+      expect(theme.labelStyle.fontFamily, 'Serif');
+      expect(theme.labelStyle.fontSize, 11, reason: 'labels keep their own size');
+      expect(theme.axisColor, outline);
+      expect(theme.crosshairColor, outline, reason: 'the crosshair takes the axis colour');
+      expect(theme.gridColor, soft);
+      expect(theme.tooltipColor, inverse);
+      expect(theme.tooltipTextStyle.color, onInverse);
+      expect(theme.palette, ChartThemeData.defaultPalette);
+
+      expect(
+        ChartThemeData.fromColors(foreground: _ink),
+        ChartThemeData.fallback(foreground: _ink),
+        reason: 'with the foreground alone it is the fallback',
+      );
+      expect(
+        ChartThemeData.fromColors(foreground: _white),
+        ChartThemeData.fallback(foreground: _white, brightness: Brightness.dark),
+        reason: 'light text means a dark background',
+      );
+    });
+
+    test('a palette goes before a seed, and a seed gives a seeded palette', () {
+      expect(
+        ChartThemeData.fromColors(
+          foreground: _ink,
+          seed: _blue,
+          palette: const <Color>[_red],
+        ).palette,
+        const <Color>[_red],
+      );
+      expect(
+        ChartThemeData.fromColors(foreground: _ink, seed: _blue).palette,
+        ChartThemeData.seededPalette(_blue),
+      );
+      expect(
+        ChartThemeData.fromColors(foreground: _white, seed: _blue).palette,
+        ChartThemeData.seededPalette(_blue, brightness: Brightness.dark),
+      );
+    });
+  });
+
+  group('ChartThemeData.seededPalette', () {
+    // The hue of a colour in degrees, and how far apart two hues are.
+    double hue(Color c) => HSVColor.fromColor(c).hue;
+    double apart(double a, double b) {
+      final double d = (a - b).abs() % 360;
+      return d > 180 ? 360 - d : d;
+    }
+
+    test('starts with the seed and has as many colours as asked, all different', () {
+      for (final Color seed in <Color>[
+        const Color(0xFF6750A4),
+        const Color(0xFF006A6A),
+        const Color(0xFFB3261E),
+        const Color(0xFFFFD600),
+        const Color(0xFF808080),
+        const Color(0xFF000000),
+        const Color(0xFFFFFFFF),
+      ]) {
+        final List<Color> palette = ChartThemeData.seededPalette(seed, count: 10);
+        expect(palette.length, 10);
+        expect(palette.first, seed);
+        expect(palette.toSet().length, 10, reason: 'from $seed');
+        for (final Color c in palette) {
+          expect(c.a, 1, reason: 'opaque');
+        }
+      }
+      expect(ChartThemeData.seededPalette(_red, count: 1), const <Color>[_red]);
+    });
+
+    test('neighbours have far apart hues, also from a grey', () {
+      for (final Color seed in <Color>[const Color(0xFF6750A4), const Color(0xFF808080)]) {
+        final List<Color> palette = ChartThemeData.seededPalette(seed);
+        for (int k = 2; k < palette.length; k++) {
+          expect(
+            apart(hue(palette[k]), hue(palette[k - 1])),
+            greaterThan(60),
+            reason: 'colours ${k - 1} and $k from $seed',
+          );
+        }
+      }
+    });
+
+    test('the colours stand out from the background', () {
+      for (final Color seed in <Color>[
+        const Color(0xFF6750A4),
+        const Color(0xFFFFD600),
+        const Color(0xFF00B8D4),
+      ]) {
+        for (final Color c in ChartThemeData.seededPalette(seed).skip(1)) {
+          expect(c.computeLuminance(), inInclusiveRange(0.06, 0.5), reason: 'on light, $c');
+        }
+        for (final Color c in ChartThemeData.seededPalette(
+          seed,
+          brightness: Brightness.dark,
+        ).skip(1)) {
+          expect(c.computeLuminance(), inInclusiveRange(0.2, 0.75), reason: 'on dark, $c');
+        }
+      }
+    });
+
+    test('the same seed gives the same palette', () {
+      expect(
+        ChartThemeData.seededPalette(const Color(0xFF6750A4)),
+        ChartThemeData.seededPalette(const Color(0xFF6750A4)),
+      );
+    });
+  });
 }
