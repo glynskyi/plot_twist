@@ -14,9 +14,11 @@ import 'test_utils.dart';
 // format: `ChartSpec.check` answers for anything without throwing, and a
 // description it has no complaint about is drawn without an exception.
 //
-// flutter test --dart-define=FUZZ=5000 test/json_chart_fuzz_test.dart runs more of them.
+// flutter test --dart-define=FUZZ=5000 test/json_chart_fuzz_test.dart runs more of them,
+// and --dart-define=FUZZ_FROM=4000 starts at round 4000, to run a round that failed again.
 
 const int _rounds = int.fromEnvironment('FUZZ', defaultValue: 3000);
+const int _from = int.fromEnvironment('FUZZ_FROM');
 
 // Values a model may put where another was meant.
 const List<Object?> _scalars = <Object?>[
@@ -114,14 +116,14 @@ void _damage(math.Random random, Object? root) {
 void main() {
   final List<Object?> samples = <Object?>[for (final String s in specSamples.values) jsonDecode(s)];
 
-  testWidgets('$_rounds damaged descriptions are refused with reasons or drawn', (
+  testWidgets('${_rounds - _from} damaged descriptions are refused with reasons or drawn', (
     WidgetTester tester,
   ) async {
     const List<Size> sizes = <Size>[Size(320, 240), Size(120, 80), Size(700, 160)];
     final TestPointer mouse = TestPointer(3, PointerDeviceKind.mouse);
     int drawn = 0;
     int refused = 0;
-    for (int round = 0; round < _rounds; round++) {
+    for (int round = _from; round < _rounds; round++) {
       final math.Random random = math.Random(round);
       final Object? description = _copy(samples[round % samples.length]);
       for (int hits = 1 + random.nextInt(4); hits > 0; hits--) {
@@ -177,8 +179,10 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'disposed ${told()}');
     }
     // The damage is light enough to leave charts to draw, and heavy enough to break some.
-    expect(drawn, greaterThan(_rounds ~/ 10));
-    expect(refused, greaterThan(_rounds ~/ 10));
+    if (_rounds - _from >= 100) {
+      expect(drawn, greaterThan((_rounds - _from) ~/ 10));
+      expect(refused, greaterThan((_rounds - _from) ~/ 10));
+    }
   });
 
   test('text that is not a description is refused, whatever it is', () {

@@ -124,7 +124,10 @@ class _PolarGridPainter extends ChartPainter {
           );
         }
       }
-      context.canvas.drawPath(ChartPainter.dashPath(path, pattern), line);
+      context.canvas.drawPath(
+        ChartPainter.dashPath(path, pattern, clip: Offset.zero & context.size),
+        line,
+      );
     }
     if (spokes) {
       final double from = math.max(0, circle.innerRadius);

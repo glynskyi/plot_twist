@@ -69,16 +69,52 @@ abstract class ChartPainter extends Listenable {
   /// path starts [phase] logical pixels into the pattern. A phase that grows
   /// by the length a path loses at its start keeps the dashes where they
   /// are, which is how a dashed line stays still while it is panned.
-  static ui.Path dashPath(ui.Path source, List<double> pattern, {double phase = 0}) {
+  ///
+  /// A contour many screens long, such as a line to a value far outside the
+  /// plot, is only dashed where it reaches into [clip], when one is given.
+  /// The dashes there are where they would be without it.
+  static ui.Path dashPath(ui.Path source, List<double> pattern, {double phase = 0, Rect? clip}) {
     if (pattern.isEmpty) return source;
     final ui.Path result = ui.Path();
     for (final ui.PathMetric metric in source.computeMetrics()) {
-      _forEachDash(pattern, phase, metric.length, (double from, double to) {
-        result.addPath(metric.extractPath(from, to), Offset.zero);
-      });
+      void dash(double from, double to) {
+        _forEachDash(pattern, phase, to, (double a, double b) {
+          result.addPath(metric.extractPath(a, b), Offset.zero);
+        }, start: from);
+      }
+
+      if (clip == null || metric.length <= _dashedWhole) {
+        dash(0, metric.length);
+        continue;
+      }
+      // Halves the contour until the pieces are short, dropping each piece
+      // that lies outside the clip. Far out, a piece of a contour is measured
+      // in single precision and can come back wrong, so the halving has a
+      // budget, as a guard against doing it endlessly.
+      int budget = _dashPieces;
+      void visit(double from, double to) {
+        if (budget-- <= 0) return;
+        final Rect bounds = metric.extractPath(from, to).getBounds();
+        if (bounds == Rect.zero || !bounds.overlaps(clip)) return;
+        if (to - from <= _dashPiece) {
+          dash(from, to);
+          return;
+        }
+        final double middle = (from + to) / 2;
+        visit(from, middle);
+        visit(middle, to);
+      }
+
+      visit(0, metric.length);
     }
     return result;
   }
+
+  // A contour up to this long is dashed whole, a longer one in pieces of up
+  // to [_dashPiece], of which at most [_dashPieces] are looked at.
+  static const double _dashedWhole = 65536;
+  static const double _dashPiece = 4096;
+  static const int _dashPieces = 1 << 14;
 
   /// Draws the straight line between [from] and [to] with [paint], dashed by
   /// [pattern] as in [dashPath]. All dashes are drawn in one call, so this is
@@ -110,14 +146,15 @@ abstract class ChartPainter extends Listenable {
     canvas.drawRawPoints(ui.PointMode.lines, Float32List.fromList(points), paint);
   }
 
-  // Calls [visit] with the start and end of every dash on a line of [length]
-  // that starts [phase] into [pattern].
+  // Calls [visit] with the start and end of every dash between [start] and
+  // [length] on a line that starts [phase] into [pattern].
   static void _forEachDash(
     List<double> pattern,
     double phase,
     double length,
-    void Function(double from, double to) visit,
-  ) {
+    void Function(double from, double to) visit, {
+    double start = 0,
+  }) {
     // A dash or gap of no length would never end the walk along the line.
     double lengthAt(int index) => math.max(0.5, pattern[index % pattern.length]);
     double total = 0;
@@ -128,10 +165,13 @@ abstract class ChartPainter extends Listenable {
     if (pattern.length.isOdd) total *= 2;
     final double offset = phase % total;
     double distance = offset.isFinite ? -offset : 0;
+    // The whole repeats of the pattern before [start] are skipped. Each has
+    // an even number of dashes and gaps, so the walk still starts on a dash.
+    if (start > distance) distance += ((start - distance) / total).floor() * total;
     for (int index = 0; distance < length; index++) {
       final double end = distance + lengthAt(index);
       if (index.isEven) {
-        final double from = math.max(0, distance);
+        final double from = math.max(start, distance);
         final double to = math.min(length, end);
         if (to > from) visit(from, to);
       }

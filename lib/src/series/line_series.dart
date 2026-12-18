@@ -630,8 +630,13 @@ class LineSeriesPainter extends ChartSeriesPainter {
         }
       });
       if (dashed) {
-        path = ChartPainter.dashPath(path, pattern)
-          ..addPath(ChartPainter.dashPath(head, pattern, phase: headPhase), Offset.zero);
+        // A line to a value far outside the plot is dashed only inside it.
+        final Rect clip = plot.inflate(width);
+        path = ChartPainter.dashPath(
+          path,
+          pattern,
+          clip: clip,
+        )..addPath(ChartPainter.dashPath(head, pattern, phase: headPhase, clip: clip), Offset.zero);
       }
       final Paint paint = Paint()
         ..style = PaintingStyle.stroke

@@ -108,6 +108,43 @@ void main() {
         _closeToAll(<(double, double)>[(0, 6), (11, 12), (100, 106), (111, 112)]),
       );
     });
+
+    test('a contour many screens long is dashed only where it reaches into the clip', () {
+      // 200,000 px from left to right, through a clip 100 px wide.
+      final ui.Path long = ui.Path()
+        ..moveTo(-100000, 50)
+        ..lineTo(100000, 50);
+      const Rect clip = Rect.fromLTWH(0, 0, 100, 100);
+      final List<(double, double)> clipped = _dashes(
+        ChartPainter.dashPath(long, const <double>[10, 5], clip: clip),
+      );
+      final List<(double, double)> whole = _dashes(
+        ChartPainter.dashPath(long, const <double>[10, 5]),
+      );
+      expect(whole, hasLength(13334));
+      // Only the pieces next to the clip, at most 4096 px long, are dashed.
+      expect(clipped.length, lessThan(1000));
+      expect(clipped.every(((double, double) d) => d.$1 > -4200 && d.$2 < 4300), isTrue);
+      // And the dashes in it are where they are on the whole line.
+      bool inside((double, double) d) => d.$1 >= 0 && d.$2 <= 100;
+      expect(clipped.where(inside).toList(), _closeToAll(whole.where(inside).toList()));
+      expect(clipped.where(inside), hasLength(6));
+    });
+
+    test('a contour that misses the clip has no dashes, and a short one is dashed whole', () {
+      final ui.Path below = ui.Path()
+        ..moveTo(-100000, 5000)
+        ..lineTo(100000, 5000);
+      const Rect clip = Rect.fromLTWH(0, 0, 100, 100);
+      expect(
+        ChartPainter.dashPath(below, const <double>[10, 5], clip: clip).computeMetrics(),
+        isEmpty,
+      );
+      expect(
+        _dashes(ChartPainter.dashPath(_line(40), const <double>[10, 5], clip: clip)),
+        _closeToAll(<(double, double)>[(0, 10), (15, 25), (30, 40)]),
+      );
+    });
   });
 
   test('ChartPainter.drawDashedLine draws the dashes of a straight line in one call', () {
@@ -218,6 +255,69 @@ void main() {
         });
       }
     }
+  });
+
+  testWidgets('a dashed line to values far outside the plot is drawn in a moment', (
+    WidgetTester tester,
+  ) async {
+    // Its rows are about 10^13 px below the plot, so walking along the whole
+    // of it dash by dash would never end.
+    await tester.pumpWidget(
+      host(
+        Chart(
+          y: const LogScale(range: FixedRange(1e12, 1e12 + 1000)),
+          children: <Widget>[
+            LineSeries(
+              data: ChartData.fromXY(const <double>[4, 5, 6], const <double>[4, 300, 1000]),
+              curve: LineCurve.step,
+              dash: const <double>[6, 4],
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+
+    // A line through the plot from 150,000 px below it to as far above has
+    // its dashes inside the plot, where they belong, and only near it.
+    final ChartController c = ChartController();
+    addTearDown(c.dispose);
+    await tester.pumpWidget(
+      host(
+        Chart(
+          controller: c,
+          x: const LinearScale(range: FixedRange(0, 1)),
+          y: const LinearScale(range: FixedRange(-1, 1)),
+          children: <Widget>[
+            LineSeries(
+              data: ChartData.fromXY(const <double>[0, 1], const <double>[-1000, 1000]),
+              dash: const <double>[6, 4],
+            ),
+          ],
+        ),
+      ),
+    );
+    final LineSeriesPainter painter =
+        tester.widget<ChartPaint>(find.byType(ChartPaint)).painter as LineSeriesPainter;
+    final TestRecordingCanvas canvas = TestRecordingCanvas();
+    painter.paint(ChartPaintContext(canvas: canvas, view: c.view!));
+    final ui.Path path =
+        canvas.invocations
+                .firstWhere((RecordedInvocation i) => i.invocation.memberName == #drawPath)
+                .invocation
+                .positionalArguments
+                .first
+            as ui.Path;
+    final List<Rect> dashes = <Rect>[
+      for (final ui.PathMetric metric in path.computeMetrics())
+        metric.extractPath(0, 1e9).getBounds(),
+    ];
+    final Rect plot = Offset.zero & c.view!.size;
+    expect(dashes.length, lessThan(2000));
+    // The line crosses the 300 px of the plot in 300.0002 px, a dash and a
+    // gap every 10 of them. The pieces it was dashed in meet in the middle of
+    // the plot, where a dash can be cut in two.
+    expect(dashes.where((Rect d) => d.overlaps(plot)).length, inInclusiveRange(30, 32));
   });
 
   group('dashed chrome', () {
