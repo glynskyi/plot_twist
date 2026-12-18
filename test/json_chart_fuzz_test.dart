@@ -25,6 +25,7 @@ const List<Object?> _scalars = <Object?>[
   null, true, false, '', ' ', 'x', 'Q1', 'Mon', '12', '2026-03-01', '2026-03-01T10:00:00Z', //
   '1970-01-01', '9999-12-31', 'not a date', '#4E79A7', '#fff', 'red', 'line', 'bar', 'pie', //
   'gauge', 'heatmap', 'calendar', 'scatter', 'candlestick', 'radar', 'rose', 'area', 'y2', //
+  'treemap', 'timeline', 'Design', 'Europe', '2026-03-01T10:00:00', '2026-02-28', //
   'time', 'log', 'category', 'linear', 'top', 'none', 'smooth', 'step', 'sunday', //
   double.nan, double.infinity, double.negativeInfinity,
 ];

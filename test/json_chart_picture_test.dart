@@ -13,16 +13,20 @@ import 'spec_samples.dart';
 // row, and writes the picture to build/json_charts.png for a look. The
 // picture in doc/screenshots/ is that file.
 
-const List<String> _shown = <String>[
-  'bars', 'combo', 'stacked', //
-  'time', 'areas', 'scatter', //
-  'candles', 'pie', 'radar', //
-  'rose', 'gauge', 'dial', //
-  'rings', 'heatmap', 'calendar', //
+// The rows of the picture: the name of each sample, and how many of the
+// three places of its row it takes.
+const List<List<(String, int)>> _rows = <List<(String, int)>>[
+  <(String, int)>[('bars', 1), ('combo', 1), ('stacked', 1)],
+  <(String, int)>[('time', 1), ('areas', 1), ('scatter', 1)],
+  <(String, int)>[('candles', 1), ('pie', 1), ('radar', 1)],
+  <(String, int)>[('rose', 1), ('gauge', 1), ('dial', 1)],
+  <(String, int)>[('rings', 1), ('heatmap', 1), ('calendar', 1)],
+  // A timeline is wide.
+  <(String, int)>[('treemap', 1), ('timeline', 2)],
 ];
 
 void main() {
-  testWidgets('fifteen descriptions make fifteen charts', (WidgetTester tester) async {
+  testWidgets('seventeen descriptions make seventeen charts', (WidgetTester tester) async {
     final String fonts =
         '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
     final FontLoader roboto = FontLoader('Roboto');
@@ -35,7 +39,7 @@ void main() {
     }
     await roboto.load();
 
-    const Size size = Size(1000, 1300);
+    final Size size = Size(1000, 260.0 * _rows.length);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -54,12 +58,13 @@ void main() {
               data: theme,
               child: Column(
                 children: <Widget>[
-                  for (int first = 0; first < _shown.length; first += 3)
+                  for (final List<(String, int)> row in _rows)
                     Expanded(
                       child: Row(
                         children: <Widget>[
-                          for (final String name in _shown.skip(first).take(3))
+                          for (final (String name, int places) in row)
                             Expanded(
+                              flex: places,
                               child: Padding(
                                 padding: const EdgeInsets.all(12),
                                 child: JsonChart(specSamples[name]),
@@ -78,7 +83,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
-    expect(find.byType(Chart), findsNWidgets(_shown.length));
+    final int count = _rows.fold(0, (int sum, List<(String, int)> row) => sum + row.length);
+    expect(count, 17);
+    expect(find.byType(Chart), findsNWidgets(count));
     expect(find.textContaining('cannot be shown'), findsNothing);
 
     final RenderRepaintBoundary boundary = tester.renderObject(find.byKey(shot));

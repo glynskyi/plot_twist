@@ -636,7 +636,7 @@ void main() {
     test('a series without what it needs', () {
       expect(problems(one(<String, Object?>{'data': <Object?>[]})), <String>[
         'series[0].type: is required: one of "line", "area", "bar", "scatter", "candlestick", '
-            '"heatmap", "calendar", "pie", "radar", "rose", "gauge"',
+            '"heatmap", "calendar", "pie", "radar", "rose", "gauge", "treemap", "timeline"',
       ]);
       expect(problems(one(<String, Object?>{'type': 'line'})), <String>[
         'series[0].data: is required: a list of numbers such as [12, 15, 9], or of [x, y] rows',
@@ -658,7 +658,8 @@ void main() {
         ),
         <String>[
           'series[0].data: applies to "line", "area", "bar", "scatter", "candlestick", "heatmap", '
-              '"calendar", "pie", "radar", "rose" series only, not to "gauge"',
+              '"calendar", "pie", "radar", "rose", "treemap", "timeline" series only, not to '
+              '"gauge"',
         ],
       );
       expect(
@@ -1241,6 +1242,310 @@ void main() {
         ),
         isEmpty,
       );
+    });
+  });
+
+  group('treemaps', () {
+    // A treemap of [data], given as JSON, with [more] properties of the chart.
+    String treemap(String data, [String more = '']) =>
+        '{$more"series": [{"type": "treemap", "data": $data}]}';
+
+    test('rows name their tiles and put them into groups, outermost first', () {
+      final SpecChart chart = read(specSamples['treemap']);
+      final SpecSeries tiles = chart.series.single;
+      expect(chart.kind, SpecKind.treemap);
+      expect(tiles.names, hasLength(11));
+      expect(tiles.names!.first, 'Germany');
+      expect(tiles.columns.single.first, 84);
+      expect(tiles.groups!.first, <String>['Europe']);
+      expect(tiles.groups![7], <String>['Americas', 'South']);
+      expect(chart.y.suffix, 'm');
+    });
+
+    test('a tile may be in no group; zero, a negative value and null are tiles without room', () {
+      final SpecSeries tiles = read(
+        treemap('[["a", 3, "G"], ["b", 0], ["c", -2, null], ["d", null, []], [2020, 1, ["G", 7]]]'),
+      ).series.single;
+      expect(tiles.names, <String>['a', 'b', 'c', 'd', '2020']);
+      expect(tiles.columns.single.take(3), <double>[3, 0, -2]);
+      expect(tiles.columns.single[3], isNaN);
+      expect(tiles.groups, <List<String>>[
+        <String>['G'],
+        <String>[],
+        <String>[],
+        <String>[],
+        <String>['G', '7'],
+      ]);
+      // Without a group anywhere there are no groups.
+      expect(read(treemap('[["a", 3], ["b", 1, null]]')).series.single.groups, isNull);
+    });
+
+    test('plain values take the names of the categories, or have none', () {
+      final SpecSeries named = read(
+        treemap('[3, 1, 2]', '"categories": ["a", "b", "c"], '),
+      ).series.single;
+      expect(named.names, <String>['a', 'b', 'c']);
+      expect(named.columns.single, <double>[3, 1, 2]);
+      final SpecSeries plain = read(treemap('[3, null, 2]')).series.single;
+      expect(plain.names, isNull);
+      expect(plain.groups, isNull);
+      expect(plain.columns.single[1], isNaN);
+      expect(read(treemap('[]')).series.single.columns.single, isEmpty);
+    });
+
+    test('data that cannot be read', () {
+      expect(problems(treemap('[["a", 1], ["b", "2"]]')), <String>[
+        'series[0].data[1][1]: expected a number or null, got the string "2"',
+      ]);
+      expect(problems(treemap('[["a", 1, "G", 4]]')), <String>[
+        'series[0].data[0]: expected [name, value] or [name, value, group], got a row of 4 values',
+      ]);
+      expect(problems(treemap('[["a"]]')), <String>[
+        'series[0].data[0]: expected [name, value] or [name, value, group], got a row of 1 value',
+      ]);
+      expect(problems(treemap('[["a", 1], 2]')), <String>[
+        'series[0].data[1]: expected [name, value] or [name, value, group], got the number 2; '
+            'write every value as a row or none',
+      ]);
+      expect(problems(treemap('[1, ["a", 2]]')), <String>[
+        'series[0].data[1]: expected a number or null, got a list; write every value as a row '
+            'or none',
+      ]);
+      expect(problems(treemap('[["", 1]]')), <String>[
+        'series[0].data[0][0]: expected a name, got the string ""',
+      ]);
+      expect(problems(treemap('[[null, 1]]')), <String>[
+        'series[0].data[0][0]: expected a name, got null',
+      ]);
+      expect(problems(treemap('[["a", 1, true]]')), <String>[
+        'series[0].data[0][2]: expected the name of a group, or a list of names from the '
+            'outermost group in, got true',
+      ]);
+      expect(problems(treemap('[["a", 1, ["Europe", {}]]]')), <String>[
+        'series[0].data[0][2][1]: expected the name of a group, got an object',
+      ]);
+      expect(problems(treemap('[["a", 1e22]]')).single, contains('1e21 is the limit'));
+      expect(problems('{"series": [{"type": "treemap"}]}'), <String>[
+        'series[0].data: is required: a list of [name, value] or [name, value, group] rows, '
+            'such as [["France", 68, "Europe"]], or of numbers, one for each of the categories',
+      ]);
+    });
+
+    test('categories name plain values only, one for each', () {
+      expect(problems(treemap('[["a", 1]]', '"categories": ["a"], ')), <String>[
+        'categories: name the tiles of a treemap whose data is plain numbers; the rows of '
+            'series[0].data name their own',
+      ]);
+      expect(problems(treemap('[1, 2]', '"categories": ["a", "b", "c"], ')), <String>[
+        'series[0].data: has 2 values but there are 3 categories',
+      ]);
+    });
+
+    test('is the only series of its chart', () {
+      expect(
+        problems(
+          '{"series": [{"type": "treemap", "data": [1]}, {"type": "treemap", "data": [2]}]}',
+        ),
+        <String>['series[1]: a treemap has one series; give this one a chart of its own'],
+      );
+      expect(
+        problems('{"series": [{"type": "treemap", "data": [1]}, {"type": "bar", "data": [2]}]}'),
+        <String>[
+          'series[1].type: a "bar" series cannot share a chart with a "treemap" series; give it '
+              'a chart of its own',
+        ],
+      );
+    });
+
+    test('properties of other charts', () {
+      expect(
+        problems(
+          '{"zoom": true, "grid": false, "x": {"title": "a"}, "y": {"min": 0, "prefix": "\$"}, '
+          '"series": [{"type": "treemap", "data": [1], "labels": true, "axis": "y2", '
+          '"steps": 3, "min": 0, "max": 9, "colors": ["#fff", "#000"], "color": "#123"}]}',
+        ),
+        <String>[
+          'series[0].axis: applies to "line", "area", "bar", "scatter", "candlestick" series '
+              'only, not to "treemap"',
+          'series[0].labels: applies to "line", "area", "bar", "scatter", "heatmap", "pie", '
+              '"radar", "rose" series only, not to "treemap"',
+          'x: does not apply to a treemap',
+          'zoom: does not apply to a treemap',
+          'grid: does not apply to a treemap',
+          'y.min: does not apply to a treemap',
+        ],
+      );
+      final SpecSeries tiles = read(
+        '{"series": [{"type": "treemap", "data": [1], "steps": 3, "min": 0, "max": 9}]}',
+      ).series.single;
+      expect((tiles.steps, tiles.min, tiles.max), (3, 0, 9));
+    });
+  });
+
+  group('timelines', () {
+    // A timeline of [data], given as JSON, with [more] properties of the chart.
+    String timeline(String data, [String more = '']) =>
+        '{$more"series": [{"type": "timeline", "data": $data}]}';
+
+    test('bars lie on lanes in the order they first appear, in every series', () {
+      final SpecChart chart = read(
+        '{"series": ['
+        '{"type": "timeline", "name": "A", "data": [["Build", "2026-03-09", "2026-03-20", "B1"], '
+        '["Design", "2026-03-02", "2026-03-09"], ["Build", "2026-03-21", "2026-03-27", "B2"]]}, '
+        '{"type": "timeline", "name": "B", "data": [["Test", "2026-03-25", "2026-04-01"], '
+        '[2027, "2026-04-02", "2026-04-02", null]]}]}',
+      );
+      expect(chart.kind, SpecKind.timeline);
+      expect(chart.x.type, SpecAxisType.time);
+      expect(chart.y.categories, <String>['Build', 'Design', 'Test', '2027']);
+      expect(chart.y.fixedBands, isTrue);
+      final SpecSeries a = chart.series[0];
+      double day(int month, int d) => DateTime(2026, month, d).millisecondsSinceEpoch.toDouble();
+      // In the order of the lanes, and as written within a lane.
+      expect(a.xs, <double>[0, 0, 1]);
+      expect(a.columns[1], <double>[day(3, 9), day(3, 21), day(3, 2)], reason: 'the starts');
+      expect(a.columns[0], <double>[day(3, 20), day(3, 27), day(3, 9)], reason: 'the ends');
+      expect(a.texts, <String?>['B1', 'B2', null]);
+      final SpecSeries b = chart.series[1];
+      expect(b.xs, <double>[2, 3]);
+      // A bar may end where it starts. Without a text anywhere there are no texts.
+      expect(b.columns[0][1], b.columns[1][1]);
+      expect(b.texts, isNull);
+    });
+
+    test('categories give the lanes and their order, also lanes without a bar', () {
+      final SpecChart chart = read(
+        timeline('[["b", 1, 2], ["a", 0, 1]]', '"categories": ["a", "b", "c"], '),
+      );
+      expect(chart.y.categories, <String>['a', 'b', 'c']);
+      expect(chart.series.single.xs, <double>[0, 1]);
+      expect(problems(timeline('[["d", 1, 2]]', '"categories": ["a", "b"], ')), <String>[
+        'series[0].data[0][0]: "d" is not one of the categories: "a", "b"',
+      ]);
+    });
+
+    test('numbers make a linear axis; x.type may make them milliseconds of a time axis', () {
+      final SpecChart numbers = read(
+        timeline('[["a", 0, 4], ["b", 2.5, 9]]', '"x": {"suffix": " km", "min": 0}, '),
+      );
+      expect(numbers.x.type, SpecAxisType.linear);
+      expect(numbers.x.suffix, ' km');
+      expect(numbers.x.min, 0);
+      expect(numbers.series.single.columns, <List<double>>[
+        <double>[4, 9],
+        <double>[0, 2.5],
+      ]);
+      final SpecChart moments = read(
+        timeline('[["a", 0, 86400000]]', '"x": {"type": "time", "max": "1970-01-03"}, '),
+      );
+      expect(moments.x.type, SpecAxisType.time);
+      expect(moments.x.max, DateTime(1970, 1, 3).millisecondsSinceEpoch);
+      expect(moments.series.single.columns[0], <double>[86400000]);
+      // Among dates a number is milliseconds too.
+      expect(read(timeline('[["a", 0, "2026-03-01"]]')).x.type, SpecAxisType.time);
+      expect(read(timeline('[]')).y.categories, isEmpty);
+    });
+
+    test('data that cannot be read', () {
+      expect(problems(timeline('[1, 2]')), <String>[
+        'series[0].data: expected a list of [lane, start, end] or [lane, start, end, label] '
+            'rows, such as [["Design", "2026-03-02", "2026-03-06"]]',
+      ]);
+      expect(
+        problems('{"series": [{"type": "timeline"}]}').single,
+        startsWith('series[0].data: is required: a list of [lane, start, end]'),
+      );
+      expect(problems(timeline('[["a", 1, 2], 3]')), <String>[
+        'series[0].data[1]: expected [lane, start, end] or [lane, start, end, label], got the '
+            'number 3',
+      ]);
+      expect(problems(timeline('[["a", 1]]')), <String>[
+        'series[0].data[0]: expected [lane, start, end] or [lane, start, end, label], got a row '
+            'of 2 values',
+      ]);
+      expect(problems(timeline('[[true, 1, 2]]')), <String>[
+        'series[0].data[0][0]: expected the name of a lane, got true',
+      ]);
+      expect(problems(timeline('[["a", null, 2]]')), <String>[
+        'series[0].data[0][1]: expected a date such as "2026-03-01", or a number, got null',
+      ]);
+      expect(problems(timeline('[["a", 1, ""]]')), <String>[
+        'series[0].data[0][2]: expected a date such as "2026-03-01", or a number, got the '
+            'string ""',
+      ]);
+      expect(problems(timeline('[["a", 1, 2, 3]]')), <String>[
+        'series[0].data[0][3]: expected a string or null, got the number 3',
+      ]);
+      expect(problems(timeline('[["a", "2026-03-01", "soon"]]')), <String>[
+        'series[0].data[0][2]: expected a date such as "2026-03-01" or "2026-03-01T14:30:00Z", '
+            'or milliseconds since 1970, got the string "soon"',
+      ]);
+      expect(problems(timeline('[["a", "2026-03-01", "+010001-01-01"]]')), <String>[
+        'series[0].data[0][2]: expected a date in the years 1 to 9999, got the string '
+            '"+010001-01-01"',
+      ]);
+      expect(problems(timeline('[["a", 1, 2e21]]')).single, contains('1e21 is the limit'));
+    });
+
+    test('a bar that ends before it starts', () {
+      expect(problems(timeline('[["a", "2026-03-09", "2026-03-02"]]')), <String>[
+        'series[0].data[0][2]: must not be before the start, which is "2026-03-09"',
+      ]);
+      expect(problems(timeline('[["a", 1, 2], ["b", 7.5, 3]]')), <String>[
+        'series[0].data[1][2]: must not be before the start, which is 7.5',
+      ]);
+      // A number among dates is milliseconds since 1970: long before the start.
+      expect(problems(timeline('[["a", "2026-03-09", 5]]')), <String>[
+        'series[0].data[0][2]: must not be before the start, which is "2026-03-09"',
+      ]);
+    });
+
+    test('the axis along a timeline', () {
+      expect(problems(timeline('[["a", 1, 2]]', '"x": {"type": "log"}, ')), <String>[
+        'x.type: a timeline runs along a "time" or a "linear" axis, got "log"',
+      ]);
+      expect(
+        problems(timeline('[["a", "2026-03-01", "2026-03-02"]]', '"x": {"type": "linear"}, ')),
+        <String>[
+          'series[0].data[0][1]: expected a number, got the string "2026-03-01"; for dates set '
+              'x.type to "time"',
+        ],
+      );
+      expect(problems(timeline('[["a", 1, 2]]', '"x": {"min": 3, "max": 3}, ')), <String>[
+        'x.max: must be more than min, which is 3',
+      ]);
+    });
+
+    test('share a chart with timelines only, and have no properties of other charts', () {
+      expect(
+        problems('{"series": [{"type": "timeline", "data": []}, {"type": "bar", "data": [2]}]}'),
+        <String>[
+          'series[1].type: a "bar" series cannot share a chart with a "timeline" series; give '
+              'it a chart of its own',
+        ],
+      );
+      expect(
+        problems(
+          '{"stacked": true, "horizontal": true, "y2": {}, "referenceLines": [{"y": 1}], '
+          '"y": {"title": "Task", "show": false, "min": 1, "suffix": "x"}, '
+          '"series": [{"type": "timeline", "data": [], "labels": true, "curve": "step"}]}',
+        ),
+        <String>[
+          'series[0].labels: applies to "line", "area", "bar", "scatter", "heatmap", "pie", '
+              '"radar", "rose" series only, not to "timeline"',
+          'series[0].curve: applies to "line", "area" series only, not to "timeline"',
+          'y2: does not apply to a timeline',
+          'stacked: does not apply to a timeline',
+          'horizontal: does not apply to a timeline',
+          'referenceLines: does not apply to a timeline',
+          'y.min: does not apply to a timeline',
+          'y.suffix: does not apply to a timeline',
+        ],
+      );
+      final SpecChart chart = read(
+        timeline('[["a", 1, 2]]', '"zoom": true, "grid": false, "y": {"title": "Task"}, '),
+      );
+      expect((chart.zoom, chart.grid, chart.y.title), (true, false, 'Task'));
     });
   });
 

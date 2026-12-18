@@ -179,6 +179,32 @@ const Map<String, String> specSamples = <String, String>{
               ["2026-03-31", 2]]}
   ]
 }''',
+  'treemap': '''
+{
+  "title": "Population",
+  "y": {"suffix": "m"},
+  "series": [
+    {"type": "treemap", "name": "Population",
+     "data": [["Germany", 84, "Europe"], ["France", 68, "Europe"], ["Italy", 59, "Europe"],
+              ["Spain", 48, "Europe"], ["Japan", 124, "Asia"], ["Vietnam", 100, "Asia"],
+              ["Thailand", 72, "Asia"], ["Brazil", 216, ["Americas", "South"]],
+              ["Argentina", 46, ["Americas", "South"]], ["Mexico", 129, ["Americas", "North"]],
+              ["Canada", 40, ["Americas", "North"]]]}
+  ]
+}''',
+  'timeline': '''
+{
+  "title": "Release plan",
+  "categories": ["Design", "Build", "Test", "Launch"],
+  "series": [
+    {"type": "timeline", "name": "Done",
+     "data": [["Design", "2026-03-02", "2026-03-09", "Sketches"], ["Design", "2026-03-10", "2026-03-13", "Review"],
+              ["Build", "2026-03-09", "2026-03-20", "Backend"]]},
+    {"type": "timeline", "name": "Planned",
+     "data": [["Build", "2026-03-20", "2026-04-01", "App"], ["Test", "2026-03-25", "2026-04-08", "Beta"],
+              ["Launch", "2026-04-08", "2026-04-10", "Release"]]}
+  ]
+}''',
 };
 
 /// [value] with every property it leaves out written as null: what an answer

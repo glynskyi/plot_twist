@@ -184,6 +184,12 @@ class _Plan {
             missing: 0,
           ),
         );
+      case SpecKind.treemap:
+        data[0] = _keep(ChartData.fromValues(chart.series.first.columns.first));
+      case SpecKind.timeline:
+        for (final (int i, SpecSeries s) in chart.series.indexed) {
+          data[i] = _keep(_store(s.xs, s.columns));
+        }
       case SpecKind.gauge:
         break;
     }
@@ -362,6 +368,8 @@ class _JsonChartState extends State<JsonChart> {
       SpecKind.pie => builder.pie(),
       SpecKind.radial => builder.radial(),
       SpecKind.gauge => builder.gauge(),
+      SpecKind.treemap => builder.treemap(),
+      SpecKind.timeline => builder.timeline(),
     };
     // A new description is a new chart: its window and its animations start
     // again.
@@ -689,6 +697,8 @@ class _Builder {
       case SpecSeriesType.radar:
       case SpecSeriesType.rose:
       case SpecSeriesType.gauge:
+      case SpecSeriesType.treemap:
+      case SpecSeriesType.timeline:
         throw StateError('${s.type.name} is not a series of a chart with axes');
     }
   }
@@ -997,6 +1007,217 @@ class _Builder {
           ),
         );
       },
+    );
+  }
+
+  // ------------------------------------------------------------ treemap
+
+  Widget treemap() {
+    final SpecSeries s = series.first;
+    final SpecAxis y = chart.y;
+    final List<List<String>>? groups = s.groups;
+    // The tiles of groups take the colours of their groups, unless the
+    // description asks for colours that stand for values.
+    final bool shaded =
+        groups == null || s.colors != null || s.steps != null || s.min != null || s.max != null;
+    final SpecLegend legend = _legend(wanted: shaded ? s.steps != null : true);
+    final ChartValueFormatter? format = y.prefix.isEmpty && y.suffix.isEmpty
+        ? null
+        : (double value) => y.decorate(number(value));
+    return Chart(
+      controller: controller,
+      left: _legendAt(SpecLegend.left, legend),
+      top: <Widget>[
+        if (chart.title != null) _title(chart.title!),
+        ..._legendAt(SpecLegend.top, legend),
+      ],
+      right: _legendAt(SpecLegend.right, legend),
+      bottom: _legendAt(SpecLegend.bottom, legend),
+      semanticLabel: semanticLabel,
+      children: <Widget>[
+        _appear(
+          TreemapSeries(
+            id: 0,
+            data: plan.data[0]!,
+            label: s.name,
+            labels: s.names,
+            groups: groups,
+            colorColumn: groups != null && shaded ? 0 : null,
+            color: colorOf(0),
+            colors: s.colors,
+            min: s.min,
+            max: s.max,
+            steps: s.steps,
+            format: format,
+            cornerRadius: 2,
+          ),
+          ChartAppearEffect.fade,
+        ),
+        ..._pointer(
+          crosshair: const ChartCrosshair.point(),
+          tip: (BuildContext context, List<ChartHit> hits) {
+            for (final ChartHit hit in hits) {
+              final Object? tile = hit.datum;
+              if (tile is! ChartTreemapTile) continue;
+              return _TipBox(
+                title: tile.groups.isEmpty ? null : tile.groups.join(' › '),
+                rows: <_TipRow>[
+                  (color: hit.color, label: tile.label, value: y.decorate(number(tile.value))),
+                ],
+              );
+            }
+            return const SizedBox.shrink();
+          },
+        ),
+      ],
+    );
+  }
+
+  // ----------------------------------------------------------- timeline
+
+  // How long a bar of a timeline lasts: whole days from a midnight to a
+  // midnight, and otherwise the largest unit that is at least one.
+  String _lasting(double from, double to) {
+    final ChartLocaleData words = locale ?? const ChartLocaleData();
+    String count(double value, String unit) {
+      final double shown = value >= 10 ? value.roundToDouble() : (value * 10).round() / 10;
+      return '${words.number(shown, shown == shown.roundToDouble() ? 0 : 1)} $unit';
+    }
+
+    final DateTime start = DateTime.fromMillisecondsSinceEpoch(from.round());
+    final DateTime end = DateTime.fromMillisecondsSinceEpoch(to.round());
+    bool midnight(DateTime t) =>
+        t.hour == 0 && t.minute == 0 && t.second == 0 && t.millisecond == 0;
+    if (midnight(start) && midnight(end)) {
+      // Counted by the calendar, so a day that a clock change makes longer or
+      // shorter is still a day.
+      final int days = DateTime.utc(
+        end.year,
+        end.month,
+        end.day,
+      ).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
+      return days == 1 ? '1 day' : '${words.number(days.toDouble(), 0)} days';
+    }
+    final double span = to - from;
+    const double hour = 3600000;
+    if (span >= 24 * hour) {
+      final String days = count(span / (24 * hour), 'days');
+      return days == '1 days' ? '1 day' : days;
+    }
+    if (span >= hour) return count(span / hour, 'h');
+    if (span >= 60000) return count(span / 60000, 'min');
+    return count(span / 1000, 's');
+  }
+
+  Widget timeline() {
+    final SpecAxis x = chart.x;
+    final SpecAxis lanesAxis = chart.y;
+    final List<String> lanes = lanesAxis.categories ?? const <String>[];
+    final bool dates = x.type == SpecAxisType.time;
+    final ChartLimits limits = chart.zoom
+        ? const ChartLimits.data(padding: 0.02)
+        : const ChartLimits();
+    final ChartRangePolicy fit = _ends(x, const FitDataRange(padding: 0.04));
+    final ChartScale along = dates
+        ? TimeScale(
+            range: fit,
+            limits: limits,
+            ticks: const TimeTicks(spacing: 60),
+            reversed: x.reversed,
+          )
+        : LinearScale(range: fit, limits: limits, reversed: x.reversed);
+    final SpecLegend legend = _legend(
+      wanted: series.where((SpecSeries s) => s.name != null).length > 1,
+    );
+    String at(double value) => dates ? _moment(value, locale) : x.decorate(number(value));
+    return Chart(
+      controller: controller,
+      x: along,
+      // The first lane on top, and every lane shown, also one without a bar.
+      y: BandScale(
+        labels: lanes,
+        range: FixedRange(-0.5, math.max(1, lanes.length) - 0.5),
+        // Every lane has its name while the lanes are as high as a line of text.
+        ticks: const BandTicks(spacing: 14),
+        reversed: true,
+      ),
+      left: <Widget>[
+        ..._legendAt(SpecLegend.left, legend),
+        if (lanesAxis.show && lanesAxis.title != null) _axisTitle(lanesAxis.title!, turned: true),
+        if (lanesAxis.show) const ChartAxis(showLine: false, tickLength: 0),
+      ],
+      top: <Widget>[
+        if (chart.title != null) _title(chart.title!),
+        ..._legendAt(SpecLegend.top, legend),
+      ],
+      right: _legendAt(SpecLegend.right, legend),
+      bottom: <Widget>[
+        if (x.show) ChartAxis(format: _format(x)),
+        if (x.show && x.title != null) _axisTitle(x.title!),
+        ..._legendAt(SpecLegend.bottom, legend),
+      ],
+      semanticLabel: semanticLabel,
+      children: <Widget>[
+        if (chart.grid) const ChartGrid(horizontal: false),
+        for (final (int i, SpecSeries s) in series.indexed)
+          _appear(
+            BarSeries(
+              id: i,
+              data: plan.data[i]!,
+              label: s.name,
+              color: colorOf(i),
+              baseColumn: 1,
+              direction: Axis.horizontal,
+              step: 1,
+              widthFactor: 0.6,
+              cornerRadius: 3,
+              roundBase: true,
+            ),
+            ChartAppearEffect.growX,
+          ),
+        for (final (int i, SpecSeries s) in series.indexed)
+          if (s.texts != null)
+            ChartDataLabels(
+              series: i,
+              position: ChartDataLabelPosition.insideBase,
+              overflow: ChartLabelOverflow.ellipsis,
+              format: (ChartHit mark) {
+                final int? row = mark.index;
+                final List<String?> texts = s.texts!;
+                return row == null || row < 0 || row >= texts.length ? null : texts[row];
+              },
+            ),
+        if (chart.zoom) const ChartPanZoom(),
+        ..._pointer(
+          crosshair: const ChartCrosshair.point(),
+          tip: (BuildContext context, List<ChartHit> hits) {
+            for (final ChartHit hit in hits) {
+              final Object? id = hit.series?.id;
+              final int? row = hit.index;
+              if (id is! int || id < 0 || id >= series.length || row == null) continue;
+              final SpecSeries s = series[id];
+              final ChartData data = plan.data[id]!;
+              if (row < 0 || row >= data.length) continue;
+              final double end = data.value(row);
+              final double start = data.value(row, 1);
+              final int lane = data.x(row).round();
+              final String? text = s.texts?[row];
+              final String span = '${at(start)} – ${at(end)}';
+              return _TipBox(
+                title: text ?? (lane >= 0 && lane < lanes.length ? lanes[lane] : null),
+                rows: <_TipRow>[
+                  (
+                    color: hit.color ?? colorOf(id),
+                    label: s.name,
+                    value: dates && end > start ? '$span (${_lasting(start, end)})' : span,
+                  ),
+                ],
+              );
+            }
+            return const SizedBox.shrink();
+          },
+        ),
+      ],
     );
   }
 

@@ -607,6 +607,288 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('a treemap', () {
+    // The tiles a pointer finds anywhere in the plot, by the row of each.
+    Map<int, ChartHit> tiles(ChartController controller) {
+      final ChartView view = controller.view!;
+      final Map<int, ChartHit> found = <int, ChartHit>{};
+      for (double x = 1; x < view.size.width; x += 3) {
+        for (double y = 1; y < view.size.height; y += 3) {
+          for (final ChartHit hit in controller.hitTest(Offset(x, y), mode: ChartHitMode.nearest)) {
+            found[hit.index!] = hit;
+          }
+        }
+      }
+      return found;
+    }
+
+    testWidgets('has a tile for each row, in the colours of its groups', (
+      WidgetTester tester,
+    ) async {
+      final ChartController controller = ChartController();
+      addTearDown(controller.dispose);
+      await pumpChart(tester, specSamples['treemap'], controller: controller);
+      final TreemapSeries series = only<TreemapSeries>(tester);
+      expect(series.labels, hasLength(11));
+      expect(series.groups![7], <String>['Americas', 'South']);
+      expect(series.colorColumn, isNull, reason: 'the tiles take the colours of their groups');
+      expect(series.format!(84), '84m', reason: 'the suffix of y');
+      expect(find.byType(ChartLegend), findsOneWidget, reason: 'the groups');
+      expect(find.text('Population'), findsOneWidget);
+      final Map<int, ChartHit> found = tiles(controller);
+      expect(found.keys.toSet(), Set<int>.of(List<int>.generate(11, (int i) => i)));
+      expect(found.values.map((ChartHit hit) => hit.datum), everyElement(isA<ChartTreemapTile>()));
+
+      // The tooltip names the groups of the tile, and the tile with its value.
+      final Offset plot = tester.getTopLeft(find.byType(TreemapSeries));
+      await hover(tester, plot + found[7]!.rect!.center);
+      expect(find.text('Americas › South'), findsOneWidget);
+      expect(find.text('Brazil: '), findsOneWidget);
+      expect(find.text('216m'), findsOneWidget);
+    });
+
+    testWidgets('of plain values is coloured by value; zero and less have no tile', (
+      WidgetTester tester,
+    ) async {
+      final ChartController controller = ChartController();
+      addTearDown(controller.dispose);
+      await pumpChart(
+        tester,
+        '{"categories": ["a", "b", "c", "d", "e"], "series": [{"type": "treemap", '
+        '"data": [5, 0, 3, -2, null]}]}',
+        controller: controller,
+      );
+      final TreemapSeries series = only<TreemapSeries>(tester);
+      expect(series.labels, <String>['a', 'b', 'c', 'd', 'e']);
+      expect(series.groups, isNull);
+      expect(find.byType(ChartLegend), findsNothing, reason: 'a smooth scale has none');
+      expect(tiles(controller).keys.toSet(), <int>{0, 2});
+      // A tile outside every group has no title in its tooltip.
+      final Offset plot = tester.getTopLeft(find.byType(TreemapSeries));
+      await hover(tester, plot + tiles(controller)[2]!.rect!.center);
+      expect(find.text('c: '), findsOneWidget);
+      expect(find.text('3'), findsWidgets);
+
+      // Bands of colour have a legend.
+      await pumpChart(tester, '{"series": [{"type": "treemap", "steps": 3, "data": [5, 1, 3]}]}');
+      expect(only<TreemapSeries>(tester).steps, 3);
+      expect(find.byType(ChartLegend), findsOneWidget);
+    });
+
+    testWidgets('with groups takes colours by value when the description gives them', (
+      WidgetTester tester,
+    ) async {
+      const String rows = '"data": [["a", 5, "G"], ["b", 2, "H"]]';
+      await pumpChart(
+        tester,
+        '{"series": [{"type": "treemap", "colors": ["#FFFFFF", "#123456"], $rows}]}',
+      );
+      expect(only<TreemapSeries>(tester).colorColumn, 0);
+      expect(only<TreemapSeries>(tester).colors, const <Color>[
+        Color(0xFFFFFFFF),
+        Color(0xFF123456),
+      ]);
+      expect(find.byType(ChartLegend), findsNothing);
+      await pumpChart(tester, '{"series": [{"type": "treemap", "min": 0, $rows}]}');
+      expect(only<TreemapSeries>(tester).colorColumn, 0);
+      // The legend goes where the description puts it, or nowhere.
+      await pumpChart(tester, '{"legend": "none", "series": [{"type": "treemap", $rows}]}');
+      expect(only<TreemapSeries>(tester).colorColumn, isNull);
+      expect(find.byType(ChartLegend), findsNothing);
+      // The groups take the colours of the chart.
+      await pumpChart(
+        tester,
+        '{"legend": "top", "colors": ["#AA0000", "#00AA00"], "series": [{"type": "treemap", '
+        '$rows}]}',
+      );
+      expect(find.byType(ChartLegend), findsOneWidget);
+      expect(
+        tester.getCenter(find.byType(ChartLegend)).dy,
+        lessThan(tester.getCenter(find.byType(TreemapSeries)).dy),
+      );
+      expect(ChartTheme.of(tester.element(find.byType(TreemapSeries))).palette, const <Color>[
+        Color(0xFFAA0000),
+        Color(0xFF00AA00),
+      ]);
+    });
+  });
+
+  group('a timeline', () {
+    // Where bar [row] of series [id] is, in the plot.
+    Offset bar(WidgetTester tester, ChartController controller, int id, int row) {
+      final ChartView view = controller.view!;
+      final ChartData data = all<BarSeries>(tester)[id].data;
+      return Offset(
+        view.x.toPixel((data.value(row) + data.value(row, 1)) / 2),
+        view.y.toPixel(data.x(row)),
+      );
+    }
+
+    testWidgets('lays its bars on lanes, with their texts at their starts', (
+      WidgetTester tester,
+    ) async {
+      final ChartController controller = ChartController();
+      addTearDown(controller.dispose);
+      await pumpChart(tester, specSamples['timeline'], controller: controller);
+      final Chart chart = only<Chart>(tester);
+      expect(chart.x, isA<TimeScale>());
+      expect(
+        chart.y,
+        isA<BandScale>()
+            .having((BandScale s) => s.labels, 'labels', <String>[
+              'Design',
+              'Build',
+              'Test',
+              'Launch',
+            ])
+            .having((BandScale s) => s.reversed, 'reversed', isTrue)
+            .having((BandScale s) => s.range, 'range', const FixedRange(-0.5, 3.5)),
+      );
+      expect(find.text('Design'), findsOneWidget, reason: 'the axis of the lanes');
+      final List<BarSeries> bars = all<BarSeries>(tester);
+      expect(bars.map((BarSeries b) => b.label), <String>['Done', 'Planned']);
+      for (final BarSeries b in bars) {
+        expect(b.direction, Axis.horizontal);
+        expect(b.baseColumn, 1);
+        expect((b.widthFactor, b.cornerRadius, b.roundBase, b.step), (0.6, 3.0, true, 1.0));
+      }
+      expect(find.byType(ChartLegend), findsOneWidget, reason: 'two named series');
+      final List<ChartDataLabels> labels = all<ChartDataLabels>(tester);
+      expect(labels.map((ChartDataLabels l) => l.series), <int>[0, 1]);
+      for (final ChartDataLabels l in labels) {
+        expect(l.position, ChartDataLabelPosition.insideBase);
+        expect(l.overflow, ChartLabelOverflow.ellipsis);
+      }
+      ChartHit mark(int index) =>
+          ChartHit(x: 0, y: 0, position: Offset.zero, distance: 0, index: index);
+      expect(labels[0].format!(mark(0)), 'Sketches');
+      expect(labels[1].format!(mark(2)), 'Release');
+
+      // Every bar is found where it is, the two of Design on their own.
+      final Set<(Object?, int?)> found = <(Object?, int?)>{};
+      for (final (int id, int rows) in <(int, int)>[(0, 3), (1, 3)]) {
+        for (int row = 0; row < rows; row++) {
+          final ChartHit hit = controller
+              .hitTest(bar(tester, controller, id, row), mode: ChartHitMode.nearest)
+              .first;
+          expect((hit.series?.id, hit.index), (id, row));
+          found.add((hit.series?.id, hit.index));
+        }
+      }
+      expect(found, hasLength(6));
+
+      // The tooltip names the bar and says when it starts, ends and how long it lasts.
+      final Offset plot = tester.getTopLeft(find.byType(ChartGrid));
+      await hover(tester, plot + bar(tester, controller, 0, 2));
+      expect(find.text('Backend'), findsOneWidget);
+      expect(find.text('Done: '), findsOneWidget);
+      expect(find.text('2026-03-09 – 2026-03-20 (11 days)'), findsOneWidget);
+    });
+
+    testWidgets('of numbers lies along a linear axis, and pans and zooms', (
+      WidgetTester tester,
+    ) async {
+      final ChartController controller = ChartController();
+      addTearDown(controller.dispose);
+      await pumpChart(
+        tester,
+        '{"zoom": true, "grid": false, "x": {"suffix": " km", "title": "Distance"}, '
+        '"y": {"title": "Stage"}, '
+        '"series": [{"type": "timeline", "data": [["One", 0, 40], ["Two", 40, 95.5]]}]}',
+        controller: controller,
+      );
+      final Chart chart = only<Chart>(tester);
+      expect(chart.x, isA<LinearScale>());
+      expect(chart.x.limits, const ChartLimits.data(padding: 0.02));
+      expect(find.byType(ChartPanZoom), findsOneWidget);
+      expect(find.byType(ChartGrid), findsNothing);
+      expect(find.byType(ChartDataLabels), findsNothing, reason: 'no row has a text');
+      expect(find.byType(ChartLegend), findsNothing);
+      expect(find.text('Distance'), findsOneWidget);
+      expect(find.text('Stage'), findsOneWidget);
+      final Offset plot = tester.getTopLeft(find.byType(BarSeries));
+      await hover(tester, plot + bar(tester, controller, 0, 1));
+      // No text: the lane is the title. No duration for numbers.
+      expect(find.text('Two'), findsNWidgets(2), reason: 'the axis label and the tooltip');
+      // Written as the other values of a JsonChart are.
+      expect(find.text('40 km – 95.50 km'), findsOneWidget);
+    });
+
+    testWidgets('says how long a bar lasts in the largest unit that fits', (
+      WidgetTester tester,
+    ) async {
+      final ChartController controller = ChartController();
+      addTearDown(controller.dispose);
+      Future<void> lasts(String start, String end, String text) async {
+        await pumpChart(
+          tester,
+          '{"series": [{"type": "timeline", "data": [["a", "$start", "$end"]]}]}',
+          controller: controller,
+        );
+        final Offset plot = tester.getTopLeft(find.byType(ChartGrid));
+        await hover(tester, plot + bar(tester, controller, 0, 0));
+        expect(find.textContaining('($text)'), findsOneWidget, reason: '$start to $end');
+      }
+
+      await lasts('2026-03-01', '2026-03-02', '1 day');
+      await lasts('2026-03-01T08:00', '2026-03-01T13:00', '5 h');
+      await lasts('2026-03-01T08:00', '2026-03-01T09:30', '1.5 h');
+      await lasts('2026-03-01T08:00', '2026-03-01T08:45', '45 min');
+      await lasts('2026-03-01T08:00:00', '2026-03-01T08:00:30', '30 s');
+      await lasts('2026-03-01T12:00', '2026-03-04T00:00', '2.5 days');
+    });
+
+    testWidgets('writes its dates as the ChartLocale says', (WidgetTester tester) async {
+      const ChartLocaleData german = ChartLocaleData.symbols(
+        decimal: ',',
+        months: <String>[
+          'Jan', 'Feb', 'März', 'Apr', 'Mai', 'Juni', 'Juli', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez', //
+        ],
+        dayFirst: true,
+      );
+      final ChartController controller = ChartController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        host(
+          ChartLocale(
+            data: german,
+            child: JsonChart(specSamples['timeline'], controller: controller),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      final Offset plot = tester.getTopLeft(find.byType(ChartGrid));
+      await hover(tester, plot + bar(tester, controller, 0, 2));
+      expect(find.text('9 März 2026 – 20 März 2026 (11 days)'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a treemap and a timeline are drawn from right to left', (WidgetTester tester) async {
+    for (final String name in <String>['treemap', 'timeline']) {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: 400, height: 300, child: JsonChart(specSamples[name])),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull, reason: name);
+      for (final Offset at in <Offset>[const Offset(200, 150), const Offset(60, 120)]) {
+        await hover(tester, at);
+        expect(tester.takeException(), isNull, reason: '$name at $at');
+      }
+      expect(find.byType(ChartTooltip), findsOneWidget);
+    }
+    // The lanes are on the right, where a line of text begins.
+    expect(
+      tester.getCenter(find.text('Design')).dx,
+      greaterThan(tester.getCenter(find.byType(ChartGrid)).dx),
+    );
+  });
+
   testWidgets('the description of a chart is what a screen reader reads', (
     WidgetTester tester,
   ) async {

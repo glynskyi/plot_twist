@@ -81,9 +81,10 @@ class ChartSpecException implements FormatException {
 ///
 /// The format is one object. Its `series` say what is drawn (`line`, `area`,
 /// `bar`, `scatter`, `candlestick`, `heatmap`, `calendar`, `pie`, `radar`,
-/// `rose` or `gauge`), and everything else has a default. [schema] is its
-/// JSON Schema, with a description of every property: hand it to a model as
-/// the schema of a tool or of a structured answer.
+/// `rose`, `gauge`, `treemap` or `timeline`), and everything else has a
+/// default. [schema] is its JSON Schema, with a description of every
+/// property: hand it to a model as the schema of a tool or of a structured
+/// answer.
 ///
 /// A description is checked as a whole, not up to its first problem: [check]
 /// returns what it found in every part it could read, so the whole list can
@@ -447,6 +448,14 @@ class _Obj {
 
 String _plain(double value) => value == value.roundToDouble() ? '${value.round()}' : '$value';
 
+/// The name [value] stands for: a string that is not empty, or a number,
+/// which is a name as it is for categories. Null for anything else.
+String? _name(Object? value) => switch (value) {
+  final String text when text.isNotEmpty => text,
+  final num number when _placed(number) => _plain(number.toDouble()),
+  _ => null,
+};
+
 // A series as it was written: its positions are still numbers, names or
 // dates, which only the chart as a whole can turn into x values.
 class _Raw {
@@ -466,6 +475,18 @@ class _Raw {
   Map<DateTime, double> days = <DateTime, double>{};
   bool failed = false;
 
+  // A treemap: the names of its tiles, when its rows name them, and the
+  // groups of each tile, when one is in a group.
+  List<String>? names;
+  List<List<String>>? groups;
+
+  // A timeline: the lane, the start and the end of each row as written, and
+  // its texts, when one has a text.
+  List<String> lanes = <String>[];
+  List<Object> starts = <Object>[];
+  List<Object> ends = <Object>[];
+  List<String?>? texts;
+
   bool get onY2 => obj.map['axis'] == 'y2';
 
   bool get isRange =>
@@ -484,6 +505,8 @@ const Map<String, SpecSeriesType> _types = <String, SpecSeriesType>{
   'radar': SpecSeriesType.radar,
   'rose': SpecSeriesType.rose,
   'gauge': SpecSeriesType.gauge,
+  'treemap': SpecSeriesType.treemap,
+  'timeline': SpecSeriesType.timeline,
 };
 
 const Set<SpecSeriesType> _cartesian = <SpecSeriesType>{
@@ -496,9 +519,11 @@ const Set<SpecSeriesType> _cartesian = <SpecSeriesType>{
 
 const Set<SpecSeriesType> _lines = <SpecSeriesType>{SpecSeriesType.line, SpecSeriesType.area};
 
-const Set<SpecSeriesType> _heatmaps = <SpecSeriesType>{
+// The series whose colours stand for values.
+const Set<SpecSeriesType> _shaded = <SpecSeriesType>{
   SpecSeriesType.heatmap,
   SpecSeriesType.calendar,
+  SpecSeriesType.treemap,
 };
 
 // The series types a property applies to. One that is not listed applies to
@@ -510,10 +535,14 @@ final Map<String, Set<SpecSeriesType>> _appliesTo = <String, Set<SpecSeriesType>
     ..remove(SpecSeriesType.pie)
     ..remove(SpecSeriesType.candlestick),
   'axis': _cartesian,
+  // The tiles of a treemap always have their names and values, and a bar of
+  // a timeline the text of its row.
   'labels': SpecSeriesType.values.toSet()
     ..remove(SpecSeriesType.candlestick)
     ..remove(SpecSeriesType.calendar)
-    ..remove(SpecSeriesType.gauge),
+    ..remove(SpecSeriesType.gauge)
+    ..remove(SpecSeriesType.treemap)
+    ..remove(SpecSeriesType.timeline),
   'curve': _lines,
   'width': _lines,
   'dash': _lines,
@@ -522,10 +551,10 @@ final Map<String, Set<SpecSeriesType>> _appliesTo = <String, Set<SpecSeriesType>
   'upColor': <SpecSeriesType>{SpecSeriesType.candlestick},
   'downColor': <SpecSeriesType>{SpecSeriesType.candlestick},
   'rows': <SpecSeriesType>{SpecSeriesType.heatmap},
-  'steps': _heatmaps,
-  'min': _heatmaps,
-  'max': _heatmaps,
-  'colors': _heatmaps,
+  'steps': _shaded,
+  'min': _shaded,
+  'max': _shaded,
+  'colors': _shaded,
   'weekStart': <SpecSeriesType>{SpecSeriesType.calendar},
   'hole': <SpecSeriesType>{SpecSeriesType.pie},
   'fill': <SpecSeriesType>{SpecSeriesType.radar},
@@ -535,20 +564,29 @@ final Map<String, Set<SpecSeriesType>> _appliesTo = <String, Set<SpecSeriesType>
 
 // The properties of the description that only some kinds of chart have.
 const Map<String, Set<SpecKind>> _rootAppliesTo = <String, Set<SpecKind>>{
-  'categories': <SpecKind>{SpecKind.cartesian, SpecKind.heatmap, SpecKind.pie, SpecKind.radial},
-  'x': <SpecKind>{SpecKind.cartesian, SpecKind.heatmap},
+  'categories': <SpecKind>{
+    SpecKind.cartesian,
+    SpecKind.heatmap,
+    SpecKind.pie,
+    SpecKind.radial,
+    SpecKind.treemap,
+    SpecKind.timeline,
+  },
+  'x': <SpecKind>{SpecKind.cartesian, SpecKind.heatmap, SpecKind.timeline},
   'y': <SpecKind>{
     SpecKind.cartesian,
     SpecKind.heatmap,
     SpecKind.pie,
     SpecKind.radial,
     SpecKind.gauge,
+    SpecKind.treemap,
+    SpecKind.timeline,
   },
   'y2': <SpecKind>{SpecKind.cartesian},
   'stacked': <SpecKind>{SpecKind.cartesian, SpecKind.radial},
   'horizontal': <SpecKind>{SpecKind.cartesian},
-  'zoom': <SpecKind>{SpecKind.cartesian},
-  'grid': <SpecKind>{SpecKind.cartesian, SpecKind.radial},
+  'zoom': <SpecKind>{SpecKind.cartesian, SpecKind.timeline},
+  'grid': <SpecKind>{SpecKind.cartesian, SpecKind.radial, SpecKind.timeline},
   'referenceLines': <SpecKind>{SpecKind.cartesian},
 };
 
@@ -569,6 +607,8 @@ const Map<SpecSeriesType, String> _rowShapes = <SpecSeriesType, String>{
   SpecSeriesType.pie: '[name, value]',
   SpecSeriesType.radar: '[name, value]',
   SpecSeriesType.rose: '[name, value]',
+  SpecSeriesType.treemap: '[name, value] or [name, value, group]',
+  SpecSeriesType.timeline: '[lane, start, end] or [lane, start, end, label]',
 };
 
 String _dataHint(SpecSeriesType type) => switch (type) {
@@ -579,6 +619,12 @@ String _dataHint(SpecSeriesType type) => switch (type) {
     'a list with one list of numbers for each row of cells, such as [[1, 2, 3], [4, 5, 6]]',
   SpecSeriesType.pie || SpecSeriesType.radar || SpecSeriesType.rose =>
     'a list of numbers, one for each of the categories, or of [name, value] rows',
+  SpecSeriesType.treemap =>
+    'a list of [name, value] or [name, value, group] rows, such as [["France", 68, "Europe"]], '
+        'or of numbers, one for each of the categories',
+  SpecSeriesType.timeline =>
+    'a list of [lane, start, end] or [lane, start, end, label] rows, such as '
+        '[["Design", "2026-03-02", "2026-03-06"]]',
   _ => 'a list of numbers such as [12, 15, 9], or of ${_rowShapes[type]} rows',
 };
 
@@ -656,10 +702,15 @@ class _Parser {
       return raw;
     }
     final int before = errors.length;
-    if (type == SpecSeriesType.heatmap) {
-      _matrix(raw, data);
-    } else {
-      _rows(raw, data);
+    switch (type) {
+      case SpecSeriesType.heatmap:
+        _matrix(raw, data);
+      case SpecSeriesType.treemap:
+        _tiles(raw, data);
+      case SpecSeriesType.timeline:
+        _spans(raw, data);
+      default:
+        _rows(raw, data);
     }
     if (errors.length > before) raw.failed = true;
     return raw;
@@ -695,6 +746,144 @@ class _Parser {
     }
     if (width == 0) fail('$path[0]', 'needs at least one value');
     raw.xs = List<double>.generate(width ?? 0, (int i) => i.toDouble());
+  }
+
+  // The data of a treemap: plain values, named by the categories of the
+  // chart, or rows that name their tiles and may put them into groups.
+  void _tiles(_Raw raw, List<Object?> data) {
+    final String path = raw.obj.at('data');
+    final String shape = _rowShapes[raw.type]!;
+    final Object? first = data.firstWhere((Object? e) => e != null, orElse: () => null);
+    final List<double> values = <double>[];
+    raw
+      ..columns = <List<double>>[values]
+      ..xs = <double>[];
+    if (first is! List<Object?>) {
+      for (final (int i, Object? value) in data.indexed) {
+        if (value != null && !_placed(value)) {
+          fail(
+            '$path[$i]',
+            'expected a number or null, got ${_describe(value)}'
+                '${value is List<Object?> ? '; write every value as a row or none' : ''}',
+          );
+          return;
+        }
+        values.add(value == null ? double.nan : (value as num).toDouble());
+      }
+      raw.xs = List<double>.generate(values.length, (int i) => i.toDouble());
+      return;
+    }
+    final List<String> names = <String>[];
+    final List<List<String>> groups = <List<String>>[];
+    for (final (int i, Object? row) in data.indexed) {
+      if (row is! List<Object?>) {
+        fail(
+          '$path[$i]',
+          'expected $shape, got ${_describe(row)}; write every value as a row or none',
+        );
+        return;
+      }
+      if (row.length != 2 && row.length != 3) {
+        fail(
+          '$path[$i]',
+          'expected $shape, got a row of ${row.length} ${row.length == 1 ? 'value' : 'values'}',
+        );
+        return;
+      }
+      final String? name = _name(row[0]);
+      if (name == null) {
+        fail('$path[$i][0]', 'expected a name, got ${_describe(row[0])}');
+        return;
+      }
+      final Object? value = row[1];
+      if (value != null && !_placed(value)) {
+        fail('$path[$i][1]', 'expected a number or null, got ${_describe(value)}');
+        return;
+      }
+      final Object? group = row.length == 3 ? row[2] : null;
+      final List<String> within = <String>[];
+      if (group is List<Object?>) {
+        for (final (int j, Object? part) in group.indexed) {
+          final String? outer = _name(part);
+          if (outer == null) {
+            fail('$path[$i][2][$j]', 'expected the name of a group, got ${_describe(part)}');
+            return;
+          }
+          within.add(outer);
+        }
+      } else if (group != null) {
+        final String? outer = _name(group);
+        if (outer == null) {
+          fail(
+            '$path[$i][2]',
+            'expected the name of a group, or a list of names from the outermost group in, '
+                'got ${_describe(group)}',
+          );
+          return;
+        }
+        within.add(outer);
+      }
+      names.add(name);
+      values.add(value == null ? double.nan : (value as num).toDouble());
+      groups.add(within);
+    }
+    raw
+      ..xs = List<double>.generate(values.length, (int i) => i.toDouble())
+      ..names = names
+      ..groups = groups.any((List<String> g) => g.isNotEmpty) ? groups : null;
+  }
+
+  // The data of a timeline: rows of a lane, a start and an end, and maybe a
+  // text. Whether the ends are dates or numbers, and where each lane is, is
+  // for the chart as a whole to say.
+  void _spans(_Raw raw, List<Object?> data) {
+    final String path = raw.obj.at('data');
+    final String shape = _rowShapes[raw.type]!;
+    raw.columns = <List<double>>[<double>[], <double>[]];
+    final Object? first = data.firstWhere((Object? e) => e != null, orElse: () => null);
+    if (first is! List<Object?>) {
+      if (data.isNotEmpty) fail(path, 'expected ${_dataHint(raw.type)}');
+      return;
+    }
+    final List<String?> texts = <String?>[];
+    for (final (int i, Object? row) in data.indexed) {
+      if (row is! List<Object?>) {
+        fail('$path[$i]', 'expected $shape, got ${_describe(row)}');
+        return;
+      }
+      if (row.length != 3 && row.length != 4) {
+        fail(
+          '$path[$i]',
+          'expected $shape, got a row of ${row.length} ${row.length == 1 ? 'value' : 'values'}',
+        );
+        return;
+      }
+      final String? lane = _name(row[0]);
+      if (lane == null) {
+        fail('$path[$i][0]', 'expected the name of a lane, got ${_describe(row[0])}');
+        return;
+      }
+      for (int c = 1; c <= 2; c++) {
+        final Object? end = row[c];
+        if (end is String ? end.isEmpty : !_placed(end)) {
+          fail(
+            '$path[$i][$c]',
+            'expected a date such as "2026-03-01", or a number, got ${_describe(end)}',
+          );
+          return;
+        }
+      }
+      final Object? text = row.length == 4 ? row[3] : null;
+      if (text != null && text is! String) {
+        fail('$path[$i][3]', 'expected a string or null, got ${_describe(text)}');
+        return;
+      }
+      raw.lanes.add(lane);
+      raw.starts.add(row[1]!);
+      raw.ends.add(row[2]!);
+      texts.add(text == null || (text as String).isEmpty ? null : text);
+    }
+    raw.texts = texts.any((String? t) => t != null) ? texts : null;
   }
 
   // The data of every other type: a plain list of values, or rows that
@@ -831,7 +1020,12 @@ class _Parser {
       complete = false;
     }
     if (!complete) return null;
-    const Set<SpecKind> single = <SpecKind>{SpecKind.pie, SpecKind.heatmap, SpecKind.calendar};
+    const Set<SpecKind> single = <SpecKind>{
+      SpecKind.pie,
+      SpecKind.heatmap,
+      SpecKind.calendar,
+      SpecKind.treemap,
+    };
     if (single.contains(kind) && raws.length > 1) {
       fail('series[1]', '${kind.phrase} has one series; give this one a chart of its own');
     }
@@ -884,24 +1078,37 @@ class _Parser {
       _heatmap(raws.first, given);
     } else if (kind == SpecKind.calendar) {
       _calendar(raws.first);
+    } else if (kind == SpecKind.treemap) {
+      _treemap(raws.first, given);
     }
     if (stacked) _alignStacks(raws);
 
     final bool heatmap = kind == SpecKind.heatmap;
-    final SpecAxis x =
-        _axis(
-          xObj,
-          heatmap ? SpecAxisType.category : positions.type,
-          kind,
-          isValue: false,
-        ).copyWith(
-          // The slices of a pie that was given no names have none.
-          categories: heatmap
-              ? given
-              : (kind == SpecKind.pie && !positions.named ? null : positions.names),
-          fixedBands: given != null,
-        );
-    final SpecAxis y = _axis(yObj, null, kind, isValue: true);
+    final SpecAxis x;
+    final SpecAxis y;
+    if (kind == SpecKind.timeline) {
+      final (SpecAxisType along, List<String> lanes) = _timeline(xObj, raws, given);
+      x = _axis(xObj, along, kind, isValue: false);
+      // The lanes, from the top down. Only the title and whether the axis is
+      // shown are read; the rest was reported.
+      y = SpecAxis(
+        type: SpecAxisType.category,
+        title: yObj?.string('title'),
+        show: yObj?.boolean('show') ?? true,
+        categories: lanes,
+        fixedBands: true,
+      );
+    } else {
+      x = _axis(xObj, heatmap ? SpecAxisType.category : positions.type, kind, isValue: false)
+          .copyWith(
+            // The slices of a pie that was given no names have none.
+            categories: heatmap
+                ? given
+                : (kind == SpecKind.pie && !positions.named ? null : positions.names),
+            fixedBands: given != null,
+          );
+      y = _axis(yObj, null, kind, isValue: true);
+    }
     final SpecAxis? y2 = y2Obj != null || raws.any((_Raw raw) => raw.onY2)
         ? _axis(y2Obj, null, kind, isValue: true)
         : null;
@@ -964,9 +1171,11 @@ class _Parser {
     final Set<String>? read = switch (kind) {
       SpecKind.cartesian => null,
       SpecKind.heatmap => _titleAndShow,
-      SpecKind.pie => _affixes,
+      SpecKind.pie || SpecKind.treemap => _affixes,
       SpecKind.radial || SpecKind.gauge => _endsAndAffixes,
       SpecKind.calendar => const <String>{},
+      // Along a timeline everything an axis has; across it, its lanes.
+      SpecKind.timeline => key == 'x' ? null : _titleAndShow,
     };
     if (read != null) {
       for (final String name in obj.present) {
@@ -1038,6 +1247,128 @@ class _Parser {
         'has ${raw.xs.length} values in each row but there are ${categories.length} categories',
       );
     }
+  }
+
+  void _treemap(_Raw raw, List<String>? categories) {
+    if (raw.failed || categories == null) return;
+    final String path = raw.obj.at('data');
+    if (raw.names != null) {
+      fail(
+        'categories',
+        'name the tiles of a treemap whose data is plain numbers; the rows of $path name '
+            'their own',
+      );
+      return;
+    }
+    final int count = raw.columns.first.length;
+    if (count != categories.length) {
+      fail(
+        path,
+        'has $count ${count == 1 ? 'value' : 'values'} but there are ${categories.length} '
+        'categories',
+      );
+      return;
+    }
+    raw.names = categories;
+  }
+
+  // Puts the bars of the timelines on their lanes and along x, whose kind
+  // follows from the data unless x.type says it. Returns that kind and the
+  // lanes, from the top down.
+  (SpecAxisType, List<String>) _timeline(_Obj? xObj, List<_Raw> raws, List<String>? given) {
+    final SpecAxisType? written = xObj?.choice('type', _Positions._axisTypes);
+    if (written == SpecAxisType.log || written == SpecAxisType.category) {
+      fail(
+        xObj!.at('type'),
+        'a timeline runs along a "time" or a "linear" axis, got "${written!.name}"',
+      );
+    }
+    final bool dates = raws.any(
+      (_Raw raw) => <Object>[...raw.starts, ...raw.ends].any((Object end) => end is String),
+    );
+    final SpecAxisType along = written == SpecAxisType.time || written == SpecAxisType.linear
+        ? written!
+        : (dates ? SpecAxisType.time : SpecAxisType.linear);
+
+    final List<String> lanes = given == null ? <String>[] : List<String>.of(given);
+    final Map<String, int> places = <String, int>{};
+    for (final (int i, String lane) in lanes.indexed) {
+      places.putIfAbsent(lane, () => i);
+    }
+    double? place(Object end, String path) {
+      if (along == SpecAxisType.time) {
+        final String? wanted = _noDate(
+          end,
+          'a date such as "2026-03-01" or "2026-03-01T14:30:00Z", or milliseconds since 1970',
+        );
+        if (wanted != null) fail(path, 'expected $wanted, got ${_describe(end)}');
+        return wanted == null ? _moment(end) : null;
+      }
+      if (end is String) {
+        fail(path, 'expected a number, got ${_describe(end)}; for dates set x.type to "time"');
+        return null;
+      }
+      return (end as num).toDouble();
+    }
+
+    for (final _Raw raw in raws) {
+      if (raw.failed) continue;
+      final String path = raw.obj.at('data');
+      final List<int> rows = <int>[];
+      final List<double> ends = <double>[];
+      final List<double> starts = <double>[];
+      for (int i = 0; i < raw.lanes.length; i++) {
+        final String lane = raw.lanes[i];
+        int? at = places[lane];
+        if (at == null && given != null) {
+          fail(
+            '$path[$i][0]',
+            '"${_clip(lane)}" is not one of the categories'
+                '${given.length <= 12 ? ': ${_quoted(given)}' : ''}',
+          );
+          raw.failed = true;
+          break;
+        }
+        at ??= places[lane] = lanes.length;
+        if (at == lanes.length) lanes.add(lane);
+        // The first problem of a series is enough to put it right.
+        final double? start = place(raw.starts[i], '$path[$i][1]');
+        final double? end = start == null ? null : place(raw.ends[i], '$path[$i][2]');
+        if (start == null || end == null) {
+          raw.failed = true;
+          break;
+        }
+        if (end < start) {
+          final Object written = raw.starts[i];
+          final String shown = written is String
+              ? '"${_clip(written)}"'
+              : _plain((written as num).toDouble());
+          fail('$path[$i][2]', 'must not be before the start, which is $shown');
+          raw.failed = true;
+          break;
+        }
+        rows.add(at);
+        starts.add(start);
+        ends.add(end);
+      }
+      if (raw.failed) continue;
+      // The rows in the order of their lanes, and in the order they were
+      // written within a lane: the later on top.
+      final List<int> order = List<int>.generate(rows.length, (int i) => i)
+        ..sort((int a, int b) {
+          final int byLane = rows[a].compareTo(rows[b]);
+          return byLane != 0 ? byLane : a.compareTo(b);
+        });
+      final List<String?>? texts = raw.texts;
+      raw
+        ..xs = <double>[for (final int i in order) rows[i].toDouble()]
+        ..columns = <List<double>>[
+          <double>[for (final int i in order) ends[i]],
+          <double>[for (final int i in order) starts[i]],
+        ]
+        ..texts = texts == null ? null : <String?>[for (final int i in order) texts[i]];
+    }
+    return (along, lanes);
   }
 
   void _calendar(_Raw raw) {
@@ -1217,6 +1548,9 @@ class _Parser {
       value: obj.number('value') ?? 0,
       zones: zones,
       needle: needle ?? zones.isNotEmpty,
+      names: raw.names,
+      groups: raw.groups,
+      texts: raw.texts,
     );
   }
 }

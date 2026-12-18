@@ -19,7 +19,9 @@ enum SpecSeriesType {
   pie,
   radar,
   rose,
-  gauge;
+  gauge,
+  treemap,
+  timeline;
 
   /// The kind of chart a series of this type needs.
   SpecKind get kind => switch (this) {
@@ -29,6 +31,8 @@ enum SpecSeriesType {
     pie => SpecKind.pie,
     radar || rose => SpecKind.radial,
     gauge => SpecKind.gauge,
+    treemap => SpecKind.treemap,
+    timeline => SpecKind.timeline,
   };
 }
 
@@ -40,7 +44,9 @@ enum SpecKind {
   calendar('a calendar heatmap'),
   pie('a pie chart'),
   radial('a radar or rose chart'),
-  gauge('a gauge');
+  gauge('a gauge'),
+  treemap('a treemap'),
+  timeline('a timeline');
 
   const SpecKind(this.phrase);
 
@@ -160,6 +166,9 @@ class SpecSeries {
     this.value = 0,
     this.zones = const <SpecZone>[],
     this.needle = false,
+    this.names,
+    this.groups,
+    this.texts,
   });
 
   final SpecSeriesType type;
@@ -176,7 +185,8 @@ class SpecSeries {
   /// A line, a scatter plot and a bar have one column, or two for a range
   /// (the high and the low) and for a scatter plot with sizes (y and the
   /// radius). A candlestick series has four. A heatmap has one for each of
-  /// its [rows].
+  /// its [rows]. A timeline has two, the end and the start, and its [xs] are
+  /// the places of its lanes.
   final List<List<double>> columns;
 
   // Lines and areas.
@@ -209,6 +219,15 @@ class SpecSeries {
   final double value;
   final List<SpecZone> zones;
   final bool needle;
+
+  // Treemaps: the name of each tile, and the groups it is in, outermost
+  // first. [groups] is null when no tile is in a group.
+  final List<String>? names;
+  final List<List<String>>? groups;
+
+  // Timelines: the text on each bar, null for a bar without one. [texts] is
+  // null when no bar has one.
+  final List<String?>? texts;
 
   /// Whether each row is a range from a low to a high value.
   bool get isRange =>

@@ -85,7 +85,7 @@ void main() {
       expect(find.byType(Chart), findsOneWidget, reason: text);
       drawn++;
     }
-    expect((drawn, wrong), (14, 1));
+    expect((drawn, wrong), (16, 1));
     // The README's descriptions too.
     final List<(String, String)> readme = blocksOf(File('README.md').readAsStringSync());
     final Iterable<String> descriptions = readme
@@ -378,6 +378,63 @@ void main() {
       expect(find.byType(ChartLegend), findsNothing);
       await pumpChart(tester, '{"series": [{"type": "heatmap", "steps": 3, $cells}]}');
       expect(find.byType(ChartLegend), findsOneWidget);
+    });
+
+    testWidgets('about treemaps and timelines', (WidgetTester tester) async {
+      // The tiles of groups take the colours of the chart, and the legend lists the groups.
+      const String grouped = '"data": [["a", 3, "G"], ["b", 2, ["H", "I"]], ["c", 1]]';
+      await pumpChart(tester, '{"series": [{"type": "treemap", $grouped}]}');
+      TreemapSeries tiles() => tester.widget<TreemapSeries>(find.byType(TreemapSeries));
+      expect(tiles().groups, <List<String>>[
+        <String>['G'],
+        <String>['H', 'I'],
+        <String>[],
+      ]);
+      expect(tiles().colorColumn, isNull);
+      expect(find.byType(ChartLegend), findsOneWidget);
+      // With steps the tiles are shaded by their values.
+      await pumpChart(tester, '{"series": [{"type": "treemap", "steps": 3, $grouped}]}');
+      expect(tiles().colorColumn, 0);
+      // Plain numbers take their names from the categories.
+      await pumpChart(
+        tester,
+        '{"categories": ["a", "b"], "series": [{"type": "treemap", "data": [2, 1]}]}',
+      );
+      expect(tiles().labels, <String>['a', 'b']);
+      expect(tiles().format, isNull, reason: 'no prefix or suffix');
+      expect(
+        problems('{"series": [{"type": "treemap", "labels": true, "data": [1]}]}').single,
+        startsWith('series[0].labels: applies to '),
+      );
+
+      // Lanes come from the categories, or from the rows in the order they first appear in all
+      // the series; a number is a name.
+      Chart chart() => tester.widget<Chart>(find.byType(Chart));
+      await pumpChart(
+        tester,
+        '{"series": [{"type": "timeline", "data": [["b", 1, 2], [2026, 2, 3]]}, '
+        '{"type": "timeline", "data": [["a", 0, 1], ["b", 3, 4]]}]}',
+      );
+      expect((chart().y as BandScale).labels, <String>['b', '2026', 'a']);
+      expect(chart().x, isA<LinearScale>());
+      // Among dates a number is milliseconds since 1970.
+      await pumpChart(
+        tester,
+        '{"series": [{"type": "timeline", "data": [["a", 0, "2026-03-01"]]}]}',
+      );
+      expect(chart().x, isA<TimeScale>());
+      expect(
+        problems('{"series": [{"type": "timeline", "data": [["a", "2026-03-02", "2026-03-01"]]}]}'),
+        <String>['series[0].data[0][2]: must not be before the start, which is "2026-03-02"'],
+      );
+      expect(
+        problems('{"y": {"suffix": "%"}, "series": [{"type": "timeline", "data": []}]}'),
+        <String>['y.suffix: does not apply to a timeline'],
+      );
+      expect(
+        problems('{"series": [{"type": "timeline", "data": [1, 2]}]}').single,
+        contains('rows'),
+      );
     });
   });
 }

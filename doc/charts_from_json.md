@@ -26,7 +26,7 @@ language model, the response of a server, a file the user opens.
 SizedBox(height: 280, child: JsonChart(answer))
 ```
 
-![Fifteen charts, each drawn from one JSON object](screenshots/json_charts.png)
+![Seventeen charts, each drawn from one JSON object](screenshots/json_charts.png)
 
 Each chart in the picture is one JSON object. They are the samples of
 [`test/spec_samples.dart`](../test/spec_samples.dart), and
@@ -94,7 +94,7 @@ and these are the lines for it:
 
 ```text
 categorys: unknown property; did you mean "categories"?
-series[0].type: expected one of "line", "area", "bar", "scatter", "candlestick", "heatmap", "calendar", "pie", "radar", "rose", "gauge", got the string "bars"
+series[0].type: expected one of "line", "area", "bar", "scatter", "candlestick", "heatmap", "calendar", "pie", "radar", "rose", "gauge", "treemap", "timeline", got the string "bars"
 series[1].data[1]: expected a number or null, got the string "15"
 ```
 
@@ -185,13 +185,13 @@ default.
 | `series` | list of series | What the chart draws, from back to front. |
 | `title` | string | Written above the chart. |
 | `description` | string | What the chart shows, for a screen reader. Defaults to the title. |
-| `categories` | list of strings | The names of the positions: the bars of a bar chart, the slices of a pie, the corners of a radar chart, the columns of a heatmap. A series then gives one value for each name. |
+| `categories` | list of strings | The names of the positions: the bars of a bar chart, the slices of a pie, the corners of a radar chart, the columns of a heatmap, the tiles of a treemap of plain numbers. A series then gives one value for each name. For a timeline, its lanes. |
 | `x` | axis | The axis the positions lie along. |
 | `y` | axis | The value axis. |
 | `y2` | axis | A second value axis on the right, for the series whose `axis` is `"y2"`. |
 | `stacked` | boolean | Bars stand on each other instead of side by side, and areas and rose series too. Default false. |
 | `horizontal` | boolean | The bars lie. For a chart of bars only. Default false. |
-| `legend` | `"top"`, `"bottom"`, `"left"`, `"right"`, `"none"` | Left out, the legend is below the chart when there are several named series, slices or bands of colour. |
+| `legend` | `"top"`, `"bottom"`, `"left"`, `"right"`, `"none"` | Left out, the legend is below the chart when there are several named series, slices, groups of a treemap or bands of colour. |
 | `tooltip` | boolean | The values under the pointer are shown. Default true. |
 | `zoom` | boolean | The user can pan and zoom along x. Default false. |
 | `grid` | boolean | Grid lines are drawn. Default true. |
@@ -220,14 +220,34 @@ Every series has a `type`. All but a gauge have `data`.
 | `radar` | `[name, value]` | `fill` |
 | `rose` | `[name, value]` | |
 | `gauge` | none: it has a `value` | `zones`, `needle` |
+| `treemap` | `[name, value]` or `[name, value, group]` | `steps`, `min`, `max`, `colors` |
+| `timeline` | `[lane, start, end]` or `[lane, start, end, label]` | |
 
 Where a row starts with an x or a name, `data` may be plain numbers instead,
 one for each position: `[12, 15, 9]`. A `null` among them leaves a gap. All
-values of one series are written the same way, as rows or as numbers.
+values of one series are written the same way, as rows or as numbers. A
+timeline always has rows.
 
 Lines, areas, bars, scatter plots and candlesticks can share a chart, and so
-can radar and rose series. A pie, a heatmap and a calendar are the only
-series of their chart. Several gauges make rings around one centre.
+can radar and rose series, and timelines with each other. A pie, a heatmap,
+a calendar and a treemap are the only series of their chart. Several gauges
+make rings around one centre.
+
+A treemap cuts its plot into tiles, each as large as its value. A row's
+`group` is the name of a group or a list of names from the outermost group
+in, such as `["Americas", "South"]`; the tiles of a group lie together under
+its name, and a row without a group is in none. A value of zero, a negative
+value and `null` have no tile. Each tile shows its name and its value, with
+the prefix and suffix of `y`. The tiles of groups take the colours of the
+chart, one for each outermost group, which the legend lists. Without groups,
+or with `colors`, `steps`, `min` or `max`, the tiles are shaded by their
+values, as the cells of a heatmap are. Plain numbers take their names from
+`categories`.
+
+A timeline lays a bar on its lane from its start to its end, both dates or
+both numbers; an end before the start is a problem. The label of a row is
+written at the start of its bar, shortened where the bar is short, and the
+tooltip says when the bar starts and ends, and for dates how long it lasts.
 
 The other properties of a series:
 
@@ -236,7 +256,7 @@ The other properties of a series:
 | `name` | string | The name in the legend and the tooltip. |
 | `color` | colour | Left out, the series takes the next colour of the palette. Not for a pie, whose slices take `colors` of the chart, or a candlestick. |
 | `axis` | `"y"`, `"y2"` | The value axis the series is measured on. |
-| `labels` | boolean | Each value is written at its mark. A pie writes the share of each slice beside it. |
+| `labels` | boolean | Each value is written at its mark. A pie writes the share of each slice beside it. Not for a treemap, whose tiles always show their values, or a timeline, whose bars show the labels of their rows. |
 | `curve` | `"linear"`, `"smooth"`, `"step"` | How a line or an area joins its points. |
 | `width` | number | The width of a line. Default 2. |
 | `dash` | boolean | The line is dashed. |
@@ -244,9 +264,9 @@ The other properties of a series:
 | `style` | `"filled"`, `"hollow"`, `"ohlc"` | How a candlestick is drawn. |
 | `upColor`, `downColor` | colour | The colours of a candlestick that closes at or above its open, and below it. |
 | `rows` | list of strings | The names of the rows of a heatmap. |
-| `steps` | 2 to 12 | The values of a heatmap or a calendar fall into this many bands of colour, which the legend lists. |
-| `min`, `max` | number | The values the first and the last colour of a heatmap or a calendar stand for. |
-| `colors` | list of colours | The colours of a heatmap or a calendar, from its lowest value to its highest. |
+| `steps` | 2 to 12 | The values of a heatmap, calendar or treemap fall into this many bands of colour, which the legend lists. |
+| `min`, `max` | number | The values the first and the last colour of a heatmap, calendar or treemap stand for. |
+| `colors` | list of colours | The colours of a heatmap, calendar or treemap, from its lowest value to its highest. |
 | `weekStart` | `"monday"`, `"sunday"` | The first day of a week of a calendar. |
 | `hole` | 0 to 0.9 | The hole of a doughnut, as a fraction of the radius. |
 | `fill` | boolean | The shape of a radar series is filled. Default true. |
@@ -274,6 +294,12 @@ How x is read follows from the data, unless `x.type` says it:
 
 Rows may come in any order; a series is sorted by x.
 
+A timeline has lanes across instead of positions. `categories` name them
+from the top down, or the rows do, in the order the lanes first appear in
+all its series; a number is a name. The starts and ends lie along x: dates
+make a time axis, on which a number is milliseconds since 1970, and numbers
+a linear one. `x.type` may say `"time"` or `"linear"`.
+
 ### Axes
 
 `x`, `y` and `y2` are objects with the same properties.
@@ -298,6 +324,10 @@ Charts on a circle read part of `y` and have no `x`:
 - A radar or rose chart takes its ends from `y.min` and `y.max`, and fits
   the data otherwise.
 - A pie reads the prefix and suffix.
+
+A treemap reads the prefix and suffix of `y` too, and has no `x`. A
+timeline reads all of `x`, and of `y`, which is the axis of its lanes, only
+`title` and `show`.
 
 ### Reference lines
 
@@ -487,6 +517,37 @@ A calendar lays days out in weeks. A day that is not listed counts as 0:
 }
 ```
 
+A treemap whose tiles lie in groups, and groups in groups:
+
+```json
+{
+  "title": "Population",
+  "y": {"suffix": "m"},
+  "series": [
+    {"type": "treemap", "name": "Population",
+     "data": [["Germany", 84, "Europe"], ["France", 68, "Europe"], ["Japan", 124, "Asia"],
+              ["Brazil", 216, ["Americas", "South"]], ["Mexico", 129, ["Americas", "North"]]]}
+  ]
+}
+```
+
+A timeline of two series on the same lanes, with a label on each bar:
+
+```json
+{
+  "title": "Release plan",
+  "categories": ["Design", "Build", "Test"],
+  "series": [
+    {"type": "timeline", "name": "Done",
+     "data": [["Design", "2026-03-02", "2026-03-09", "Sketches"],
+              ["Build", "2026-03-09", "2026-03-20", "Backend"]]},
+    {"type": "timeline", "name": "Planned",
+     "data": [["Build", "2026-03-20", "2026-04-01", "App"],
+              ["Test", "2026-03-25", "2026-04-08", "Beta"]]}
+  ]
+}
+```
+
 ## What the widget adds
 
 A `JsonChart` puts around the series what a chart usually has, so a
@@ -495,8 +556,9 @@ description stays short:
 - Axes with ticks, and labels that turn on a crowded category axis.
 - A tooltip with the values under the pointer, written with their prefix
   and suffix. A single gauge has none: its value is in its middle.
-- A legend when there is more than one named series or slice, or when a
-  heatmap or a calendar has `steps`.
+- A legend when there is more than one named series or slice, when a
+  treemap has groups, or when a heatmap, a calendar or a treemap shaded by
+  its values has `steps`.
 - The title above the chart, and the description as its label for a screen
   reader.
 - An animation that draws the series in.
@@ -519,16 +581,17 @@ Pass a `controller` to observe or move the chart from outside, as with a
   widgets: a `JsonChart` builds nothing else.
 - A new description is a new chart. Values do not move from one description
   to the next, and a zoomed chart starts at its full range again.
-- Pan and zoom are along x, in a chart with x and y axes.
-- Numbers are written as the axis writes them, with the prefix and suffix.
-  There are no number formats and no locale.
+- Pan and zoom are along x, in a chart with x and y axes and in a timeline.
+- Numbers are written as the axis writes them, with the prefix and suffix,
+  and numbers and dates as the `ChartLocale` above the chart says. A
+  description has no number formats of its own.
 - A calendar has a value for a day. Write its dates without a time.
 - A number may reach 1e21 on either side of zero, and a date lies in the
   years 1 to 9999. One beyond that is a problem `ChartSpec.check` lists.
 
 ## What was checked
 
-The tests of the package read sixteen sample descriptions that between them
+The tests of the package read eighteen sample descriptions that between them
 use every property of the format, match them against both schemas with a
 small validator, and draw each one at three sizes. The examples and the
 messages on this page are run by `test/json_doc_test.dart`.

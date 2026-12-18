@@ -27,6 +27,8 @@ const List<String> specSeriesTypes = <String>[
   'radar',
   'rose',
   'gauge',
+  'treemap',
+  'timeline',
 ];
 
 /// The properties of an axis: `x`, `y` and `y2`.
@@ -112,8 +114,9 @@ const SpecProperties specSeriesProperties = <String, Map<String, Object?>>{
     'enum': specSeriesTypes,
     'description':
         'What the series is drawn as. Lines, areas, bars, scatter plots and candlesticks can '
-        'share one chart, and so can radar and rose series. A pie, a heatmap and a calendar '
-        'are the only series of their chart. Several gauges make rings.',
+        'share one chart, and so can radar and rose series, and timelines. A pie, a heatmap, '
+        'a calendar and a treemap are the only series of their chart. Several gauges make '
+        'rings.',
   },
   'name': <String, Object?>{
     'type': 'string',
@@ -128,7 +131,12 @@ const SpecProperties specSeriesProperties = <String, Map<String, Object?>>{
         <String, Object?>{
           'type': 'array',
           'items': <String, Object?>{
-            'anyOf': <Object?>[_number, _string, _null],
+            'anyOf': <Object?>[
+              _number,
+              _string,
+              _null,
+              <String, Object?>{'type': 'array', 'items': _string},
+            ],
           },
         },
       ],
@@ -140,7 +148,10 @@ const SpecProperties specSeriesProperties = <String, Map<String, Object?>>{
         '[x, low, high] for a bar or an area between two values, [x, y, size] for a bubble '
         'of a scatter plot, [x, open, high, low, close] for a candlestick and [date, value] '
         'for a calendar, where a day that is not listed counts as 0. A heatmap takes one '
-        'list of numbers for each of its rows.',
+        'list of numbers for each of its rows. A treemap takes [name, value] or [name, value, '
+        'group] rows, where group is a name or a list of names, outermost first; a tile is as '
+        'large as its value. A timeline takes [lane, start, end] or [lane, start, end, label] '
+        'rows: a bar on the lane from start to end, which are both dates or both numbers.',
   },
   'value': <String, Object?>{'type': 'number', 'description': 'The number a gauge shows.'},
   'color': <String, Object?>{
@@ -198,27 +209,28 @@ const SpecProperties specSeriesProperties = <String, Map<String, Object?>>{
   'steps': <String, Object?>{
     'type': 'integer',
     'description':
-        'Shows the values of a heatmap or a calendar in this many bands of colour, which '
-        'the legend lists, instead of a smooth scale. From 2 to 12.',
+        'Shows the values of a heatmap, a calendar or a treemap in this many bands of colour, '
+        'which the legend lists, instead of a smooth scale. From 2 to 12.',
   },
   'min': <String, Object?>{
     'type': 'number',
     'description':
-        'The value the first colour of a heatmap or a calendar stands for. Defaults to the '
-        'lowest value.',
+        'The value the first colour of a heatmap, a calendar or a treemap stands for. Defaults '
+        'to the lowest value.',
   },
   'max': <String, Object?>{
     'type': 'number',
     'description':
-        'The value the last colour of a heatmap or a calendar stands for. Defaults to the '
-        'highest value.',
+        'The value the last colour of a heatmap, a calendar or a treemap stands for. Defaults '
+        'to the highest value.',
   },
   'colors': <String, Object?>{
     'type': 'array',
     'items': _string,
     'description':
-        'The colours of a heatmap or a calendar from its lowest to its highest value, as '
-        'hex strings.',
+        'The colours of a heatmap, a calendar or a treemap from its lowest to its highest '
+        'value, as hex strings. A treemap with groups takes a colour for each group instead, '
+        'unless it has colors, steps, min or max.',
   },
   'weekStart': <String, Object?>{
     'type': 'string',
@@ -275,15 +287,18 @@ final SpecProperties specRootProperties = <String, Map<String, Object?>>{
     'items': _string,
     'description':
         'The names of the positions along x: the bars of a bar chart, the slices of a pie, '
-        'the corners of a radar chart, the columns of a heatmap. A series then gives one '
-        'value for each name, in this order.',
+        'the corners of a radar chart, the columns of a heatmap, the tiles of a treemap whose '
+        'data is plain numbers. A series then gives one value for each name, in this order. '
+        'For a timeline, the lanes from top to bottom.',
   },
   'x': _axis(
-    'The axis the positions lie along: the horizontal one, unless the bars are horizontal.',
+    'The axis the positions lie along: the horizontal one, unless the bars are horizontal. '
+    'The dates or numbers along a timeline.',
   ),
   'y': _axis(
-    'The value axis. Its prefix and suffix are written with every value, in a pie and a '
-    'gauge too. Its min and max are also the ends of a gauge and of a radar or rose chart.',
+    'The value axis. Its prefix and suffix are written with every value, in a pie, a '
+    'treemap and a gauge too. Its min and max are also the ends of a gauge and of a radar '
+    'or rose chart. In a timeline it is the axis of the lanes, with a title and show only.',
   ),
   'y2': _axis('A second value axis on the right, for the series whose axis is "y2".'),
   'series': <String, Object?>{
@@ -313,7 +328,7 @@ final SpecProperties specRootProperties = <String, Map<String, Object?>>{
     'enum': <String>['top', 'bottom', 'left', 'right', 'none'],
     'description':
         'Where the legend is. Left out, it is below the chart when there are several named '
-        'series, slices or bands of colour.',
+        'series, slices, groups of a treemap or bands of colour.',
   },
   'tooltip': <String, Object?>{
     'type': 'boolean',
@@ -364,7 +379,8 @@ Map<String, Object?> buildSpecSchema() =>
           'description':
               'A chart. "series" says what is drawn; everything else has a default. Lines, '
               'areas, bars, scatter plots and candlesticks have x and y axes. A pie, a radar '
-              'chart, a rose chart and a gauge are drawn on a circle.',
+              'chart, a rose chart and a gauge are drawn on a circle. A treemap cuts a '
+              'rectangle into tiles, and a timeline lays bars from a start to an end on lanes.',
           'properties': specRootProperties,
           'required': <String>['series'],
           'additionalProperties': false,
