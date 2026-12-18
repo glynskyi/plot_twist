@@ -106,8 +106,74 @@ Iterable<(String, Map<String, Object?>)> schemas(
   }
 }
 
+/// [value] with every list and map as narrow as its items allow, as a
+/// description written in Dart is: `<double>[1, 2]`, `<String>['a']`,
+/// `<List<Object>>[...]`, `<String, Object>{...}`.
+Object? typed(Object? value) {
+  if (value is Map<String, Object?>) {
+    final Map<String, Object?> items = value.map(
+      (String key, Object? item) => MapEntry<String, Object?>(key, typed(item)),
+    );
+    return items.values.every((Object? item) => item != null)
+        ? Map<String, Object>.from(items)
+        : items;
+  }
+  if (value is! List<Object?>) return value;
+  final List<Object?> items = value.map(typed).toList();
+  if (items.isEmpty) return items;
+  if (items.every((Object? item) => item is double)) return List<double>.from(items);
+  if (items.every((Object? item) => item is int)) return List<int>.from(items);
+  if (items.every((Object? item) => item is num)) return List<num>.from(items);
+  if (items.every((Object? item) => item is String)) return List<String>.from(items);
+  if (items.every((Object? item) => item is Map<String, Object?>)) {
+    return List<Map<String, Object?>>.from(items);
+  }
+  if (items.every((Object? item) => item is List<Object?>)) return List<List<Object?>>.from(items);
+  if (items.every((Object? item) => item != null)) return List<Object>.from(items);
+  return items;
+}
+
 void main() {
   group('reading', () {
+    test('a description written in Dart, with typed lists and maps, reads as its JSON', () {
+      for (final MapEntry<String, String> sample in specSamples.entries) {
+        final Object? decoded = jsonDecode(sample.value);
+        final Object? written = typed(decoded);
+        expect(problems(written), problems(decoded), reason: sample.key);
+        expect(problems(written), isEmpty, reason: sample.key);
+        expect(read(written).series.length, read(decoded).series.length, reason: sample.key);
+      }
+      // And a damaged one is refused with the same reasons.
+      expect(
+        problems(<String, Object>{
+          'series': <Map<String, Object>>[
+            <String, Object>{
+              'type': 'line',
+              'data': <double>[1, 2, 3],
+            },
+            <String, Object>{
+              'type': 'treemap',
+              'data': <double>[1, 2],
+            },
+          ],
+        }),
+        isNotEmpty,
+      );
+      expect(
+        problems(<String, Object>{
+          'series': <Map<String, Object>>[
+            <String, Object>{
+              'type': 'timeline',
+              'data': <List<Object>>[
+                <Object>['Design', '2026-03-09', '2026-03-02'],
+              ],
+            },
+          ],
+        }),
+        <String>['series[0].data[0][2]: must not be before the start, which is "2026-03-09"'],
+      );
+    });
+
     test('every sample is a description without problems', () {
       for (final MapEntry<String, String> sample in specSamples.entries) {
         expect(problems(sample.value), isEmpty, reason: sample.key);

@@ -428,7 +428,7 @@ class _TipBox extends StatelessWidget {
                           children: <Widget>[
                             if (row.color != null)
                               Padding(
-                                padding: const EdgeInsets.only(right: 6),
+                                padding: const EdgeInsetsDirectional.only(end: 6),
                                 child: SizedBox.square(
                                   dimension: 8,
                                   child: DecoratedBox(

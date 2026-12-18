@@ -768,10 +768,11 @@ SizedBox(height: 280, child: JsonChart(answer))
 
 <a href="https://glynskyi.github.io/plot_twist/#/a30"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/doc/screenshots/a30.png" width="720" alt="The JSON above in an editor, and beside it the bar chart it describes, with a legend, a target line and a tooltip"></a>
 
-- A description has `series` of eleven types: `line`, `area`, `bar`,
-  `scatter`, `candlestick`, `heatmap`, `calendar`, `pie`, `radar`, `rose`
-  and `gauge`. Everything else has a default: axes, a legend, a tooltip, a
-  title, stacking, a second value axis, reference lines, colours.
+- A description has `series` of thirteen types: `line`, `area`, `bar`,
+  `scatter`, `candlestick`, `heatmap`, `calendar`, `pie`, `radar`, `rose`,
+  `gauge`, `treemap` and `timeline`. Everything else has a default: axes, a
+  legend, a tooltip, a title, stacking, a second value axis, reference
+  lines, colours.
 - `ChartSpec.schema` is the JSON Schema of the format, with a description of
   every property, to give a model as the schema of a tool.
   `ChartSpec.strictSchema` is the same format for a mode that wants every

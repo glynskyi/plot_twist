@@ -338,6 +338,39 @@ void main() {
     expect(dot.left - name.right, 6, reason: 'right of the name, with the gap between them');
   });
 
+  testWidgets('in a JsonChart too, the dot of the tooltip is before the name', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        const Directionality(
+          textDirection: TextDirection.rtl,
+          child: JsonChart(<String, Object?>{
+            'categories': <String>['A', 'B', 'C', 'D', 'E'],
+            'series': <Object?>[
+              <String, Object?>{
+                'type': 'bar',
+                'name': 'Sales',
+                'data': <double>[5, 1, 4, 2, 3],
+              },
+            ],
+            'animate': false,
+          }),
+        ),
+      ),
+    );
+    final TestGesture mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(const Offset(200, 150));
+    await tester.pumpAndSettle();
+    final Rect name = tester.getRect(find.text('Sales: '));
+    final Rect dot = tester.getRect(
+      find.byWidgetPredicate((Widget w) => w is SizedBox && w.width == 8 && w.height == 8),
+    );
+    expect(dot.left - name.right, 6, reason: 'right of the name, with the gap between them');
+  });
+
   testWidgets('a widget placed by a data value follows; one placed by pixels stays', (
     WidgetTester tester,
   ) async {

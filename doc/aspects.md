@@ -974,7 +974,7 @@ description is wrong it can say what is wrong with it.
 **In plot_twist.** `JsonChart(source)` draws a description, and `ChartSpec`
 reads and checks one.
 
-- A description is one object. Its `series` say what is drawn, in eleven
+- A description is one object. Its `series` say what is drawn, in thirteen
   types that cover the built-in series, and everything else has a default.
   Positions may be numbers, names or dates, and the axis follows from them.
 - `ChartSpec.schema` is the JSON Schema of the format with a description of
@@ -1152,5 +1152,5 @@ the right. Four seed colours give the series their palette.
 4. Widgets should be real children of a custom multi-child render object:
    placed during layout from data coordinates, built lazily, and laid out
    again instead of rebuilt during a pan.
-5. The core should stay small. plot_twist has about 17,200 lines and depends on
+5. The core should stay small. plot_twist has about 23,700 lines and depends on
    nothing but Flutter.

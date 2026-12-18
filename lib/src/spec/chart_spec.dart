@@ -446,6 +446,15 @@ class _Obj {
   }
 }
 
+/// The first item of [list] that is not null. Not `firstWhere`, whose
+/// `orElse` cannot return null for a list built in Dart as `<double>[...]`.
+Object? _firstPresent(List<Object?> list) {
+  for (final Object? item in list) {
+    if (item != null) return item;
+  }
+  return null;
+}
+
 String _plain(double value) => value == value.roundToDouble() ? '${value.round()}' : '$value';
 
 /// The name [value] stands for: a string that is not empty, or a number,
@@ -753,7 +762,7 @@ class _Parser {
   void _tiles(_Raw raw, List<Object?> data) {
     final String path = raw.obj.at('data');
     final String shape = _rowShapes[raw.type]!;
-    final Object? first = data.firstWhere((Object? e) => e != null, orElse: () => null);
+    final Object? first = _firstPresent(data);
     final List<double> values = <double>[];
     raw
       ..columns = <List<double>>[values]
@@ -840,7 +849,7 @@ class _Parser {
     final String path = raw.obj.at('data');
     final String shape = _rowShapes[raw.type]!;
     raw.columns = <List<double>>[<double>[], <double>[]];
-    final Object? first = data.firstWhere((Object? e) => e != null, orElse: () => null);
+    final Object? first = _firstPresent(data);
     if (first is! List<Object?>) {
       if (data.isNotEmpty) fail(path, 'expected ${_dataHint(raw.type)}');
       return;
@@ -891,7 +900,7 @@ class _Parser {
   void _rows(_Raw raw, List<Object?> data) {
     final String path = raw.obj.at('data');
     final SpecSeriesType type = raw.type;
-    final Object? first = data.firstWhere((Object? e) => e != null, orElse: () => null);
+    final Object? first = _firstPresent(data);
     final bool needsRows = type == SpecSeriesType.candlestick || type == SpecSeriesType.calendar;
     if (first is! List<Object?>) {
       if (needsRows && data.isNotEmpty) {

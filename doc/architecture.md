@@ -321,5 +321,5 @@ lib/src/behaviors/       pan and zoom, crosshair, tooltip, loader, animated data
 lib/src/spec/            charts from JSON: the format's tables, its schema, the parser and JsonChart  (public API only)
 ```
 
-The package is about 20,500 lines of Dart and has no dependencies besides
+The package is about 23,700 lines of Dart and has no dependencies besides
 Flutter.

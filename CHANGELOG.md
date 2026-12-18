@@ -61,14 +61,32 @@ from the colours of a design system.
 - `ChartThemeData.seededPalette(seed)`: colours for series that start from
   one colour, with hues around the colour wheel at its strength, worked out
   in the OKLCH colour space. A dark `brightness` makes them lighter.
+- Charts from JSON: `treemap` and `timeline` series. A treemap takes
+  `[name, value]` or `[name, value, group]` rows, where a group is a name or
+  a list of names from the outermost in, and is coloured by its groups or,
+  with `colors`, `steps`, `min` or `max`, by value. A timeline takes
+  `[lane, start, end]` or `[lane, start, end, label]` rows of dates or
+  numbers; its tooltip gives the start, the end and how long it lasts.
+  `ChartSpec.check` explains the new mistakes, such as an end before its
+  start.
+- `ChartPainter.dashPath(clip:)`: a contour many screens long is dashed
+  only where it reaches into the clip.
 
 ### Changed
 
 - A chart under a right-to-left `Directionality` is mirrored, where it used
   to be laid out from the left. Pass `textDirection: TextDirection.ltr` to
   keep a chart as it was.
-- The dot of the default tooltip keeps its gap to the name in a
-  right-to-left app.
+- The dot of the default tooltip, and of the tooltip of a `JsonChart`,
+  keeps its gap to the name in a right-to-left app.
+
+### Fixed
+
+- A dashed `LineSeries` whose points are far outside the plot, such as on a
+  fixed range a long way from its values, no longer freezes the app while
+  it is cut into dashes. It is dashed only inside the plot.
+- `ChartSpec` and `JsonChart` read a description written in Dart with typed
+  lists, such as `'data': <double>[1, 2, 3]`, where they used to throw.
 - `ChartTicks.formatNumber` writes a number as `ChartLocaleData` does by
   default, which is what it wrote before.
 

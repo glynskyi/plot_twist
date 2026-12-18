@@ -955,7 +955,7 @@ void main() {
         (((series['items']! as Map<String, Object?>)['properties']!
                 as Map<String, Object?>)['type']!
             as Map<String, Object?>)['enum'];
-    final String listed = RegExp(r'eleven types: (.*?)\.', dotAll: true).firstMatch(section)![1]!;
+    final String listed = RegExp(r'thirteen types: (.*?)\.', dotAll: true).firstMatch(section)![1]!;
     expect(RegExp(r'`(\w+)`').allMatches(listed).map((RegExpMatch m) => m[1]), types);
   });
 
