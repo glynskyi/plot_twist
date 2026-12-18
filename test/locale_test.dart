@@ -301,6 +301,88 @@ void main() {
       expect(_texts(tester), containsAll(<String>['0', '2.500', '5.000', '7.500', '10.000']));
     });
 
+    testWidgets('writes data labels and the values in the tiles of a treemap', (
+      WidgetTester tester,
+    ) async {
+      // Painted texts cannot be read back, so the locale keeps what it wrote.
+      final List<String> written = <String>[];
+      final ChartLocaleData spy = ChartLocaleData(
+        number: (double value, int decimals) {
+          final String text = _german.number(value, decimals);
+          written.add(text);
+          return text;
+        },
+      );
+      final ChartData sales = ChartData.fromValues(<double>[1250.5, 3000]);
+      await tester.pumpWidget(
+        host(
+          ChartLocale(
+            data: spy,
+            child: Chart(
+              x: const ChartScale.band(),
+              y: const LinearScale(range: FixedRange(0, 4000)),
+              children: <Widget>[
+                BarSeries(data: sales),
+                const ChartDataLabels(),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(written, containsAll(<String>['1.250,5', '3.000']));
+
+      written.clear();
+      await tester.pumpWidget(
+        host(
+          ChartLocale(
+            data: spy,
+            child: Chart(
+              top: const <Widget>[ChartLegend()],
+              children: <Widget>[
+                TreemapSeries(
+                  data: ChartData.fromValues(<double>[1500.25, 900]),
+                  labels: const <String>['North', 'South'],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // A value of a hundred or more is written with one decimal.
+      expect(written, containsAll(<String>['1.500,3', '900']));
+      // The legend of a treemap coloured by value.
+      expect(_texts(tester), containsAll(<String>['900', '1.050', '1.500']));
+    });
+
+    testWidgets('writes the texts of a JsonChart; without one they are as before', (
+      WidgetTester tester,
+    ) async {
+      const String description = '''
+{
+  "x": {"type": "time"},
+  "series": [{"type": "line", "name": "Sales", "data": [["2026-03-02", 1200.5], ["2026-03-03", 900]]}]
+}''';
+      final ChartController controller = ChartController();
+      addTearDown(controller.dispose);
+      Widget chart() => JsonChart(description, controller: controller);
+      await tester.pumpWidget(host(ChartLocale(data: _german, child: chart())));
+      await tester.pumpAndSettle();
+      controller.focus.value = ChartFocus(
+        x: DateTime(2026, 3, 2).millisecondsSinceEpoch.toDouble(),
+      );
+      await tester.pumpAndSettle();
+      expect(_texts(tester), containsAll(<String>['2 März 2026', '1.200,5']));
+
+      await tester.pumpWidget(host(chart()));
+      await tester.pumpAndSettle();
+      controller.focus.value = ChartFocus(
+        x: DateTime(2026, 3, 2).millisecondsSinceEpoch.toDouble(),
+      );
+      await tester.pumpAndSettle();
+      expect(_texts(tester), containsAll(<String>['2026-03-02', '1200.5']));
+    });
+
     testWidgets('a new locale writes the labels again', (WidgetTester tester) async {
       final ChartData data = ChartData.fromValues(<double>[0, 1.5, 3]);
       Widget chart(ChartLocaleData locale) => host(

@@ -1101,13 +1101,14 @@ void main() {
     expect(tester.takeException(), isNull);
     final List<Rect> texts = _texts(tester);
     expect(texts, hasLength(6));
-    // The names of the groups end a pixel before their right edges.
-    expect(texts[0], _closeToRect(const Rect.fromLTWH(186, 5, 10, 10)));
-    expect(texts[1], _closeToRect(const Rect.fromLTWH(386, 5, 10, 10)));
+    // The chart is mirrored, so the first group, A, is on the right. The
+    // names of the groups end a pixel before their right edges.
+    expect(texts[0], _closeToRect(const Rect.fromLTWH(386, 5, 10, 10)));
+    expect(texts[1], _closeToRect(const Rect.fromLTWH(186, 5, 10, 10)));
     // The texts of the tiles end four pixels before theirs.
-    expect(texts[2], _closeToRect(const Rect.fromLTWH(173, 21, 20, 10)));
-    expect(texts[3], _closeToRect(const Rect.fromLTWH(173, 161, 20, 10)));
-    expect(texts[4], _closeToRect(const Rect.fromLTWH(373, 21, 20, 10)));
+    expect(texts[2], _closeToRect(const Rect.fromLTWH(373, 21, 20, 10)));
+    expect(texts[3], _closeToRect(const Rect.fromLTWH(373, 161, 20, 10)));
+    expect(texts[4], _closeToRect(const Rect.fromLTWH(173, 21, 20, 10)));
   });
 
   testWidgets('the text of a tile is white on a dark tile and dark on a light one', (

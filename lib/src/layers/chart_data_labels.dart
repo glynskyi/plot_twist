@@ -133,7 +133,8 @@ class ChartDataLabels extends StatefulWidget {
   final Object? series;
 
   /// Writes the text for a data point. Null or an empty text gives it no
-  /// label. Defaults to the value, formatted as a tick is. A text may have
+  /// label. Defaults to the value, formatted as a tick is and written as the
+  /// `ChartLocale` of the app says. A text may have
   /// more than one line.
   ///
   /// For one layer of a stack, `mark.value - mark.base!` is its own size.
@@ -222,6 +223,7 @@ class _ChartDataLabelsState extends State<ChartDataLabels> {
         maxLabels: widget.maxLabels,
         style: style,
         contrast: widget.style?.color == null,
+        locale: ChartLocale.of(context),
       ),
     );
   }
@@ -325,6 +327,7 @@ class _DataLabelsPainter extends ChartPainter {
     required this.maxLabels,
     required this.style,
     required this.contrast,
+    required this.locale,
   }) : super(repaint: controller.seriesRepaint);
 
   static const Color _light = Color(0xFFFFFFFF);
@@ -347,6 +350,9 @@ class _DataLabelsPainter extends ChartPainter {
   final bool hideOverlapping;
   final int maxLabels;
   final TextStyle style;
+
+  // Writes a value where there is no format.
+  final ChartLocaleData locale;
 
   // Whether a label inside a bar picks its colour by the colour of the bar.
   final bool contrast;
@@ -371,7 +377,7 @@ class _DataLabelsPainter extends ChartPainter {
     final List<Rect> drawn = <Rect>[];
     final List<(ChartHit, String)> labels = <(ChartHit, String)>[];
     for (final ChartHit mark in marks) {
-      final String? text = format == null ? ChartTicks.formatNumber(mark.value) : format!(mark);
+      final String? text = format == null ? locale.formatNumber(mark.value) : format!(mark);
       if (text != null && text.isNotEmpty) labels.add((mark, text));
     }
     // The labels beside the circle come first: they are placed together, and
@@ -721,7 +727,8 @@ class _DataLabelsPainter extends ChartPainter {
       oldDelegate.hideOverlapping != hideOverlapping ||
       oldDelegate.maxLabels != maxLabels ||
       oldDelegate.style != style ||
-      oldDelegate.contrast != contrast;
+      oldDelegate.contrast != contrast ||
+      oldDelegate.locale != locale;
 }
 
 // A label beside a circle while it is being placed.

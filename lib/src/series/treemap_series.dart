@@ -189,7 +189,7 @@ class TreemapSeries extends StatefulWidget {
   final ChartTileColor? colorOf;
 
   /// Writes a value for a tile and for the legend. Defaults to the way a
-  /// tick is written.
+  /// tick is written, as the `ChartLocale` of the app says.
   final ChartValueFormatter? format;
 
   /// Writes the text of a tile. Null or an empty text gives it none. The
@@ -296,6 +296,7 @@ class _TreemapSeriesState extends State<TreemapSeries> {
         headerStyle: text.copyWith(color: theme.labelStyle.color, fontWeight: FontWeight.w600),
         textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
         textScaler: MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling,
+        locale: ChartLocale.of(context),
         gap: widget.gap,
         groupGap: widget.groupGap,
         cornerRadius: widget.cornerRadius,
@@ -334,6 +335,7 @@ class TreemapSeriesPainter extends ChartSeriesPainter {
     ),
     this.textDirection = TextDirection.ltr,
     this.textScaler = TextScaler.noScaling,
+    this.locale = const ChartLocaleData(),
     this.gap = 1,
     this.groupGap = 6,
     this.cornerRadius = 0,
@@ -402,6 +404,9 @@ class TreemapSeriesPainter extends ChartSeriesPainter {
   /// How the texts are scaled.
   final TextScaler textScaler;
 
+  /// How values are written where [format] is null.
+  final ChartLocaleData locale;
+
   /// The room between two tiles, in logical pixels.
   final double gap;
 
@@ -439,7 +444,7 @@ class TreemapSeriesPainter extends ChartSeriesPainter {
     return names != null && row < names.length ? names[row] : null;
   }
 
-  String _write(double value) => format?.call(value) ?? ChartTicks.formatNumber(value);
+  String _write(double value) => format?.call(value) ?? locale.formatNumber(value);
 
   // The tiles and groups of the data as it is now.
   _Tree get _tree => _cache.treeFor(this);
@@ -576,7 +581,7 @@ class TreemapSeriesPainter extends ChartSeriesPainter {
   }
 
   String _legend(double value, int decimals) =>
-      format?.call(value) ?? value.toStringAsFixed(decimals);
+      format?.call(value) ?? locale.number(value, decimals);
 
   // ---------------------------------------------------------------- data
 
@@ -609,6 +614,7 @@ class TreemapSeriesPainter extends ChartSeriesPainter {
       oldDelegate.headerStyle != headerStyle ||
       oldDelegate.textDirection != textDirection ||
       oldDelegate.textScaler != textScaler ||
+      oldDelegate.locale != locale ||
       oldDelegate.gap != gap ||
       oldDelegate.groupGap != groupGap ||
       oldDelegate.cornerRadius != cornerRadius;
@@ -617,7 +623,10 @@ class TreemapSeriesPainter extends ChartSeriesPainter {
   // it has one.
   @override
   bool shouldRescale(TreemapSeriesPainter oldDelegate) =>
-      !identical(oldDelegate.data, data) || oldDelegate.column != column;
+      !identical(oldDelegate.data, data) ||
+      oldDelegate.column != column ||
+      // Not the extent, but the legend reads its entries again on the same signal.
+      oldDelegate.locale != locale;
 
   /// The unit square: from 0 to 1 on both scales. Null when no row has a
   /// value above zero.
