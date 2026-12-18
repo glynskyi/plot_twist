@@ -7,9 +7,10 @@ import '../shared/ui.dart';
 /// A31 — A treemap. A `TreemapSeries` cuts the plot into a tile for each
 /// row, as large as its value, with the tiles of a group together under its
 /// name. Here a tile is a company of a made-up market: its size is what the
-/// company is worth and its colour how far its price moved today. The tiles
-/// live in the data space of the chart, so a pan and zoom magnifies them,
-/// and a tap zooms into the sector of the tile under it.
+/// company is worth and its colour, from the Material palette, how far its
+/// price moved today. The tiles live in the data space of the chart, so a
+/// pan and zoom magnifies them, and a tap zooms into the sector of the tile
+/// under it.
 class TreemapDemo extends StatefulWidget {
   const TreemapDemo({super.key});
 
@@ -32,6 +33,13 @@ class _TreemapDemoState extends State<TreemapDemo> {
     ('Solenne', 'Energy', 75, 1.5), ('Basin Oil', 'Energy', 65, -3.4),
     ('Market Hall', 'Retail', 190, 0.9), ('Parcelway', 'Retail', 95, -1.1),
     ('Loomis & Co', 'Retail', 30, 0.3),
+  ];
+
+  // Colours of the Material palette, one for each step of a percent: deep for
+  // large moves, pale for small ones, so the text on every tile reads well.
+  static final List<Color> moves = <Color>[
+    Colors.red.shade900, Colors.red.shade700, Colors.red.shade100, //
+    Colors.green.shade100, Colors.green.shade700, Colors.green.shade900,
   ];
 
   final ChartController chart = ChartController();
@@ -94,7 +102,7 @@ class _TreemapDemoState extends State<TreemapDemo> {
                   for (final (String, String, double, double) s in stocks) <String>[s.$2],
                 ],
                 colorColumn: 1,
-                colors: const <Color>[Color(0xFFD94848), Color(0xFF8C8C96), Color(0xFF3D9A5B)],
+                colors: moves,
                 min: -3,
                 max: 3,
                 steps: 6,

@@ -63,7 +63,7 @@ A demo counts as proof only if it follows three rules, which a test in
 3. It has at most 120 lines that are neither blank nor comments, after
    `dart format` at 100 columns.
 
-The 33 demos have 2,989 such lines in total, 91 on average.
+The 33 demos have 2,993 such lines in total, 91 on average.
 
 ## Summary
 
@@ -99,7 +99,7 @@ The 33 demos have 2,989 such lines in total, 91 on average.
 | A28 | Axis labels that fit | should | `a28_axis_labels.dart` | 79 | `ChartAxis.labelFit`, `ChartLabelFit`, `ChartAxis.labelRotation` |
 | A29 | Heatmaps | should | `a29_heatmaps.dart` | 108 | `HeatmapSeries`, `ChartData.fromColumns`, `ChartData.calendar` |
 | A30 | A chart from JSON | nice | `a30_json_chart.dart` | 119 | `JsonChart`, `ChartSpec`, `ChartSpecError` |
-| A31 | Treemap | should | `a31_treemap.dart` | 113 | `TreemapSeries`, `ChartTreemapTile` |
+| A31 | Treemap | should | `a31_treemap.dart` | 117 | `TreemapSeries`, `ChartTreemapTile` |
 | A32 | Timeline | nice | `a32_timeline.dart` | 116 | `BarSeries(baseColumn:, roundBase:)`, `ChartDataLabelPosition.insideBase`, `ChartLabelOverflow` |
 | A33 | Locale, right to left and theme | should | `a33_locale.dart` | 118 | `ChartLocale`, `Chart.textDirection`, `ChartThemeData.fromColors` |
 

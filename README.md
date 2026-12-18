@@ -911,7 +911,7 @@ and a test fails if any demo goes over 120 lines.
 | A11 | Mixed series, two Y axes | 87 | A28 | Axis labels that fit | 79 |
 | A12 | Crosshair as shared state | 94 | A29 | Heatmaps | 108 |
 | A13 | Auto-fit Y | 61 | A30 | A chart from JSON | 119 |
-| A14 | Pluggable scales | 86 | A31 | Treemap | 113 |
+| A14 | Pluggable scales | 86 | A31 | Treemap | 117 |
 | A15 | Live data | 85 | A32 | Timeline | 116 |
 | A16 | Linked charts | 82 | A33 | Locale and right to left | 118 |
 | A17 | Editable annotations | 106 | | | |
