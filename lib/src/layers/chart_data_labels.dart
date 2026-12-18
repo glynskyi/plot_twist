@@ -20,9 +20,30 @@ enum ChartDataLabelPosition {
   /// [center].
   inside,
 
+  /// Inside a bar, at its base: the end it grows from. For a bar that runs
+  /// from a start to an end, as the bars of a timeline do, that is its start,
+  /// where its name is read first. A bar too small for its label has none.
+  ///
+  /// The label keeps to the part of the bar that is on the plot: when the
+  /// base is panned out of view, the label stays at the edge of the plot for
+  /// as long as what is left of the bar has room for it.
+  ///
+  /// On a slice or a point this is the same as [center].
+  insideBase,
+
   /// In the middle of a bar or a slice, which suits the layers of a stack,
   /// or centred on a point. A bar or slice too small for its label has none.
   center,
+}
+
+/// What a [ChartDataLabels] layer does with a label that is longer than the
+/// bar it is written in.
+enum ChartLabelOverflow {
+  /// The bar has no label.
+  hide,
+
+  /// The label is cut short and ends in an ellipsis (…).
+  ellipsis,
 }
 
 /// The line that joins a label beside a circle to its slice: a leader line.
@@ -102,6 +123,7 @@ class ChartDataLabels extends StatefulWidget {
     this.leader,
     this.style,
     this.padding = 4,
+    this.overflow = ChartLabelOverflow.hide,
     this.hideOverlapping = true,
     this.maxLabels = 250,
   });
@@ -140,6 +162,19 @@ class ChartDataLabels extends StatefulWidget {
 
   /// Space between a label and the end of its mark, in logical pixels.
   final double padding;
+
+  /// What happens to a label inside a bar that is longer than the bar has
+  /// room for. The default leaves it out.
+  ///
+  /// With [ChartLabelOverflow.ellipsis] the label is cut to the room and
+  /// ends in an ellipsis, which keeps the names on the bars of a timeline.
+  /// The room is the length of a bar that lies, less the [padding] at both
+  /// ends, or the width of a bar that stands. A bar with room for less than
+  /// 16 logical pixels of text still has no label, and of a text of several
+  /// lines the lines after the one that is cut are left out. It applies to
+  /// the positions inside a bar; labels outside bars and the labels of a
+  /// polar chart are written whole or not at all.
+  final ChartLabelOverflow overflow;
 
   /// Whether a label that would cover one already drawn is left out.
   final bool hideOverlapping;
@@ -182,6 +217,7 @@ class _ChartDataLabelsState extends State<ChartDataLabels> {
         position: widget.position,
         leader: widget.leader,
         padding: widget.padding,
+        overflow: widget.overflow,
         hideOverlapping: widget.hideOverlapping,
         maxLabels: widget.maxLabels,
         style: style,
@@ -198,6 +234,9 @@ class _LabelCache {
 
   final Map<(String, int, TextAlign), TextPainter> _painters =
       <(String, int, TextAlign), TextPainter>{};
+
+  // Texts that were cut to a width, by their string, colour and that width.
+  final Map<(String, int, double), TextPainter> _cut = <(String, int, double), TextPainter>{};
   TextStyle? _style;
   TextDirection _direction = TextDirection.ltr;
   TextScaler _scaler = TextScaler.noScaling;
@@ -227,11 +266,47 @@ class _LabelCache {
     )..layout();
   }
 
+  // The sign a text that was cut ends in.
+  static const String _ellipsis = '\u2026';
+
+  // [text] cut to [width] logical pixels, ending in an ellipsis. The painter
+  // is as wide as what is left of the text. Null when nothing is left of it
+  // but the ellipsis.
+  TextPainter? cutPainterFor(String text, Color color, double width) {
+    // Whole pixels, so that a bar that grows a little does not lay its text
+    // out again.
+    final double room = width.floorToDouble();
+    final (String, int, double) key = (text, color.toARGB32(), room);
+    TextPainter? painter = _cut[key];
+    if (painter == null) {
+      if (_cut.length >= _capacity) _clearCut();
+      painter = _cut[key] = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: _style?.copyWith(color: color),
+        ),
+        textDirection: _direction,
+        textScaler: _scaler,
+        ellipsis: _ellipsis,
+        textWidthBasis: TextWidthBasis.longestLine,
+      )..layout(maxWidth: room);
+    }
+    return painter.width > painterFor(_ellipsis, color).width + 0.5 ? painter : null;
+  }
+
+  void _clearCut() {
+    for (final TextPainter painter in _cut.values) {
+      painter.dispose();
+    }
+    _cut.clear();
+  }
+
   void clear() {
     for (final TextPainter painter in _painters.values) {
       painter.dispose();
     }
     _painters.clear();
+    _clearCut();
   }
 }
 
@@ -245,6 +320,7 @@ class _DataLabelsPainter extends ChartPainter {
     required this.position,
     required this.leader,
     required this.padding,
+    required this.overflow,
     required this.hideOverlapping,
     required this.maxLabels,
     required this.style,
@@ -253,6 +329,9 @@ class _DataLabelsPainter extends ChartPainter {
 
   static const Color _light = Color(0xFFFFFFFF);
   static const Color _dark = Color(0xFF1F1F1F);
+
+  // A bar with less room than this for its text has no label, cut or not.
+  static const double _leastRoom = 16;
 
   final ChartController controller;
 
@@ -264,6 +343,7 @@ class _DataLabelsPainter extends ChartPainter {
   final ChartDataLabelPosition position;
   final ChartLabelLeader? leader;
   final double padding;
+  final ChartLabelOverflow overflow;
   final bool hideOverlapping;
   final int maxLabels;
   final TextStyle style;
@@ -312,20 +392,47 @@ class _DataLabelsPainter extends ChartPainter {
       // the other colour, which is the same size.
       final Size size = cache.painterFor(text, outsideColor).size;
       final ChartSector? sector = mark.sector;
-      final (Rect, bool)? placed = sector != null
+      (Rect, bool)? placed = sector != null
           ? _placeOnSector(sector, size, plot)
           : centre != null
           ? _placeAround(mark.position, centre, size, plot)
           : _place(mark, size, plot);
+      // A label too long for its bar is cut to the room the bar has.
+      TextPainter? cut;
+      if (placed == null && sector == null && centre == null) {
+        cut = _cut(mark, text, size, plot, outsideColor);
+        if (cut != null) placed = _place(mark, cut.size, plot);
+      }
       if (placed == null) continue;
       final (Rect rect, bool inside) = placed;
       if (hideOverlapping && drawn.any(rect.overlaps)) continue;
       drawn.add(rect);
+      if (cut != null) {
+        cut.paint(context.canvas, rect.topLeft);
+        continue;
+      }
       final Color color = inside && contrast
           ? _colorOn(mark.color ?? mark.series?.color)
           : outsideColor;
       cache.painterFor(text, color).paint(context.canvas, rect.topLeft);
     }
+  }
+
+  // [text], which is [size] when it is whole, cut to the room the bar of
+  // [mark] has for it. Null when the label is not one to cut: it is not
+  // inside a bar, it is short enough, or the bar has too little room.
+  TextPainter? _cut(ChartHit mark, String text, Size size, Rect plot, Color outsideColor) {
+    final Rect? whole = mark.rect;
+    if (overflow != ChartLabelOverflow.ellipsis || whole == null) return null;
+    if (position == ChartDataLabelPosition.outside) return null;
+    final bool lying = mark.valueAxis == Axis.horizontal;
+    final Rect bar = position == ChartDataLabelPosition.insideBase
+        ? _onPlot(whole, plot, lying)
+        : whole;
+    final double room = lying ? bar.width - padding * 2 : bar.width;
+    if (room < _leastRoom || size.width <= room) return null;
+    final Color color = contrast ? _colorOn(mark.color ?? mark.series?.color) : outsideColor;
+    return cache.cutPainterFor(text, color, room);
   }
 
   // The least distance between two labels on one side of a circle.
@@ -444,6 +551,22 @@ class _DataLabelsPainter extends ChartPainter {
     }
   }
 
+  // The part of [bar] that is on the plot along the direction of its value.
+  // A bar that is not on the plot at all gives a rectangle without a size.
+  static Rect _onPlot(Rect bar, Rect plot, bool lying) => lying
+      ? Rect.fromLTRB(
+          math.max(bar.left, plot.left),
+          bar.top,
+          math.min(bar.right, plot.right),
+          bar.bottom,
+        )
+      : Rect.fromLTRB(
+          bar.left,
+          math.max(bar.top, plot.top),
+          bar.right,
+          math.min(bar.bottom, plot.bottom),
+        );
+
   // Whether all of [rect] is on the plot.
   static bool _within(Rect rect, Rect plot) =>
       rect.left >= plot.left &&
@@ -479,6 +602,7 @@ class _DataLabelsPainter extends ChartPainter {
       ChartDataLabelPosition.outside =>
         _within(beyond, plot) ? (beyond, false) : (fits(within) ? (within, true) : null),
       ChartDataLabelPosition.inside => fits(within) ? (within, true) : null,
+      ChartDataLabelPosition.insideBase ||
       ChartDataLabelPosition.center => fits(centred) ? (centred, true) : null,
     };
   }
@@ -492,7 +616,9 @@ class _DataLabelsPainter extends ChartPainter {
     final Rect result = switch (position) {
       ChartDataLabelPosition.outside =>
         _within(beyond, plot) ? beyond : _touching(point - out * padding, -out, size),
-      ChartDataLabelPosition.inside || ChartDataLabelPosition.center => Rect.fromCenter(
+      ChartDataLabelPosition.inside ||
+      ChartDataLabelPosition.insideBase ||
+      ChartDataLabelPosition.center => Rect.fromCenter(
         center: point,
         width: size.width,
         height: size.height,
@@ -528,14 +654,28 @@ class _DataLabelsPainter extends ChartPainter {
     Rect at(Offset centre) =>
         Rect.fromCenter(center: centre, width: size.width, height: size.height);
 
+    // The end it grows from, or where that end comes into the plot.
+    final Rect? seen = bar == null ? null : _onPlot(bar, plot, lying);
+    final Offset start = seen == null
+        ? tip
+        : lying
+        ? Offset(towards.dx > 0 ? seen.left : seen.right, seen.center.dy)
+        : Offset(seen.center.dx, towards.dy < 0 ? seen.bottom : seen.top);
+
     final Rect beyond = at(end + towards * reach);
     final Rect within = at(end - towards * reach);
+    final Rect atBase = at(start + towards * reach);
     // A label inside a bar must fit in it, with the gap at both ends.
     final bool fits =
         bar != null &&
         (lying
             ? size.height <= bar.height && size.width + padding * 2 <= bar.width
             : size.width <= bar.width && size.height + padding * 2 <= bar.height);
+    final bool fitsSeen =
+        seen != null &&
+        (lying
+            ? size.height <= seen.height && size.width + padding * 2 <= seen.width
+            : size.width <= seen.width && size.height + padding * 2 <= seen.height);
     final bool centred = bar != null && size.width <= bar.width && size.height <= bar.height;
 
     final (Rect, bool)? result = switch (position) {
@@ -547,6 +687,8 @@ class _DataLabelsPainter extends ChartPainter {
             : (bar == null ? (within, false) : (fits ? (within, true) : null)),
       ChartDataLabelPosition.inside =>
         bar == null ? (at(tip), false) : (fits ? (within, true) : null),
+      ChartDataLabelPosition.insideBase =>
+        bar == null ? (at(tip), false) : (fitsSeen ? (atBase, true) : null),
       ChartDataLabelPosition.center =>
         bar == null ? (at(tip), false) : (centred ? (at(bar.center), true) : null),
     };
@@ -575,6 +717,7 @@ class _DataLabelsPainter extends ChartPainter {
       oldDelegate.position != position ||
       oldDelegate.leader != leader ||
       oldDelegate.padding != padding ||
+      oldDelegate.overflow != overflow ||
       oldDelegate.hideOverlapping != hideOverlapping ||
       oldDelegate.maxLabels != maxLabels ||
       oldDelegate.style != style ||

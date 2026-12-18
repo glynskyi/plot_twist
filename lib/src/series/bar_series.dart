@@ -24,6 +24,32 @@ typedef ChartBarColor = Color? Function(int index, double x, double y);
 /// Several series side by side: give each the same [step] and a different
 /// [offset]. Stacked: give the upper series a [baseColumn] holding the top of
 /// the series below (see `ChartData.stacked`).
+///
+/// A timeline is bars that lie, each from a start in [baseColumn] to an end,
+/// on a time scale. Rows with the same x share a row of the chart, as tasks
+/// that follow each other in one lane do, and a pointer finds the bar it is
+/// on:
+///
+/// ```dart
+/// Chart(
+///   x: const ChartScale.time(),
+///   y: ChartScale.band(labels: lanes, reversed: true),
+///   children: [
+///     BarSeries(
+///       data: ChartData.from<Task>(
+///         tasks,
+///         x: (Task t) => t.lane.toDouble(),
+///         y: (Task t) => t.end.chartValue,
+///         more: [(Task t) => t.start.chartValue],
+///       ),
+///       baseColumn: 1,
+///       direction: Axis.horizontal,
+///       cornerRadius: 4,
+///       roundBase: true,
+///     ),
+///   ],
+/// )
+/// ```
 class BarSeries extends StatelessWidget {
   /// Creates a bar series.
   const BarSeries({
@@ -41,6 +67,7 @@ class BarSeries extends StatelessWidget {
     this.step,
     this.offset = 0,
     this.cornerRadius = 0,
+    this.roundBase = false,
     this.visible = true,
     this.xScale = kChartX,
     this.yScale = kChartY,
@@ -94,6 +121,11 @@ class BarSeries extends StatelessWidget {
   /// base, in logical pixels. Defaults to `0`.
   final double cornerRadius;
 
+  /// Whether [cornerRadius] also rounds the corners at the base of each bar:
+  /// for floating bars such as the spans of a timeline. Defaults to false,
+  /// which suits bars that stand on a baseline or on the layer below them.
+  final bool roundBase;
+
   /// Whether the series is shown; a hidden series stays listed for legends.
   final bool visible;
 
@@ -130,6 +162,7 @@ class BarSeries extends StatelessWidget {
         step: step,
         offset: offset,
         cornerRadius: cornerRadius,
+        roundBase: roundBase,
         xScale: xScale,
         yScale: yScale,
       ),
@@ -153,6 +186,7 @@ class BarSeriesPainter extends ChartSeriesPainter {
     this.step,
     this.offset = 0,
     this.cornerRadius = 0,
+    this.roundBase = false,
     super.xScale,
     super.yScale,
   }) : super(data: data);
@@ -190,6 +224,9 @@ class BarSeriesPainter extends ChartSeriesPainter {
   /// Corner radius in logical pixels.
   final double cornerRadius;
 
+  /// Whether the corners at the base of each bar are rounded too.
+  final bool roundBase;
+
   double get _step {
     final double? s = step;
     if (s != null) return s;
@@ -225,7 +262,8 @@ class BarSeriesPainter extends ChartSeriesPainter {
       oldDelegate.widthFactor != widthFactor ||
       oldDelegate.step != step ||
       oldDelegate.offset != offset ||
-      oldDelegate.cornerRadius != cornerRadius;
+      oldDelegate.cornerRadius != cornerRadius ||
+      oldDelegate.roundBase != roundBase;
 
   @override
   bool shouldRescale(BarSeriesPainter oldDelegate) =>
@@ -305,8 +343,9 @@ class BarSeriesPainter extends ChartSeriesPainter {
     final ChartScaleView along = view.scale(_argumentScale);
     final ChartScaleView across = view.scale(_valueScale);
     final double pointer = _horizontal ? query.position.dy : query.position.dx;
-    final int i = data.nearestIndex(along.toValue(pointer) - offset);
-    if (i < 0) return;
+    final int nearest = data.nearestIndex(along.toValue(pointer) - offset);
+    if (nearest < 0) return;
+    final int i = _amongShared(nearest, query, along, across);
     final Rect? rect = _rectOf(i, data.value(i, column), along, across, _half);
     if (rect == null) return;
     final Offset position = _tipOf(i, along, across);
@@ -317,6 +356,44 @@ class BarSeriesPainter extends ChartSeriesPainter {
         : math.max(0, (pointer - middle).abs() - thickness / 2);
     if (distance > query.maxDistance) return;
     hits.add(_hitOf(i, rect, position, distance));
+  }
+
+  // The row a pointer means among the rows that share a place with row
+  // [nearest]: the spans of one lane of a timeline. That is the bar the
+  // pointer is on, or else the one closest to it: by its distance from the
+  // bar when a point is asked for, and along the values otherwise. Where
+  // several are as close, the one drawn last is on top. A row that shares
+  // its place with no other is the answer itself.
+  int _amongShared(int nearest, ChartHitQuery query, ChartScaleView along, ChartScaleView across) {
+    if (!data.isSorted) return nearest;
+    final double place = data.x(nearest);
+    int first = nearest;
+    int last = nearest;
+    while (first > 0 && data.x(first - 1) == place) {
+      first--;
+    }
+    while (last < data.length - 1 && data.x(last + 1) == place) {
+      last++;
+    }
+    if (first == last) return nearest;
+    final Offset at = query.position;
+    final double half = _half;
+    int best = nearest;
+    double bestDistance = double.infinity;
+    for (int i = first; i <= last; i++) {
+      final Rect? rect = _rectOf(i, data.value(i, column), along, across, half);
+      if (rect == null) continue;
+      final double dx = math.max(0, math.max(rect.left - at.dx, at.dx - rect.right));
+      final double dy = math.max(0, math.max(rect.top - at.dy, at.dy - rect.bottom));
+      final double distance = query.mode == ChartHitMode.nearest
+          ? Offset(dx, dy).distance
+          : (_horizontal ? dx : dy);
+      if (distance <= bestDistance) {
+        bestDistance = distance;
+        best = i;
+      }
+    }
+    return best;
   }
 
   @override
@@ -437,7 +514,12 @@ class BarSeriesPainter extends ChartSeriesPainter {
         final Rect? rect = _rectOf(i, value, along, across, half);
         if (rect == null) continue;
         final ui.Path path = pathFor(colorOf?.call(i, data.x(i), value) ?? color);
-        if (r > 0) {
+        if (r > 0 && roundBase) {
+          // Both ends are round, so each has half the length of the bar at
+          // most.
+          final double length = _horizontal ? rect.width : rect.height;
+          path.addRRect(RRect.fromRectAndRadius(rect, Radius.circular(math.min(r, length / 2))));
+        } else if (r > 0) {
           // Round only the end that points away from the base.
           final double tip = across.toPixel(value);
           final Radius corner = Radius.circular(
