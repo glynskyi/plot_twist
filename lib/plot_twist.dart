@@ -60,3 +60,4 @@ export 'src/widgets/chart_scope.dart';
 export 'src/widgets/chart_stack.dart';
 export 'src/widgets/chart_theme.dart';
 export 'src/widgets/polar_chart.dart';
+export 'src/widgets/sparkline.dart';
