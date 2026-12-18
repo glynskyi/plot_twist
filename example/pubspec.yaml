@@ -10,6 +10,8 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.11.0
+  # Only for the demo of a ChartLocale (A33): numbers and dates in a language.
+  intl: ">=0.19.0 <0.22.0"
   plot_twist:
     path: ../
 

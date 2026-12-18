@@ -15,17 +15,12 @@ class MaterialChartTheme extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     return ChartTheme(
-      data:
-          ChartThemeData.fallback(
-            foreground: theme.colorScheme.onSurface,
-            textStyle: theme.textTheme.bodySmall,
-            brightness: theme.brightness,
-          ).copyWith(
-            tooltipColor: theme.colorScheme.inverseSurface,
-            tooltipTextStyle: theme.textTheme.bodySmall!.copyWith(
-              color: theme.colorScheme.onInverseSurface,
-            ),
-          ),
+      data: ChartThemeData.fromColors(
+        foreground: theme.colorScheme.onSurface,
+        textStyle: theme.textTheme.bodySmall,
+        tooltipColor: theme.colorScheme.inverseSurface,
+        tooltipForeground: theme.colorScheme.onInverseSurface,
+      ),
       child: child,
     );
   }

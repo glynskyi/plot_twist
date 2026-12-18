@@ -5,16 +5,21 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_ui/material_ui.dart';
 import 'package:plot_twist/plot_twist.dart';
 import 'package:plot_twist_example/demos/a18_accessibility.dart';
 import 'package:plot_twist_example/demos/a19_transitions.dart';
 import 'package:plot_twist_example/demos/a21_polar.dart';
+import 'package:plot_twist_example/demos/a24_sparklines.dart';
 import 'package:plot_twist_example/demos/a26_candlesticks.dart';
 import 'package:plot_twist_example/demos/a27_dials.dart';
 import 'package:plot_twist_example/demos/a28_axis_labels.dart';
 import 'package:plot_twist_example/demos/a29_heatmaps.dart';
 import 'package:plot_twist_example/demos/a30_json_chart.dart';
+import 'package:plot_twist_example/demos/a31_treemap.dart';
+import 'package:plot_twist_example/demos/a32_timeline.dart';
+import 'package:plot_twist_example/demos/a33_locale.dart';
 import 'package:plot_twist_example/main.dart';
 import 'package:plot_twist_example/shared/fake.dart';
 import 'package:plot_twist_example/shared/ui.dart';
@@ -693,6 +698,137 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  Future<void> pumpDemo(WidgetTester tester, Widget demo) async {
+    tester.view.physicalSize = const Size(2000, 1400);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(colorSchemeSeed: const Color(0xFF3F6FB5), fontFamily: 'Roboto'),
+        home: Scaffold(
+          body: Padding(padding: const EdgeInsets.all(16), child: demo),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  testWidgets('A24: two sparklines a row, built as the rows scroll in, with no recognizers', (
+    WidgetTester tester,
+  ) async {
+    await pumpDemo(tester, const SparklinesDemo());
+    final int rows = find.textContaining('Ticker ').evaluate().length;
+    expect(rows, greaterThan(5));
+    expect(find.byType(Sparkline), findsNWidgets(rows * 2));
+    expect(
+      find.descendant(of: find.byType(Sparkline), matching: find.byType(RawGestureDetector)),
+      findsNothing,
+    );
+    final Sparkline bars = tester.widgetList<Sparkline>(find.byType(Sparkline)).elementAt(1);
+    expect(bars.values, hasLength(20));
+    expect(find.text('Ticker 500'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Ticker 500'), 5000);
+    expect(find.text('Ticker 500'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('A31: a tap zooms into the sector of the tile; a double tap shows all again', (
+    WidgetTester tester,
+  ) async {
+    await pumpDemo(tester, const TreemapDemo());
+    final ChartController chart = ChartScope.of(tester.element(find.byType(TreemapSeries)))
+        .controller;
+    final Rect plot = tester.getRect(find.byType(TreemapSeries));
+    expect(find.text('Tap a sector to zoom into it.'), findsOneWidget);
+
+    // The tile at the centre of the plot, and the sector it is in.
+    final ChartTreemapTile tile =
+        chart
+                .hitTest(plot.size.center(Offset.zero), mode: ChartHitMode.nearest, maxDistance: 0)
+                .single
+                .datum!
+            as ChartTreemapTile;
+    final ChartDataBounds sector = tile.groupBounds.first;
+    await tester.tapAt(plot.center);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('${tile.groups.first}. Double tap to see all.'), findsOneWidget);
+    expect(chart.x.min, moreOrLessEquals(sector.x!.min));
+    expect(chart.x.max, moreOrLessEquals(sector.x!.max));
+    expect(chart.y.min, moreOrLessEquals(sector.y!.min));
+    expect(chart.y.max, moreOrLessEquals(sector.y!.max));
+
+    await tester.tapAt(plot.center);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tapAt(plot.center);
+    await tester.pumpAndSettle();
+    expect(chart.x.isAuto, isTrue);
+    expect(find.text('Tap a sector to zoom into it.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('A32: tasks share the row of their lane; a task under the pointer gives its days', (
+    WidgetTester tester,
+  ) async {
+    await pumpDemo(tester, const TimelineDemo());
+    expect(find.byType(BarSeries), findsNWidgets(3));
+    expect(find.text('Today'), findsOneWidget);
+    for (final String lane in <String>['Design', 'Backend', 'Mobile', 'Web', 'Tests', 'Launch']) {
+      expect(find.text(lane), findsOneWidget);
+    }
+    final ChartController chart = ChartScope.of(tester.element(find.byType(ChartGrid))).controller;
+    final ChartView view = chart.view!;
+    final Offset plot = tester.getTopLeft(find.byType(ChartGrid));
+    // Payments, in the lane of the backend, from day 33 of the plan for 21 days.
+    final double middle = DateTime.utc(2027, 1, 4).add(const Duration(days: 43)).chartValue;
+    final TestGesture mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(plot + Offset(view.x.toPixel(middle), view.y.toPixel(1)));
+    await tester.pump();
+    expect(find.text('Payments · Backend\nFeb 6 – Feb 26 · 21 days · In progress'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'A33: the numbers and dates of a language; Arabic mirrors; a seed gives the colours',
+    (WidgetTester tester) async {
+      await pumpDemo(tester, const LocaleDemo());
+      List<String> texts() => tester
+          .widgetList<Text>(find.descendant(of: find.byType(Chart), matching: find.byType(Text)))
+          .map((Text text) => text.data ?? '')
+          .toList();
+      expect(texts(), containsAll(<String>['1,400', 'Mar', '2026', 'Solar', 'Electricity, MWh']));
+
+      await tester.tap(find.text('Deutsch'));
+      await tester.pumpAndSettle();
+      expect(texts(), containsAll(<String>['1.400', 'Mär', 'Okt', '2026', 'Sonne', 'Strom, MWh']));
+      final Rect german = tester.getRect(find.text('1.400'));
+
+      await tester.tap(find.text('العربية'));
+      await tester.pumpAndSettle();
+      final String arabic = NumberFormat.decimalPatternDigits(
+        locale: 'ar_EG',
+        decimalDigits: 0,
+      ).format(1400);
+      expect(arabic, isNot('1,400'));
+      expect(texts(), containsAll(<String>[arabic, 'الشمس']));
+      // The axis has moved to the right side.
+      expect(tester.getRect(find.text(arabic)).left, greaterThan(german.right + 800));
+
+      // The colours of the series start from the seed.
+      final Element series = tester.element(find.byType(LineSeries).first);
+      expect(ChartTheme.of(series).palette.first, const Color(0xFF2F6FDE));
+      await tester.tap(find.byTooltip('Seed colour').at(2));
+      await tester.pumpAndSettle();
+      final ChartThemeData theme = ChartTheme.of(tester.element(find.byType(LineSeries).first));
+      expect(theme.palette.first, const Color(0xFFE0712B));
+      expect(theme.palette, ChartThemeData.seededPalette(const Color(0xFFE0712B)));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   group('each aspect is easy', () {
     final RegExp import = RegExp(r'''^import\s+'([^']+)'(?:\s+as\s+\w+)?;''', multiLine: true);
 
@@ -719,6 +855,8 @@ void main() {
               uri.startsWith('package:flutter/') ||
               uri == 'package:material_ui/material_ui.dart' ||
               uri == 'package:plot_twist/plot_twist.dart' ||
+              // The numbers and dates of a language, as an app has them (A33).
+              uri.startsWith('package:intl/') ||
               uri.startsWith('../shared/');
           expect(allowed, isTrue, reason: '${file.path} imports $uri');
         }

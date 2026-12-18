@@ -31,6 +31,9 @@ import 'demos/a27_dials.dart';
 import 'demos/a28_axis_labels.dart';
 import 'demos/a29_heatmaps.dart';
 import 'demos/a30_json_chart.dart';
+import 'demos/a31_treemap.dart';
+import 'demos/a32_timeline.dart';
+import 'demos/a33_locale.dart';
 import 'shared/ui.dart';
 
 /// One demo per aspect a chart package has to get right.
@@ -199,7 +202,7 @@ final List<Demo> demos = <Demo>[
   Demo(
     'A24',
     'Many small charts',
-    'Five hundred sparklines in a scrolling list.',
+    'Five hundred rows in a scrolling list, each with a line and bars of its own.',
     'a24_sparklines.dart',
     (_) => const SparklinesDemo(),
   ),
@@ -247,6 +250,30 @@ final List<Demo> demos = <Demo>[
         'the chart follows, and mistakes are listed.',
     'a30_json_chart.dart',
     (_) => const JsonChartDemo(),
+  ),
+  Demo(
+    'A31',
+    'Treemap',
+    'A market as tiles sized by worth, grouped by sector and coloured by the change of the '
+        'day. Tap a sector to zoom into it.',
+    'a31_treemap.dart',
+    (_) => const TreemapDemo(),
+  ),
+  Demo(
+    'A32',
+    'Timeline',
+    'A project plan: tasks as bars from their start to their end, in lanes, with a line '
+        'for today. Drag along the time axis.',
+    'a32_timeline.dart',
+    (_) => const TimelineDemo(),
+  ),
+  Demo(
+    'A33',
+    'Locale, right to left and theme',
+    'Numbers and dates in English, German or Arabic; in Arabic the chart reads from the '
+        'right. The series colours come from one seed.',
+    'a33_locale.dart',
+    (_) => const LocaleDemo(),
   ),
 ];
 
