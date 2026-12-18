@@ -109,6 +109,7 @@ class ChartTooltip extends StatelessWidget {
   /// The default tooltip content: one line per series.
   static Widget defaultBuilder(BuildContext context, List<ChartHit> hits) {
     final ChartThemeData theme = ChartTheme.of(context);
+    final ChartLocaleData locale = ChartLocale.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.tooltipColor,
@@ -150,7 +151,7 @@ class ChartTooltip extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                    Text(ChartTicks.formatNumber(hit.value)),
+                    Text(locale.formatNumber(hit.value)),
                   ],
                 ),
             ],

@@ -110,14 +110,17 @@ const List<String> _months = <String>[
 
 String _two(int value) => value.toString().padLeft(2, '0');
 
-// A moment as text that reads the same in every country: 2026-03-01, with
-// the time of day when it is not midnight.
-String _moment(double milliseconds) {
+// A moment as text, with the time of day when it is not midnight. Without
+// a locale it reads the same in every country: 2026-03-01.
+String _moment(double milliseconds, ChartLocaleData? locale) {
   final DateTime t = DateTime.fromMillisecondsSinceEpoch(milliseconds.round());
+  final bool midnight = t.hour == 0 && t.minute == 0 && t.second == 0;
+  if (locale != null) {
+    final String day = locale.date(t, ChartLocaleData.fullDate);
+    return midnight ? day : '$day ${locale.date(t, ChartLocaleData.time)}';
+  }
   final String day = '${t.year}-${_two(t.month)}-${_two(t.day)}';
-  return t.hour == 0 && t.minute == 0 && t.second == 0
-      ? day
-      : '$day ${_two(t.hour)}:${_two(t.minute)}';
+  return midnight ? day : '$day ${_two(t.hour)}:${_two(t.minute)}';
 }
 
 // Fits like [base], then puts the ends the description gives in place.
@@ -351,7 +354,7 @@ class _JsonChartState extends State<JsonChart> {
     ChartThemeData theme = ChartTheme.of(context);
     final List<Color>? colors = plan.chart.colors;
     if (colors != null) theme = theme.copyWith(palette: colors);
-    final _Builder builder = _Builder(plan, theme, widget.controller);
+    final _Builder builder = _Builder(plan, theme, widget.controller, ChartLocale.maybeOf(context));
     final Widget chart = switch (plan.chart.kind) {
       SpecKind.cartesian => builder.cartesian(),
       SpecKind.heatmap => builder.heatmap(),
@@ -453,18 +456,31 @@ class _TipBox extends StatelessWidget {
 
 // Makes the widgets of one build of a description.
 class _Builder {
-  _Builder(this.plan, this.theme, this.controller);
+  _Builder(this.plan, this.theme, this.controller, this.locale);
 
   final _Plan plan;
   final ChartThemeData theme;
   final ChartController? controller;
+
+  // The formatters of a `ChartLocale` above the chart, or null without one.
+  final ChartLocaleData? locale;
 
   SpecChart get chart => plan.chart;
   List<SpecSeries> get series => chart.series;
 
   Color colorOf(int index) => series[index].color ?? theme.seriesColor(index);
 
-  static String number(double value) => ChartTicks.formatNumber(value);
+  String number(double value) => (locale ?? const ChartLocaleData()).formatNumber(value);
+
+  // The short names of the days of the week, from Monday on.
+  List<String> get _days {
+    final ChartLocaleData? own = locale;
+    if (own == null) return _weekdays;
+    // 5 January 2026 was a Monday.
+    return <String>[
+      for (int d = 0; d < 7; d++) own.date(DateTime(2026, 1, 5 + d), ChartLocaleData.weekday),
+    ];
+  }
 
   String? get semanticLabel => chart.description ?? chart.title;
 
@@ -588,7 +604,7 @@ class _Builder {
         final int i = value.round();
         return i >= 0 && i < names.length ? names[i] : number(value);
       case SpecAxisType.time:
-        return _moment(value);
+        return _moment(value, locale);
       case SpecAxisType.linear:
       case SpecAxisType.log:
         return x.decorate(number(value));
@@ -886,9 +902,8 @@ class _Builder {
   Widget calendar() {
     final SpecSeries s = series.first;
     final SpecLegend legend = _legend(wanted: s.steps != null);
-    final List<String> days = s.sundayFirst
-        ? <String>[_weekdays.last, ..._weekdays.take(6)]
-        : _weekdays;
+    final List<String> names = _days;
+    final List<String> days = s.sundayFirst ? <String>[names.last, ...names.take(6)] : names;
     final ChartData store = plan.data[0]!;
     final int weeks = math.max(1, store.length);
     // A row is the middle of its week: where the first week begins and the last one ends.
@@ -953,6 +968,7 @@ class _Builder {
             final DateTime day = ChartData.calendarDay(hit.x, hit.y.round());
             return _TipBox(
               title:
+                  locale?.date(day, ChartLocaleData.weekdayDate) ??
                   '${_weekdays[day.weekday - 1]} ${day.day} ${_months[day.month - 1]} ${day.year}',
               rows: <_TipRow>[(color: hit.color, label: s.name, value: number(hit.value))],
             );

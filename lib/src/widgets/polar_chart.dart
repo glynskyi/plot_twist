@@ -71,6 +71,7 @@ class PolarChart extends StatelessWidget {
     this.isolate = true,
     this.fallbackSize = const Size(240, 240),
     this.semanticLabel,
+    this.textDirection,
   });
 
   /// Controls and observes the chart. Created internally when null.
@@ -126,6 +127,12 @@ class PolarChart extends StatelessWidget {
   /// A description of the chart for assistive technologies.
   final String? semanticLabel;
 
+  /// The direction the chart reads in: null, the default, is the direction
+  /// of the ambient `Directionality`. In a chart that reads from right to
+  /// left, [left] and [right] change sides. The circle itself is not
+  /// mirrored: angles turn the way [sweepAngle] says in both directions.
+  final TextDirection? textDirection;
+
   @override
   Widget build(BuildContext context) {
     return ChartPolarScope(
@@ -146,6 +153,7 @@ class PolarChart extends StatelessWidget {
         isolate: isolate,
         fallbackSize: fallbackSize,
         semanticLabel: semanticLabel,
+        textDirection: textDirection,
         children: children,
       ),
     );

@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../core/chart_controller.dart';
+import '../core/chart_locale.dart';
 import '../core/chart_view.dart';
 import '../core/scale_controller.dart';
 import '../core/series.dart';
@@ -52,12 +53,16 @@ class RenderChartLayout extends RenderBox
     required ChartViewChannel channel,
     required ChartPointerHub hub,
     Set<Object> horizontalScales = const <Object>{kChartX},
+    Set<Object> mirroredScales = const <Object>{},
+    ChartLocaleData locale = const ChartLocaleData(),
     bool isolate = true,
     Size fallbackSize = const Size(320, 200),
   }) : _controller = controller,
        _channel = channel,
        _hub = hub,
        _horizontalScales = horizontalScales,
+       _mirroredScales = mirroredScales,
+       _locale = locale,
        _isolate = isolate,
        _fallbackSize = fallbackSize;
 
@@ -101,6 +106,25 @@ class RenderChartLayout extends RenderBox
   set horizontalScales(Set<Object> value) {
     if (setEquals(value, _horizontalScales)) return;
     _horizontalScales = value;
+    markNeedsLayout();
+  }
+
+  /// Ids of the scales that run against their usual direction, as the
+  /// horizontal scales of a chart that reads from right to left do.
+  Set<Object> get mirroredScales => _mirroredScales;
+  Set<Object> _mirroredScales;
+  set mirroredScales(Set<Object> value) {
+    if (setEquals(value, _mirroredScales)) return;
+    _mirroredScales = value;
+    markNeedsLayout();
+  }
+
+  /// How the chart writes numbers and dates.
+  ChartLocaleData get locale => _locale;
+  ChartLocaleData _locale;
+  set locale(ChartLocaleData value) {
+    if (value == _locale) return;
+    _locale = value;
     markNeedsLayout();
   }
 
@@ -216,6 +240,8 @@ class RenderChartLayout extends RenderBox
         scaledMax: c.scaledMax,
         extent: horizontal ? plotSize.width : plotSize.height,
         direction: horizontal ? Axis.horizontal : Axis.vertical,
+        mirrored: _mirroredScales.contains(id),
+        locale: _locale,
       );
     }
     return ChartView(

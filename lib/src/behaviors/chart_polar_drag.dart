@@ -182,7 +182,7 @@ class _ChartPolarDragState extends State<ChartPolarDrag> {
 
   double _nudgeStep((double, double) ends) => widget.step ?? (ends.$2 - ends.$1) / 10;
 
-  String _read(double value) => ChartTicks.formatNumber(value);
+  String _read(double value) => ChartLocale.of(context).formatNumber(value);
 
   @override
   Widget build(BuildContext context) {

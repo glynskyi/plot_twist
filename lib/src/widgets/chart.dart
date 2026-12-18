@@ -1,13 +1,16 @@
 import 'package:flutter/widgets.dart';
 
 import '../core/chart_controller.dart';
+import '../core/chart_locale.dart';
 import '../core/chart_view.dart';
 import '../core/scale.dart';
 import '../interaction/pointer_hub.dart';
 import '../rendering/render_chart_layout.dart';
 import '../rendering/view_channel.dart';
+import 'chart_locale.dart';
 import 'chart_scope.dart';
 import 'chart_stack.dart';
+import 'polar_chart.dart';
 
 /// A chart: a plot area whose children share one data-space coordinate
 /// system, surrounded by optional docks for axes and other chrome.
@@ -25,6 +28,9 @@ import 'chart_stack.dart';
 ///
 /// A chart fills the space it is given. Panning and zooming are opt-in: add a
 /// `ChartPanZoom` to [children].
+///
+/// In an app that reads from right to left a chart is the mirror image of
+/// its left-to-right self: see [textDirection].
 class Chart extends StatefulWidget {
   /// Creates a chart.
   const Chart({
@@ -42,6 +48,7 @@ class Chart extends StatefulWidget {
     this.isolate = true,
     this.fallbackSize = const Size(320, 200),
     this.semanticLabel,
+    this.textDirection,
   });
 
   /// Controls and observes the chart. Created internally when null.
@@ -83,6 +90,20 @@ class Chart extends StatefulWidget {
 
   /// A description of the chart for assistive technologies.
   final String? semanticLabel;
+
+  /// The direction the chart reads in. Null, the default, is the direction
+  /// of the ambient `Directionality`, and left to right without one.
+  ///
+  /// A chart that reads from right to left is mirrored: its horizontal
+  /// scales run from right to left (and from left to right when they are
+  /// `reversed`), and [left] and [right] change sides, so an axis in [left]
+  /// is drawn on the right. Everything placed by a data value follows.
+  /// Widgets placed by pixels or by an `Alignment` stay where they are, and
+  /// so do the angles of a polar chart: a circle is not mirrored.
+  ///
+  /// Pass `TextDirection.ltr` to keep one chart as it is in a right-to-left
+  /// app, for example a price chart whose axis stays on the right.
+  final TextDirection? textDirection;
 
   @override
   State<Chart> createState() => _ChartState();
@@ -137,6 +158,16 @@ class _ChartState extends State<Chart> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final TextDirection direction =
+        widget.textDirection ?? Directionality.maybeOf(context) ?? TextDirection.ltr;
+    final bool mirrored = direction == TextDirection.rtl;
+    final Set<Object> horizontal = <Object>{kChartX, ...widget.xScales.keys};
+    // The angles of a polar chart run around a circle, which is not mirrored.
+    final Object? angle = ChartPolarScope.maybeOf(context)?.angleScale;
+    // Both lists are in visual order, so the mirror image of one side is the
+    // other side read backwards.
+    final Iterable<Widget> left = mirrored ? widget.right.reversed : widget.left;
+    final Iterable<Widget> right = mirrored ? widget.left.reversed : widget.right;
     Widget result = ChartScope(
       controller: _controller,
       channel: _channel,
@@ -145,13 +176,20 @@ class _ChartState extends State<Chart> with TickerProviderStateMixin {
         controller: _controller,
         channel: _channel,
         hub: _hub,
-        horizontalScales: <Object>{kChartX, ...widget.xScales.keys},
+        horizontalScales: horizontal,
+        mirroredScales: mirrored
+            ? <Object>{
+                for (final Object id in horizontal)
+                  if (id != angle) id,
+              }
+            : const <Object>{},
+        locale: ChartLocale.of(context),
         isolate: widget.isolate,
         fallbackSize: widget.fallbackSize,
         children: <Widget>[
-          for (final Widget w in widget.left) _dock(ChartSide.left, w),
+          for (final Widget w in left) _dock(ChartSide.left, w),
           for (final Widget w in widget.top) _dock(ChartSide.top, w),
-          for (final Widget w in widget.right) _dock(ChartSide.right, w),
+          for (final Widget w in right) _dock(ChartSide.right, w),
           for (final Widget w in widget.bottom) _dock(ChartSide.bottom, w),
           _ChartSlot(side: null, child: ChartStack(children: widget.children)),
         ],
@@ -189,6 +227,8 @@ class _ChartLayout extends MultiChildRenderObjectWidget {
     required this.channel,
     required this.hub,
     required this.horizontalScales,
+    required this.mirroredScales,
+    required this.locale,
     required this.isolate,
     required this.fallbackSize,
     super.children,
@@ -198,6 +238,8 @@ class _ChartLayout extends MultiChildRenderObjectWidget {
   final ChartViewChannel channel;
   final ChartPointerHub hub;
   final Set<Object> horizontalScales;
+  final Set<Object> mirroredScales;
+  final ChartLocaleData locale;
   final bool isolate;
   final Size fallbackSize;
 
@@ -207,6 +249,8 @@ class _ChartLayout extends MultiChildRenderObjectWidget {
     channel: channel,
     hub: hub,
     horizontalScales: horizontalScales,
+    mirroredScales: mirroredScales,
+    locale: locale,
     isolate: isolate,
     fallbackSize: fallbackSize,
   );
@@ -218,6 +262,8 @@ class _ChartLayout extends MultiChildRenderObjectWidget {
       ..channel = channel
       ..hub = hub
       ..horizontalScales = horizontalScales
+      ..mirroredScales = mirroredScales
+      ..locale = locale
       ..isolate = isolate
       ..fallbackSize = fallbackSize;
   }

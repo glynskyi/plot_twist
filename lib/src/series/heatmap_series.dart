@@ -121,7 +121,7 @@ class HeatmapSeries extends StatelessWidget {
   final ChartCellColor? colorOf;
 
   /// Writes a value for the legend. Defaults to as many decimals as tell
-  /// its entries apart.
+  /// its entries apart, written as the `ChartLocale` of the app says.
   final ChartValueFormatter? format;
 
   /// The width of a cell in data units: the distance between two rows.
@@ -191,6 +191,7 @@ class HeatmapSeries extends StatelessWidget {
         step: step,
         gap: gap,
         cornerRadius: cornerRadius,
+        locale: ChartLocale.of(context),
         xScale: xScale,
         yScale: yScale,
       ),
@@ -215,6 +216,7 @@ class HeatmapSeriesPainter extends ChartSeriesPainter {
     this.step,
     this.gap = 1,
     this.cornerRadius = 0,
+    this.locale = const ChartLocaleData(),
     super.xScale,
     super.yScale,
   }) : assert(colors.isNotEmpty, 'A heatmap needs a colour'),
@@ -256,6 +258,9 @@ class HeatmapSeriesPainter extends ChartSeriesPainter {
 
   /// Corner radius in logical pixels.
   final double cornerRadius;
+
+  /// How the values of the legend are written where [format] is null.
+  final ChartLocaleData locale;
 
   // Values that are shaded each on their own are still drawn in this many
   // colours, so that cells of one colour go to the canvas together.
@@ -385,7 +390,7 @@ class HeatmapSeriesPainter extends ChartSeriesPainter {
   }
 
   String _write(double value, int decimals) =>
-      format?.call(value) ?? value.toStringAsFixed(decimals);
+      format?.call(value) ?? locale.number(value, decimals);
 
   @override
   bool shouldRepaint(HeatmapSeriesPainter oldDelegate) =>
@@ -400,13 +405,16 @@ class HeatmapSeriesPainter extends ChartSeriesPainter {
       oldDelegate.format != format ||
       oldDelegate.step != step ||
       oldDelegate.gap != gap ||
-      oldDelegate.cornerRadius != cornerRadius;
+      oldDelegate.cornerRadius != cornerRadius ||
+      oldDelegate.locale != locale;
 
   @override
   bool shouldRescale(HeatmapSeriesPainter oldDelegate) =>
       !identical(oldDelegate.data, data) ||
       oldDelegate._count != _count ||
-      oldDelegate.step != step;
+      oldDelegate.step != step ||
+      // Not the extent, but the legend reads its entries again on the same signal.
+      oldDelegate.locale != locale;
 
   @override
   ChartDataBounds? bounds({ChartRange? xWindow, ChartRange? yWindow}) {

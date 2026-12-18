@@ -3,6 +3,7 @@ import 'dart:ui' show Offset, Rect, Size;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Axis;
 
+import 'chart_locale.dart';
 import 'range.dart';
 import 'scale.dart';
 import 'ticks.dart';
@@ -25,6 +26,8 @@ class ChartScaleView {
     required this.scaledMax,
     required this.extent,
     required this.direction,
+    this.mirrored = false,
+    this.locale = const ChartLocaleData(),
   });
 
   /// The id of the scale within its chart.
@@ -45,6 +48,15 @@ class ChartScaleView {
   /// Whether the scale runs horizontally or vertically on screen.
   final Axis direction;
 
+  /// Whether the scale runs against its usual direction because the chart
+  /// reads from right to left: a horizontal scale of such a chart has its low
+  /// values on the right, and on the left when it is `reversed` as well.
+  final bool mirrored;
+
+  /// How the chart writes numbers and dates. The default labels of [ticks]
+  /// are written with it.
+  final ChartLocaleData locale;
+
   /// Lower bound of the visible window, in data units.
   late final double min = scale.invert(scaledMin);
 
@@ -62,7 +74,7 @@ class ChartScaleView {
 
   // Whether pixel coordinates grow against scale values. Vertical scales grow
   // upwards by default, i.e. against the pixel axis.
-  bool get _flipped => (direction == Axis.vertical) != scale.reversed;
+  bool get _flipped => (direction == Axis.vertical) != (scale.reversed != mirrored);
 
   /// The pixel position of [value] along the plot.
   double toPixel(double value) => scaledToPixel(scale.transform(value));
@@ -94,7 +106,7 @@ class ChartScaleView {
 
   /// What a tick provider needs to know about this window.
   ChartTickContext get tickContext =>
-      ChartTickContext(min: min, max: max, extent: extent, direction: direction);
+      ChartTickContext(min: min, max: max, extent: extent, direction: direction, locale: locale);
 
   /// The ticks for this window, computed once on demand.
   late final List<ChartTick> ticks = scale.effectiveTicks.generate(tickContext);
@@ -112,10 +124,13 @@ class ChartScaleView {
       other.scaledMin == scaledMin &&
       other.scaledMax == scaledMax &&
       other.extent == extent &&
-      other.direction == direction;
+      other.direction == direction &&
+      other.mirrored == mirrored &&
+      other.locale == locale;
 
   @override
-  int get hashCode => Object.hash(id, scale, scaledMin, scaledMax, extent, direction);
+  int get hashCode =>
+      Object.hash(id, scale, scaledMin, scaledMax, extent, direction, mirrored, locale);
 
   @override
   String toString() => 'ChartScaleView($id: $min..$max over ${extent}px)';

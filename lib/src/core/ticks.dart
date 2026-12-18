@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Axis;
 
+import 'chart_locale.dart';
+
 /// One mark on a scale: a data [value] and its default text [label].
 @immutable
 class ChartTick {
@@ -59,6 +61,7 @@ class ChartTickContext {
     required this.max,
     required this.extent,
     required this.direction,
+    this.locale = const ChartLocaleData(),
   });
 
   /// Lower bound of the visible window, in data units.
@@ -72,6 +75,15 @@ class ChartTickContext {
 
   /// Whether the scale runs horizontally or vertically on screen.
   final Axis direction;
+
+  /// How the chart writes numbers and dates: what a `ChartLocale` above it
+  /// says, or the default. Ticks without a format of their own write their
+  /// labels with it.
+  final ChartLocaleData locale;
+
+  /// The default label of a tick at [value]: written by [locale], with the
+  /// decimals that tell ticks a [step] apart.
+  String formatNumber(double value, {double? step}) => locale.formatNumber(value, step: step);
 
   /// A sensible number of ticks for [spacing] logical pixels between ticks.
   int targetCount(double? spacing) {
@@ -143,24 +155,13 @@ abstract class ChartTicks {
   }
 
   /// Formats [value] with just enough decimals to distinguish steps of [step].
-  static String formatNumber(double value, {double? step}) {
-    if (!value.isFinite) return '';
-    int decimals = 0;
-    if (step != null && step > 0) {
-      // The fewest decimals that write the step exactly: 2.5 needs one, 0.25 two.
-      double scaled = step;
-      while (decimals < 10 && (scaled - scaled.roundToDouble()).abs() > 1e-9 * scaled.abs()) {
-        scaled *= 10;
-        decimals++;
-      }
-    } else {
-      final double abs = value.abs();
-      if (abs != abs.roundToDouble()) decimals = abs < 1 ? 3 : (abs < 100 ? 2 : 1);
-    }
-    String text = value.toStringAsFixed(decimals);
-    if (double.parse(text) == 0) text = 0.0.toStringAsFixed(decimals);
-    return text;
-  }
+  ///
+  /// This is the default writing, with a decimal point. A label that should
+  /// follow the `ChartLocale` of the app is written by
+  /// `ChartLocaleData.formatNumber`, or in a tick provider by
+  /// [ChartTickContext.formatNumber].
+  static String formatNumber(double value, {double? step}) =>
+      const ChartLocaleData().formatNumber(value, step: step);
 }
 
 /// "Nice" ticks for a linear scale: multiples of 1, 2, 2.5 or 5 × 10ⁿ.
@@ -212,9 +213,7 @@ class LinearTicks extends ChartTicks {
       final double value = first + i * step;
       if (value > context.max + step * 1e-9) break;
       final double clean = (value / step).roundToDouble() * step;
-      ticks.add(
-        ChartTick(clean, format?.call(clean) ?? ChartTicks.formatNumber(clean, step: step)),
-      );
+      ticks.add(ChartTick(clean, format?.call(clean) ?? context.formatNumber(clean, step: step)));
     }
     return ticks;
   }
@@ -245,7 +244,7 @@ class FixedTicks extends ChartTicks {
   List<ChartTick> generate(ChartTickContext context) => <ChartTick>[
     for (final double v in values)
       if (v >= context.min && v <= context.max)
-        ChartTick(v, format?.call(v) ?? ChartTicks.formatNumber(v)),
+        ChartTick(v, format?.call(v) ?? context.formatNumber(v)),
   ];
 
   @override
@@ -316,7 +315,7 @@ class LogTicks extends ChartTicks {
       final int skip = ((hi - lo) / target).ceil();
       return <ChartTick>[
         for (int e = (lo / skip).ceil() * skip; e <= hi; e += skip)
-          if (_contains(context, _value(1, e))) _tick(_value(1, e), 1),
+          if (_contains(context, _value(1, e))) _tick(context, _value(1, e), 1),
       ];
     }
     // The finest set of mantissas that still fits: 1, then 1-2-5, then 1…9.
@@ -331,7 +330,7 @@ class LogTicks extends ChartTicks {
       final List<ChartTick> ticks = <ChartTick>[
         for (int e = lo; e <= hi; e++)
           for (final double m in mantissas)
-            if (_contains(context, _value(m, e))) _tick(_value(m, e), m == 1 ? 1 : 0),
+            if (_contains(context, _value(m, e))) _tick(context, _value(m, e), m == 1 ? 1 : 0),
       ];
       if (ticks.length > target) break;
       best = ticks;
@@ -350,8 +349,8 @@ class LogTicks extends ChartTicks {
   static bool _contains(ChartTickContext context, double v) =>
       v >= context.min * (1 - 1e-12) && v <= context.max * (1 + 1e-12);
 
-  ChartTick _tick(double v, int level) =>
-      ChartTick(v, format?.call(v) ?? ChartTicks.formatNumber(v, step: v), level: level);
+  ChartTick _tick(ChartTickContext context, double v, int level) =>
+      ChartTick(v, format?.call(v) ?? context.formatNumber(v, step: v), level: level);
 
   @override
   bool operator ==(Object other) =>
@@ -408,7 +407,7 @@ class BandTicks extends ChartTicks {
       final List<String>? names = labels;
       final String label = names != null && i >= 0 && i < names.length
           ? names[i]
-          : (format?.call(i.toDouble()) ?? '$i');
+          : (format?.call(i.toDouble()) ?? context.locale.number(i.toDouble(), 0));
       ticks.add(ChartTick(i.toDouble(), label));
     }
     return ticks;
@@ -468,10 +467,6 @@ class TimeTicks extends ChartTicks {
 
   /// Custom label formatter.
   final ChartTimeFormatter? format;
-
-  static const List<String> _months = <String>[
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', //
-  ];
 
   // (unit, count, approximate length in ms)
   static const List<(ChartTimeUnit, int, double)> _steps = <(ChartTimeUnit, int, double)>[
@@ -571,30 +566,22 @@ class TimeTicks extends ChartTicks {
     }
   }
 
-  static String _two(int v) => v < 10 ? '0$v' : '$v';
+  // The pattern of `ChartLocaleData` a tick at a step of [unit] is written
+  // in.
+  static String _pattern(ChartTimeUnit unit, bool isBoundary) => switch (unit) {
+    ChartTimeUnit.year => ChartLocaleData.year,
+    ChartTimeUnit.month => isBoundary ? ChartLocaleData.year : ChartLocaleData.month,
+    ChartTimeUnit.day => isBoundary ? ChartLocaleData.monthYear : ChartLocaleData.monthDay,
+    ChartTimeUnit.hour ||
+    ChartTimeUnit.minute => isBoundary ? ChartLocaleData.monthDay : ChartLocaleData.time,
+    ChartTimeUnit.second => ChartLocaleData.timeSeconds,
+    ChartTimeUnit.millisecond => ChartLocaleData.seconds,
+  };
 
-  /// The default label for [t] at a step of [unit].
-  static String defaultFormat(DateTime t, ChartTimeUnit unit, bool isBoundary) {
-    switch (unit) {
-      case ChartTimeUnit.year:
-        return '${t.year}';
-      case ChartTimeUnit.month:
-        return isBoundary ? '${t.year}' : _months[t.month - 1];
-      case ChartTimeUnit.day:
-        return isBoundary
-            ? '${_months[t.month - 1]} ${t.year}'
-            : '${_months[t.month - 1]} ${t.day}';
-      case ChartTimeUnit.hour:
-      case ChartTimeUnit.minute:
-        return isBoundary
-            ? '${_months[t.month - 1]} ${t.day}'
-            : '${_two(t.hour)}:${_two(t.minute)}';
-      case ChartTimeUnit.second:
-        return '${_two(t.hour)}:${_two(t.minute)}:${_two(t.second)}';
-      case ChartTimeUnit.millisecond:
-        return '${_two(t.second)}.${t.millisecond.toString().padLeft(3, '0')}';
-    }
-  }
+  /// The default label for [t] at a step of [unit], in English. Ticks
+  /// without a [format] write it as the `ChartLocale` of the app says.
+  static String defaultFormat(DateTime t, ChartTimeUnit unit, bool isBoundary) =>
+      ChartLocaleData.defaultDate(t, _pattern(unit, isBoundary));
 
   bool _isBoundary(DateTime t, ChartTimeUnit unit) {
     switch (unit) {
@@ -635,7 +622,11 @@ class TimeTicks extends ChartTicks {
       if (value >= context.min) {
         final bool boundary = _isBoundary(t, unit);
         ticks.add(
-          ChartTick(value, (format ?? defaultFormat)(t, unit, boundary), level: boundary ? 1 : 0),
+          ChartTick(
+            value,
+            format?.call(t, unit, boundary) ?? context.locale.date(t, _pattern(unit, boundary)),
+            level: boundary ? 1 : 0,
+          ),
         );
       }
       t = _advance(t, unit, n);

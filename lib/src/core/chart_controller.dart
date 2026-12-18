@@ -433,6 +433,8 @@ class ChartController {
       scaledMax: c.scaledMax,
       extent: laidOut.extent,
       direction: laidOut.direction,
+      mirrored: laidOut.mirrored,
+      locale: laidOut.locale,
     );
   }
 
