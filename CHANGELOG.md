@@ -1,3 +1,91 @@
+## 0.7.0
+
+Treemaps, timelines and sparklines. Charts write numbers and dates in the
+language of the app, mirror in right-to-left languages, and take a theme
+from the colours of a design system.
+
+### New
+
+- `TreemapSeries`: cuts the plot into a tile for each row of a `ChartData`,
+  as large as its value, in a squarified layout. With `groups` the tiles of
+  a group lie together under its name, and groups can be inside groups. The
+  tiles of a group share a colour of the palette; with a `colorColumn`, or
+  without groups, a tile is coloured by a value through `colors`, `min`,
+  `max` and `steps`, as a heatmap cell is, or by `colorOf`. A tile writes
+  its name and its value, as many lines as fit and cut short where a line is
+  too wide; `tileLabel` and `format` change the text. A `ChartLegend` lists
+  the groups or the colours. The treemap covers the values from 0 to 1 on
+  both scales, so `ChartPanZoom` and the scale controllers zoom into it, and
+  `ChartCrosshair.point` with a `ChartTooltip` answers for the tile under
+  the pointer. The `datum` of a hit is a `ChartTreemapTile`, with the bounds
+  of the tile and of its groups in data units.
+- `Sparkline(values)` and `Sparkline.bars(values)`: a small chart of a list
+  of values, without axes, for a cell of a table or a row of a list. A line
+  can be filled and have dots on its last value, its extremes or every
+  value (`SparklinePoints`); bars below the `baseline` can have a
+  `negativeColor`. It fills the box it is given, or 80 by 24 without one,
+  and has no gesture recognizer, ticker or layer of its own.
+- Timelines: `BarSeries(roundBase: true)` rounds the base of each bar as
+  well as its end, for bars that run from a start to an end. Rows that share
+  an x share a row of the chart, and a hit is now the bar under the pointer,
+  or the nearest of them, instead of any one of the rows.
+- `ChartDataLabelPosition.insideBase`: a label inside its bar at the end the
+  bar grows from, which is the start of a bar of a timeline. It stays on the
+  plot while what is left of the bar has room for it.
+- `ChartDataLabels.overflow` with `ChartLabelOverflow.ellipsis`: a label
+  longer than its bar is cut short and ends in an ellipsis instead of being
+  left out. The default, `ChartLabelOverflow.hide`, leaves it out as before.
+- `ChartLocale` and `ChartLocaleData`: a `ChartLocale` above charts writes
+  every number and date of them: the ticks of linear, log, band and time
+  scales, the default tooltip, data labels, the legends of heatmaps and
+  treemaps, the value a `ChartPolarDrag` gives a screen reader and the
+  charts of a `JsonChart`.
+  `ChartLocaleData(number:, date:)` takes two functions, so the formatters
+  of the `intl` package fit in; a date is asked for with a skeleton such as
+  `yMMMd`, which `DateFormat` understands. `ChartLocaleData.symbols` sets
+  the decimal and group separators and the names of the months and weekdays
+  without a package. A `format` given to an axis, ticks or a series still
+  wins. `ChartTickContext.locale` and `ChartTickContext.formatNumber` give
+  custom ticks the locale.
+- Right to left: under a right-to-left `Directionality` a `Chart` mirrors.
+  Horizontal scales run from the right, the side slots on the left and the
+  right change sides, and gestures, hit tests, tooltips and widgets placed
+  by a data value follow; a widget placed by pixels stays where it is.
+  `Chart.textDirection` and `PolarChart.textDirection` set one chart apart.
+  A `PolarChart` keeps its circle and changes the sides of its docks. A
+  `Sparkline` and a `TreemapSeries` are mirrored too.
+- `ChartThemeData.fromColors`: a theme made of the colours of a design
+  system, such as a Material colour scheme. Only `foreground` is needed; the
+  colours of labels, axes, the grid, the crosshair and the tooltip can be
+  given, and a `seed` gives the series their colours.
+- `ChartThemeData.seededPalette(seed)`: colours for series that start from
+  one colour, with hues around the colour wheel at its strength, worked out
+  in the OKLCH colour space. A dark `brightness` makes them lighter.
+
+### Changed
+
+- A chart under a right-to-left `Directionality` is mirrored, where it used
+  to be laid out from the left. Pass `textDirection: TextDirection.ltr` to
+  keep a chart as it was.
+- The dot of the default tooltip keeps its gap to the name in a
+  right-to-left app.
+- `ChartTicks.formatNumber` writes a number as `ChartLocaleData` does by
+  default, which is what it wrote before.
+
+### Gallery
+
+- A31, "Treemap", is new: a made-up market whose tiles are sized by worth,
+  grouped by sector and coloured by the change of the day. A tap zooms into
+  a sector and a double tap shows all of it again.
+- A32, "Timeline", is new: a project plan of tasks in lanes, coloured by
+  whether they are done, with a line for today and the dates of a task under
+  the pointer.
+- A33, "Locale, right to left and theme", is new: one chart in English,
+  German or Arabic with the formatters of `intl`, which reads from the right
+  in Arabic, and a palette from one of four seed colours.
+- A24 is made of `Sparkline`s: a line and bars on each of its 500 rows.
+- The gallery makes its chart theme with `ChartThemeData.fromColors`.
+
 ## 0.6.0
 
 A chart can be drawn from a description in JSON, as a language model or a

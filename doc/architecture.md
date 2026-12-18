@@ -10,7 +10,7 @@ everything, but an app developer must be able to add what a project needs
 without forking. The test case is a real one: draw a dot where the line
 crosses the Y axis, and keep it on the axis while the user scrolls.
 
-[aspects.md](aspects.md) lists the 30 things the architecture was checked
+[aspects.md](aspects.md) lists the 33 things the architecture was checked
 against.
 
 ## Why this design fits a chart
@@ -96,6 +96,14 @@ the plot rectangle and builds a `ChartView`: the plot size and, per scale,
 `toPixel`, `toValue` and the ticks. Automatic windows are resolved from the
 bounds that the registered series report. `ChartController.view` keeps the
 last view for event handlers.
+
+The view is also where a chart follows the language of its app. Under a
+right-to-left `Directionality` the horizontal scales of the view are
+mirrored: their `toPixel` and `toValue` run from the right edge. Painters,
+hit tests, gestures and `ChartPositioned` all go through those two
+functions, so they follow without code of their own. Each scale of the view
+carries the `ChartLocale` of the chart as well, and its ticks are written
+with it.
 
 ### 3. A view channel instead of rebuilds
 
@@ -302,12 +310,12 @@ for it.
 
 ```
 lib/plot_twist.dart      the public library
-lib/src/core/            ranges, scales, ticks, controllers, the view, the series contract, the polar frame
+lib/src/core/            ranges, scales, ticks, the locale, controllers, the view, the series contract, the polar frame
 lib/src/data/            ChartData
 lib/src/rendering/       the chart, stack and axis render objects, the view channel
-lib/src/widgets/         Chart, PolarChart, ChartStack, ChartPositioned, ChartPaint, ChartAxis, themes
+lib/src/widgets/         Chart, PolarChart, Sparkline, ChartStack, ChartPositioned, ChartPaint, ChartAxis, themes, ChartLocale
 lib/src/interaction/     the pointer hub and the pan and zoom recognizer
-lib/src/series/          line, bar, scatter, candlestick, heatmap, pie, radial bar, radar, rose  (public API only)
+lib/src/series/          line, bar, scatter, candlestick, heatmap, treemap, pie, radial bar, radar, rose  (public API only)
 lib/src/layers/          grids, reference lines, data labels, the legend, the polar axis, zones, the needle  (public API only)
 lib/src/behaviors/       pan and zoom, crosshair, tooltip, loader, animated data, appear, the polar drag  (public API only)
 lib/src/spec/            charts from JSON: the format's tables, its schema, the parser and JsonChart  (public API only)

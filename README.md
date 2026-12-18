@@ -6,7 +6,7 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/glynskyi/plot_twist/blob/main/LICENSE)
 
 Composable charts for Flutter. **[Try the live gallery](https://glynskyi.github.io/plot_twist/)**:
-30 demos, each one small file.
+33 demos, each one small file.
 
 <table>
 <tr>
@@ -37,8 +37,11 @@ Each picture opens its demo in the gallery. Other demos show
 [a custom series](https://glynskyi.github.io/plot_twist/#/a8),
 [progress rings](https://glynskyi.github.io/plot_twist/#/a27),
 [axis labels that turn when they have no room](https://glynskyi.github.io/plot_twist/#/a28),
-[a chart drawn from JSON](https://glynskyi.github.io/plot_twist/#/a30)
-and [500 sparklines in a list](https://glynskyi.github.io/plot_twist/#/a24).
+[a chart drawn from JSON](https://glynskyi.github.io/plot_twist/#/a30),
+[a treemap](https://glynskyi.github.io/plot_twist/#/a31),
+[a project timeline](https://glynskyi.github.io/plot_twist/#/a32),
+[a chart in Arabic that reads from the right](https://glynskyi.github.io/plot_twist/#/a33)
+and [500 rows of sparklines in a list](https://glynskyi.github.io/plot_twist/#/a24).
 
 A plot_twist chart is a `Stack` in data space. Series, grids, axes, tooltips
 and your own widgets are ordinary children that share one coordinate system.
@@ -55,10 +58,12 @@ instead of forking the library.
   automatic ranges, tooltips and crosshairs for free, the same way the
   built-in line, bar, scatter and candlestick series do.
 - Line and area charts, vertical and horizontal bar charts, scatter plots,
-  candlestick charts and heatmaps, a calendar heatmap among them. Stacked
-  bars and stacked areas; candles that are filled, hollow or OHLC bars. Data
-  labels, a legend, reference lines and an appear animation are layers you
-  add.
+  candlestick charts, heatmaps (a calendar heatmap among them), treemaps and
+  timelines. Stacked bars and stacked areas; candles that are filled, hollow
+  or OHLC bars. Data labels, a legend, reference lines and an appear
+  animation are layers you add.
+- A `Sparkline` for a cell of a table or a row of a list: a line or bars of a
+  list of values, cheap enough for hundreds in a list.
 - Axis labels that fit: on a crowded axis they turn, stand in rows or are
   cut short instead of disappearing, and lie level again when there is room.
 - Pie and doughnut (donut) charts, gauges, progress rings, radar and rose
@@ -67,6 +72,9 @@ instead of forking the library.
   gauge can be a dial that the user turns.
 - Linear, log, time and band scales, or your own transform. A time scale
   draws a time series with ticks that follow the calendar.
+- Numbers and dates in the language of the app through a `ChartLocale`, and
+  charts that mirror in right-to-left languages. A theme made from the
+  colours of a design system, such as a Material colour scheme.
 - Charts from JSON: a `JsonChart` draws a chart that a language model or a
   server describes, with a JSON Schema to give the model and a check whose
   messages the model can act on (see [Charts from JSON](#charts-from-json)).
@@ -88,7 +96,7 @@ To hear about new versions, watch the repository's releases on GitHub
 
 ```yaml
 dependencies:
-  plot_twist: ^0.6.0
+  plot_twist: ^0.7.0
 ```
 
 ```dart
@@ -122,8 +130,8 @@ class PriceChart extends StatelessWidget {
 
 The Y axis follows whatever the X window shows. Drag to pan, pinch or scroll
 to zoom, drag an axis to stretch it, and double-tap to reset. A chart with no
-behaviors allocates no recognizers or tickers, so 500 sparklines in a list
-stay cheap.
+behaviors allocates no recognizers or tickers, so 500 rows of sparklines in a
+list stay cheap.
 
 Coming from fl_chart? [doc/coming_from_fl_chart.md](doc/coming_from_fl_chart.md)
 maps its concepts onto plot_twist and shows three charts written in both.
@@ -618,6 +626,122 @@ Chart(
 `ChartData.calendarDay(hit.x, hit.y.round())` is the day of a cell, for a
 tooltip.
 
+## Treemaps
+
+A `TreemapSeries` cuts the plot into a tile for each row of a `ChartData`, as
+large as its value. With `groups` the tiles of a group lie together under its
+name, and groups can be inside groups.
+
+```dart
+Chart(
+  bottom: const <Widget>[ChartLegend()],
+  children: <Widget>[
+    TreemapSeries(
+      data: ChartData.fromValues(<double>[for (final Stock s in stocks) s.worth]),
+      labels: <String>[for (final Stock s in stocks) s.name],
+      groups: <List<String>>[
+        for (final Stock s in stocks) <String>[s.sector],
+      ],
+    ),
+    const ChartCrosshair.point(), // picks the tile under the pointer
+    const ChartTooltip(),
+  ],
+)
+```
+
+<a href="https://glynskyi.github.io/plot_twist/#/a31"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/doc/screenshots/a31.png" width="720" alt="A treemap of 23 companies in six sectors, each tile sized by worth and coloured from red to green by the change of the day, with a tooltip on one tile"></a>
+
+- The tiles of a group share a colour of the palette, and the legend lists
+  the groups. With a `colorColumn` a tile is coloured by a value of its row
+  instead, as a heatmap cell is: `colors`, `min`, `max` and `steps` work the
+  same way.
+- A tile writes its name and its value, as many lines as fit. A line that is
+  too wide is cut short, and a tile too small for a line has none.
+- The treemap covers the values from 0 to 1 on both scales, so `ChartPanZoom`
+  zooms into it. The `datum` of a hit is a `ChartTreemapTile`, with the bounds
+  of the tile and of its groups in data units:
+
+```dart
+final ChartTreemapTile tile = hit.datum! as ChartTreemapTile;
+final ChartDataBounds sector = tile.groupBounds.first;
+chart.x.animateTo(sector.x!.min, sector.x!.max);
+chart.y.animateTo(sector.y!.min, sector.y!.max);
+```
+
+## Timelines
+
+A timeline is bars that lie on a time scale, each from a start to an end.
+Tasks with the same x share a row, as the tasks of one lane do, and a pointer
+finds the bar it is on.
+
+```dart
+final ChartData plan = ChartData.from<Task>(
+  tasks,
+  x: (Task t) => t.lane.toDouble(),
+  y: (Task t) => t.end.chartValue,
+  more: <double Function(Task)>[(Task t) => t.start.chartValue],
+);
+
+Chart(
+  x: const TimeScale(utc: true),
+  y: const BandScale(labels: lanes, reversed: true),
+  left: const <Widget>[ChartAxis()],
+  bottom: const <Widget>[ChartAxis()],
+  children: <Widget>[
+    BarSeries(
+      data: plan,
+      baseColumn: 1, // the starts
+      direction: Axis.horizontal,
+      cornerRadius: 4,
+      roundBase: true,
+    ),
+    ChartDataLabels(
+      position: ChartDataLabelPosition.insideBase,
+      overflow: ChartLabelOverflow.ellipsis,
+      format: (ChartHit bar) => tasks[bar.index!].name,
+    ),
+    ChartReferenceLine.x(today.chartValue, label: const Text('Today')),
+    const ChartPanZoom(),
+  ],
+)
+```
+
+<a href="https://glynskyi.github.io/plot_twist/#/a32"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/doc/screenshots/a32.png" width="720" alt="A project plan of tasks in six lanes, grey when done, blue in progress and pale when planned, with a dashed line for today and a tooltip with the dates of a task"></a>
+
+- `insideBase` puts a label at the start of its bar, and
+  `ChartLabelOverflow.ellipsis` cuts a label that is wider than its bar
+  instead of leaving it out.
+- `roundBase` rounds the start of a bar as well as its end.
+- It draws the chart only: arrows between tasks and moving a task by dragging
+  it are app code.
+
+## Sparklines
+
+A `Sparkline` is a small chart of a list of values, without axes, for a cell
+of a table or a row of a list. It fills the box it is given.
+
+```dart
+Row(
+  children: <Widget>[
+    Expanded(child: Text(stock.name)),
+    SizedBox(
+      width: 96,
+      height: 28,
+      child: Sparkline(stock.lastMonth, fill: true, points: SparklinePoints.last),
+    ),
+    SizedBox(
+      width: 64,
+      height: 28,
+      child: Sparkline.bars(stock.dailyChanges, color: green, negativeColor: red),
+    ),
+  ],
+)
+```
+
+A sparkline has no gesture recognizer, ticker or layer of its own, so a list
+of hundreds scrolls cheaply. For a tooltip or a second series, write the
+`Chart`.
+
 ## Charts from JSON
 
 A `JsonChart` draws a chart from a description in JSON: what a language
@@ -669,6 +793,57 @@ if (errors.isNotEmpty) {
 [doc/charts_from_json.md](doc/charts_from_json.md) has the whole format with
 an example of each chart, the steps for a language model, and a catalog item
 for [GenUI](https://pub.dev/packages/genui).
+
+## Languages and right to left
+
+A `ChartLocale` above charts writes their numbers and dates: tick labels, the
+default tooltip, data labels, legends and the charts of a `JsonChart`. It
+takes two functions, so the formatters of the `intl` package fit:
+
+```dart
+ChartLocale(
+  data: ChartLocaleData(
+    number: (double value, int decimals) =>
+        NumberFormat.decimalPatternDigits(locale: tag, decimalDigits: decimals).format(value),
+    date: (DateTime time, String pattern) => DateFormat(pattern, tag).format(time),
+  ),
+  child: app,
+)
+```
+
+`pattern` is a skeleton such as `yMMMd` or `jm`, which `DateFormat`
+understands once `initializeDateFormatting` has loaded the language. Without
+the `intl` package, `ChartLocaleData.symbols` sets the separators and the
+names of the months and weekdays. A `format` given to an axis or a series
+still wins.
+
+Under a right-to-left `Directionality`, as in an app in Arabic or Hebrew, a
+`Chart` mirrors: horizontal scales run from the right, the docks on the left
+and the right change sides, and gestures, tooltips and widgets placed by a
+value follow. `Chart(textDirection: TextDirection.ltr)` keeps one chart as it
+is. A `PolarChart` keeps its circle and changes the sides of its docks.
+
+`ChartThemeData.fromColors` makes a theme from the colours of a design
+system. From a Material theme:
+
+```dart
+ChartThemeData chartThemeOf(ThemeData theme) {
+  final ColorScheme scheme = theme.colorScheme;
+  return ChartThemeData.fromColors(
+    foreground: scheme.onSurface,
+    labelColor: scheme.onSurfaceVariant,
+    axisColor: scheme.outline,
+    gridColor: scheme.outlineVariant,
+    seed: scheme.primary, // the series get colours that start from it
+    tooltipColor: scheme.inverseSurface,
+    tooltipForeground: scheme.onInverseSurface,
+    textStyle: theme.textTheme.bodySmall,
+  );
+}
+```
+
+Put the result in a `ChartTheme` above your charts. The package itself does
+not import Material.
 
 ## Performance
 
@@ -723,21 +898,23 @@ and a test fails if any demo goes over 120 lines.
 
 | | Aspect | Lines | | Aspect | Lines |
 |---|---|---|---|---|---|
-| A1 | Viewport controller | 76 | A16 | Linked charts | 82 |
-| A2 | 2D pan and zoom | 54 | A17 | Editable annotations | 106 |
-| A3 | Edge-crossing marker | 90 | A18 | Accessibility | 95 |
-| A4 | Widgets as tooltips | 93 | A19 | Animated transitions | 78 |
-| A5 | Infinite history | 86 | A20 | Legend outside the chart | 68 |
-| A6 | Lazy widget markers | 82 | A21 | Pie, gauge and radar | 113 |
-| A7 | Widgets as axis labels | 82 | A22 | Data-driven styling | 86 |
-| A8 | Custom series | 99 | A23 | Navigator by composition | 90 |
-| A9 | Gestures that coexist | 113 | A24 | Many small charts | 65 |
-| A10 | One million points | 66 | A25 | Export to PNG | 85 |
-| A11 | Mixed series, two Y axes | 87 | A26 | Candlesticks | 109 |
-| A12 | Crosshair as shared state | 94 | A27 | Dials, rings and a rose chart | 113 |
-| A13 | Auto-fit Y | 61 | A28 | Axis labels that fit | 79 |
-| A14 | Pluggable scales | 86 | A29 | Heatmaps | 108 |
-| A15 | Live data | 85 | A30 | A chart from JSON | 119 |
+| A1 | Viewport controller | 76 | A18 | Accessibility | 95 |
+| A2 | 2D pan and zoom | 54 | A19 | Animated transitions | 78 |
+| A3 | Edge-crossing marker | 90 | A20 | Legend outside the chart | 68 |
+| A4 | Widgets as tooltips | 93 | A21 | Pie, gauge and radar | 113 |
+| A5 | Infinite history | 86 | A22 | Data-driven styling | 86 |
+| A6 | Lazy widget markers | 82 | A23 | Navigator by composition | 90 |
+| A7 | Widgets as axis labels | 82 | A24 | Many small charts | 57 |
+| A8 | Custom series | 99 | A25 | Export to PNG | 85 |
+| A9 | Gestures that coexist | 113 | A26 | Candlesticks | 109 |
+| A10 | One million points | 66 | A27 | Dials, rings and a rose chart | 113 |
+| A11 | Mixed series, two Y axes | 87 | A28 | Axis labels that fit | 79 |
+| A12 | Crosshair as shared state | 94 | A29 | Heatmaps | 108 |
+| A13 | Auto-fit Y | 61 | A30 | A chart from JSON | 119 |
+| A14 | Pluggable scales | 86 | A31 | Treemap | 113 |
+| A15 | Live data | 85 | A32 | Timeline | 116 |
+| A16 | Linked charts | 82 | A33 | Locale and right to left | 118 |
+| A17 | Editable annotations | 106 | | | |
 
 ```sh
 cd example
@@ -750,10 +927,10 @@ problems app developers report, and shows how each one is met.
 ## Not included yet
 
 - Pan and zoom in a polar chart.
-- A Material theme adapter and a `Scrollbar` adapter.
+- A `Scrollbar` adapter.
 - Financial indicators such as moving averages and bands. Compute them in the
   app and draw the result with the built-in series.
-- Tick labels that follow a locale, and right-to-left layout.
+- Arrows between the tasks of a timeline, and moving a task by dragging it.
 
 Frame times were measured on one Android phone (see
 [Performance](#performance)).

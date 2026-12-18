@@ -1,9 +1,9 @@
 name: plot_twist
 description: >-
   Composable Flutter charts: line, area, bar, pie, gauge, radar, scatter,
-  heatmap and candlestick. Real-time and time series data, large datasets,
+  heatmap, treemap, candlestick. Real-time and time series, large datasets,
   pan and zoom, charts from JSON.
-version: 0.6.0
+version: 0.7.0
 homepage: https://glynskyi.github.io/plot_twist/
 repository: https://github.com/glynskyi/plot_twist
 issue_tracker: https://github.com/glynskyi/plot_twist/issues
@@ -37,6 +37,8 @@ screenshots:
     path: doc/screenshots/a04.png
   - description: A doughnut with its shares on leader lines, a gauge and a radar chart of two series.
     path: doc/screenshots/a21.png
+  - description: A treemap of a made-up market, its tiles sized by worth, grouped by sector and coloured by the change of the day.
+    path: doc/screenshots/a31.png
   - description: A heatmap of visits by weekday and hour with a legend and a tooltip, and a calendar heatmap of a year.
     path: doc/screenshots/a29.png
   - description: Bars, a line and floating min-max bars in one chart, on two Y axes.
@@ -49,5 +51,3 @@ screenshots:
     path: doc/screenshots/a03.png
   - description: Three linked charts that share one X window and one crosshair.
     path: doc/screenshots/a16.png
-  - description: Axis labels that are widgets, such as icons, two-line text and chips.
-    path: doc/screenshots/a07.png

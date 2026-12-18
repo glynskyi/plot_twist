@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:plot_twist/plot_twist.dart';
 
 import 'test_utils.dart';
@@ -115,6 +117,67 @@ class LollipopPainter extends ChartSeriesPainter {
   @override
   bool shouldRepaint(LollipopPainter oldDelegate) =>
       oldDelegate.rows != rows || oldDelegate.color != color;
+}
+
+/// A row of a table of stocks, for the treemap and the sparklines.
+typedef Stock = ({
+  String name,
+  String sector,
+  double worth,
+  List<double> lastMonth,
+  List<double> dailyChanges,
+});
+
+/// A task of a project plan, for the timeline.
+typedef Task = ({int lane, String name, DateTime start, DateTime end});
+
+// Stand-ins for the Material classes the theme sample reads: the package does
+// not import Material, and neither do its tests.
+class ColorScheme {
+  const ColorScheme({
+    required this.primary,
+    required this.onSurface,
+    required this.onSurfaceVariant,
+    required this.outline,
+    required this.outlineVariant,
+    required this.inverseSurface,
+    required this.onInverseSurface,
+  });
+
+  final Color primary;
+  final Color onSurface;
+  final Color onSurfaceVariant;
+  final Color outline;
+  final Color outlineVariant;
+  final Color inverseSurface;
+  final Color onInverseSurface;
+}
+
+class TextTheme {
+  const TextTheme({this.bodySmall});
+
+  final TextStyle? bodySmall;
+}
+
+class ThemeData {
+  const ThemeData({required this.colorScheme, required this.textTheme});
+
+  final ColorScheme colorScheme;
+  final TextTheme textTheme;
+}
+
+ChartThemeData chartThemeOf(ThemeData theme) {
+  final ColorScheme scheme = theme.colorScheme;
+  return ChartThemeData.fromColors(
+    foreground: scheme.onSurface,
+    labelColor: scheme.onSurfaceVariant,
+    axisColor: scheme.outline,
+    gridColor: scheme.outlineVariant,
+    seed: scheme.primary, // the series get colours that start from it
+    tooltipColor: scheme.inverseSurface,
+    tooltipForeground: scheme.onInverseSurface,
+    textStyle: theme.textTheme.bodySmall,
+  );
 }
 
 void main() {
@@ -896,6 +959,237 @@ void main() {
     expect(RegExp(r'`(\w+)`').allMatches(listed).map((RegExpMatch m) => m[1]), types);
   });
 
+  testWidgets('treemaps: tiles in groups, and a zoom into the group of a tile', (
+    WidgetTester tester,
+  ) async {
+    final List<Stock> stocks = <Stock>[
+      for (final (String, String, double) s in <(String, String, double)>[
+        ('Cobalt', 'Software', 400),
+        ('Lumen', 'Software', 200),
+        ('Vantage', 'Chips', 300),
+        ('Harbor', 'Banks', 100),
+      ])
+        (
+          name: s.$1,
+          sector: s.$2,
+          worth: s.$3,
+          lastMonth: const <double>[],
+          dailyChanges: const <double>[],
+        ),
+    ];
+    final ChartController chart = ChartController();
+    addTearDown(chart.dispose);
+    await tester.pumpWidget(
+      host(
+        Chart(
+          controller: chart,
+          bottom: const <Widget>[ChartLegend()],
+          children: <Widget>[
+            TreemapSeries(
+              data: ChartData.fromValues(<double>[for (final Stock s in stocks) s.worth]),
+              labels: <String>[for (final Stock s in stocks) s.name],
+              groups: <List<String>>[
+                for (final Stock s in stocks) <String>[s.sector],
+              ],
+            ),
+            const ChartCrosshair.point(), // picks the tile under the pointer
+            const ChartTooltip(),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    // The legend lists the groups.
+    for (final String sector in <String>['Software', 'Chips', 'Banks']) {
+      expect(find.text(sector), findsOneWidget);
+    }
+    expect(chart.x.range, const ChartRange(0, 1));
+    expect(chart.y.range, const ChartRange(0, 1));
+    // Software is half of the whole; a tap on one of its tiles zooms into it.
+    final ChartView view = chart.view!;
+    final ChartHit hit = <ChartHit>[
+      for (double x = 0.05; x < 1; x += 0.1)
+        ...chart.hitTest(Offset(view.x.toPixel(x), view.y.toPixel(0.5)), mode: .nearest),
+    ].firstWhere((ChartHit h) => (h.datum! as ChartTreemapTile).groups.first == 'Software');
+    final ChartTreemapTile tile = hit.datum! as ChartTreemapTile;
+    final ChartDataBounds sector = tile.groupBounds.first;
+    // The README calls these from a tap handler, which does not wait for them.
+    // ignore: unawaited_futures
+    chart.x.animateTo(sector.x!.min, sector.x!.max);
+    // ignore: unawaited_futures
+    chart.y.animateTo(sector.y!.min, sector.y!.max);
+    await tester.pumpAndSettle();
+    expect(chart.x.range, sector.x);
+    expect(chart.y.range, sector.y);
+    // Half of the worth, and the header and the gaps of the group as well.
+    expect(sector.x!.span * sector.y!.span, closeTo(0.5, 0.1));
+  });
+
+  testWidgets('timelines: tasks share the row of their lane, with labels at their starts', (
+    WidgetTester tester,
+  ) async {
+    const List<String> lanes = <String>['Design', 'Build'];
+    final DateTime today = DateTime.utc(2027, 1, 15);
+    final List<Task> tasks = <Task>[
+      (lane: 0, name: 'Sketch', start: DateTime.utc(2027, 1, 4), end: DateTime.utc(2027, 1, 11)),
+      (lane: 0, name: 'Polish', start: DateTime.utc(2027, 1, 11), end: DateTime.utc(2027, 1, 25)),
+      (lane: 1, name: 'Code', start: DateTime.utc(2027, 1, 8), end: DateTime.utc(2027, 1, 29)),
+    ];
+    final ChartController chart = ChartController();
+    addTearDown(chart.dispose);
+
+    final ChartData plan = ChartData.from<Task>(
+      tasks,
+      x: (Task t) => t.lane.toDouble(),
+      y: (Task t) => t.end.chartValue,
+      more: <double Function(Task)>[(Task t) => t.start.chartValue],
+    );
+
+    await tester.pumpWidget(
+      host(
+        Chart(
+          controller: chart,
+          x: const TimeScale(utc: true),
+          y: const BandScale(labels: lanes, reversed: true),
+          left: const <Widget>[ChartAxis()],
+          bottom: const <Widget>[ChartAxis()],
+          children: <Widget>[
+            BarSeries(
+              data: plan,
+              baseColumn: 1, // the starts
+              direction: Axis.horizontal,
+              cornerRadius: 4,
+              roundBase: true,
+            ),
+            ChartDataLabels(
+              position: ChartDataLabelPosition.insideBase,
+              overflow: ChartLabelOverflow.ellipsis,
+              format: (ChartHit bar) => tasks[bar.index!].name,
+            ),
+            ChartReferenceLine.x(today.chartValue, label: const Text('Today')),
+            const ChartPanZoom(),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Design'), findsOneWidget);
+    // From the first start to the last end.
+    expect(chart.x.min, lessThanOrEqualTo(DateTime.utc(2027, 1, 4).chartValue));
+    expect(chart.x.max, greaterThanOrEqualTo(DateTime.utc(2027, 1, 29).chartValue));
+    // Each of the two tasks of the first lane answers on its own bar.
+    final ChartView view = chart.view!;
+    Offset at(DateTime time, int lane) =>
+        Offset(view.x.toPixel(time.chartValue), view.y.toPixel(lane.toDouble()));
+    expect(chart.hitTest(at(DateTime.utc(2027, 1, 7), 0), mode: .nearest).single.index, 0);
+    expect(chart.hitTest(at(DateTime.utc(2027, 1, 20), 0), mode: .nearest).single.index, 1);
+    // A label for each bar.
+    final TestRecordingCanvas canvas = TestRecordingCanvas();
+    tester
+        .renderObject(
+          find.descendant(of: find.byType(ChartDataLabels), matching: find.byType(ChartPaint)),
+        )
+        .paint(TestRecordingPaintingContext(canvas), Offset.zero);
+    expect(
+      canvas.invocations.where((RecordedInvocation i) => i.invocation.memberName == #drawParagraph),
+      hasLength(3),
+    );
+  });
+
+  testWidgets('sparklines: a line and bars in a row', (WidgetTester tester) async {
+    const Color green = Color(0xFF59A14F);
+    const Color red = Color(0xFFE15759);
+    final Stock stock = (
+      name: 'Cobalt',
+      sector: 'Software',
+      worth: 400,
+      lastMonth: <double>[for (int i = 0; i < 30; i++) 50 + math.sin(i / 3) * 5],
+      dailyChanges: <double>[1, -2, 0.5, 3, -1],
+    );
+    await tester.pumpWidget(
+      host(
+        Row(
+          children: <Widget>[
+            Expanded(child: Text(stock.name)),
+            SizedBox(
+              width: 96,
+              height: 28,
+              child: Sparkline(stock.lastMonth, fill: true, points: SparklinePoints.last),
+            ),
+            SizedBox(
+              width: 64,
+              height: 28,
+              child: Sparkline.bars(stock.dailyChanges, color: green, negativeColor: red),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(Sparkline).first), const Size(96, 28));
+    expect(tester.getSize(find.byType(Sparkline).last), const Size(64, 28));
+    expect(find.byType(LineSeries), findsOneWidget);
+    expect(find.byType(BarSeries), findsOneWidget);
+  });
+
+  testWidgets('languages: the intl formatters write the labels; the theme from Material colours', (
+    WidgetTester tester,
+  ) async {
+    const String tag = 'de';
+    await initializeDateFormatting(tag);
+    final ChartData data = ChartData.fromXY(
+      <double>[for (int d = 1; d <= 5; d++) DateTime.utc(2026, 3, d).chartValue],
+      <double>[0, 1200.5, 800, 2500, 1900],
+    );
+    final Widget app = Chart(
+      x: const TimeScale(utc: true),
+      left: const <Widget>[ChartAxis()],
+      bottom: const <Widget>[ChartAxis()],
+      children: <Widget>[LineSeries(data: data)],
+    );
+    await tester.pumpWidget(
+      host(
+        ChartLocale(
+          data: ChartLocaleData(
+            number: (double value, int decimals) => NumberFormat.decimalPatternDigits(
+              locale: tag,
+              decimalDigits: decimals,
+            ).format(value),
+            date: (DateTime time, String pattern) => DateFormat(pattern, tag).format(time),
+          ),
+          child: app,
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('2.000'), findsOneWidget);
+    expect(find.text('2. März'), findsOneWidget);
+
+    const ColorScheme scheme = ColorScheme(
+      primary: Color(0xFF3F6FB5),
+      onSurface: Color(0xFF1A1C1E),
+      onSurfaceVariant: Color(0xFF43474E),
+      outline: Color(0xFF73777F),
+      outlineVariant: Color(0xFFC3C6CF),
+      inverseSurface: Color(0xFF2F3033),
+      onInverseSurface: Color(0xFFF1F0F4),
+    );
+    final ChartThemeData theme = chartThemeOf(
+      const ThemeData(
+        colorScheme: scheme,
+        textTheme: TextTheme(bodySmall: TextStyle(fontSize: 12)),
+      ),
+    );
+    expect(theme.palette.first, scheme.primary);
+    expect(theme.palette, ChartThemeData.seededPalette(scheme.primary));
+    expect(theme.axisColor, scheme.outline);
+    expect(theme.gridColor, scheme.outlineVariant);
+    expect(theme.labelStyle.color, scheme.onSurfaceVariant);
+    expect(theme.tooltipColor, scheme.inverseSurface);
+    expect(theme.tooltipTextStyle.color, scheme.onInverseSurface);
+  });
+
   test('the README shows the code that is tested here', () {
     // Ignores layout: white space, and the commas the formatter adds and removes.
     String normalise(String s) =>
@@ -905,7 +1199,7 @@ void main() {
       r'```dart\n(.*?)```',
       dotAll: true,
     ).allMatches(File('README.md').readAsStringSync());
-    expect(samples.length, 14);
+    expect(samples.length, 20);
     final List<String> untested = <String>[
       for (final RegExpMatch sample in samples)
         for (final String line in sample[1]!.split('\n'))

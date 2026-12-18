@@ -36,7 +36,7 @@ compiled and run by `test/guides_test.dart`.
 
 ### Charts and data
 
-| fl_chart 1.3.1 | plot_twist 0.6 | Notes |
+| fl_chart 1.3.1 | plot_twist 0.7 | Notes |
 |---|---|---|
 | `LineChart`, `BarChart`, `ScatterChart`, `CandlestickChart` | `Chart` with `LineSeries`, `BarSeries`, `ScatterSeries` or `CandlestickSeries` children | Series of different kinds can share one chart. |
 | `LineChartData`, `BarChartData`, `ScatterChartData`, `CandlestickChartData` | the arguments of `Chart`: scales, side slots and children | |
@@ -59,7 +59,7 @@ compiled and run by `test/guides_test.dart`.
 
 ### Scales and ranges
 
-| fl_chart 1.3.1 | plot_twist 0.6 | Notes |
+| fl_chart 1.3.1 | plot_twist 0.7 | Notes |
 |---|---|---|
 | `minX`, `maxX`, `minY`, `maxY` | the scale's `range`: `.fixed(min, max)`, `.fit()`, `.fitVisible()` or `.follow(span:)` | `.fitVisible()` fits Y to the data inside the visible X window. |
 | x values in `millisecondsSinceEpoch` | `ChartScale.time()` and `DateTime.chartValue` | Ticks follow the calendar and change unit with the zoom. |
@@ -69,7 +69,7 @@ compiled and run by `test/guides_test.dart`.
 
 ### Series styling
 
-| fl_chart 1.3.1 | plot_twist 0.6 |
+| fl_chart 1.3.1 | plot_twist 0.7 |
 |---|---|
 | `LineChartBarData.color`, `barWidth` | `LineSeries.color`, `width` |
 | `isCurved` | `curve: LineCurve.smooth` (monotone: it never overshoots the data) |
@@ -89,7 +89,7 @@ compiled and run by `test/guides_test.dart`.
 
 ### Titles, grid and decorations
 
-| fl_chart 1.3.1 | plot_twist 0.6 | Notes |
+| fl_chart 1.3.1 | plot_twist 0.7 | Notes |
 |---|---|---|
 | `FlTitlesData`, `AxisTitles`, `SideTitles` | a `ChartAxis` in `left`, `top`, `right` or `bottom` | Only the sides you fill have an axis. |
 | `SideTitles.getTitlesWidget` and `SideTitleWidget` | `ChartAxis(labelBuilder: (context, tick) => …)`, or `format: (tick) => …` for text | The axis places each label. Labels are built when their tick appears, not on every frame of a pan. |
@@ -107,7 +107,7 @@ compiled and run by `test/guides_test.dart`.
 
 ### Touch and tooltips
 
-| fl_chart 1.3.1 | plot_twist 0.6 | Notes |
+| fl_chart 1.3.1 | plot_twist 0.7 | Notes |
 |---|---|---|
 | `LineTouchData`, `BarTouchData`, … with `handleBuiltInTouches` | `ChartCrosshair` and `ChartTooltip` children | Leave them out for a chart without touch handling. |
 | `touchTooltipData`, `getTooltipItems`, `LineTooltipItem`, `getTooltipColor` | `ChartTooltip(builder: (context, hits) => …)` | The builder returns any widget. `interactive: true` lets buttons inside it work; `overlay: true` lets it leave the chart. |
@@ -118,7 +118,7 @@ compiled and run by `test/guides_test.dart`.
 
 ### Zoom and pan
 
-| fl_chart 1.3.1 | plot_twist 0.6 | Notes |
+| fl_chart 1.3.1 | plot_twist 0.7 | Notes |
 |---|---|---|
 | `FlTransformationConfig` | a `ChartPanZoom` child | |
 | `scaleAxis` (`FlScaleAxis.horizontal`, `vertical`, `free`, `none`) | `ChartPanZoom(panX:, panY:, zoomX:, zoomY:)` | |
@@ -432,8 +432,21 @@ These parts of plot_twist have no row in the tables above.
   server describes, and `ChartSpec` has the JSON Schema of the format and a
   check that says what is wrong with a description.
   [A30](https://glynskyi.github.io/plot_twist/#/a30)
+- **Treemaps.** `TreemapSeries` cuts the plot into a tile for each row, as
+  large as its value, with the tiles of a group together under its name.
+  [A31](https://glynskyi.github.io/plot_twist/#/a31)
+- **Timelines.** Bars that lie on a time scale, each from a start to an end,
+  with their names at their starts, make a project plan.
+  [A32](https://glynskyi.github.io/plot_twist/#/a32)
+- **Sparklines.** `Sparkline` and `Sparkline.bars` draw a list of values in a
+  cell of a table or a row of a list. [A24](https://glynskyi.github.io/plot_twist/#/a24)
+- **Languages and right to left.** A `ChartLocale` writes the numbers and
+  dates of the charts below it as the language of the app does, and a chart
+  mirrors under a right-to-left `Directionality`.
+  `ChartThemeData.fromColors` makes a theme from the colours of an app.
+  [A33](https://glynskyi.github.io/plot_twist/#/a33)
 
-[aspects.md](aspects.md) describes all 30 aspects, and
+[aspects.md](aspects.md) describes all 33 aspects, and
 [architecture.md](architecture.md) explains the design.
 
 ## Not included yet
@@ -441,8 +454,6 @@ These parts of plot_twist have no row in the tables above.
 - In a polar chart: pan and zoom, gradients per slice and borders around
   slices.
 - Financial indicators.
-- A Material theme adapter. The example's `MaterialChartTheme` helper shows
-  the mapping in about 25 lines.
 - The API is 0.x and can still change. plot_twist needs Flutter 3.41 or later.
 - Frame times were measured on one Android phone, a Pixel 6a.
   Accessibility has been checked by widget tests only, not with a screen

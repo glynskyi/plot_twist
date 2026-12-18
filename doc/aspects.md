@@ -1,4 +1,4 @@
-# The 30 aspects
+# The 33 aspects
 
 This is the list of things a Flutter chart library is judged on, why each one
 matters, and how plot_twist meets it. Each aspect has one demo in
@@ -41,6 +41,15 @@ model or a server describe a user interface had tens of thousands of
 downloads a month in December 2026, and not from an issue tracker. It is a
 "nice to have".
 
+A31 to A33 were added with version 0.7.0. A31 is a treemap and A32 a
+timeline, two kinds of chart that were missing. Their reasons come from
+pub.dev, where a treemap package had about 12,000 downloads a month in
+December 2026 and packages for Gantt charts about 6,000 together, and not
+from an issue tracker. A31 is a "should" and A32 a "nice to have". A33 is
+about the language of an app: numbers and dates written as it writes them,
+and a chart that reads from the right in Arabic or Hebrew. Its reasons come
+from what the widgets of Flutter itself do in such an app. It is a "should".
+
 ## What "easy" means here
 
 A demo counts as proof only if it follows three rules, which a test in
@@ -49,11 +58,12 @@ A demo counts as proof only if it follows three rules, which a test in
 1. It is one file.
 2. It imports only `package:plot_twist/plot_twist.dart`, Flutter and the
    example's shared helpers (fake data, a pill widget, a shimmer). Nothing
-   under `package:plot_twist/src/`.
+   under `package:plot_twist/src/`. A33 imports the `intl` package as well,
+   for the numbers and dates of a language, as an app does.
 3. It has at most 120 lines that are neither blank nor comments, after
    `dart format` at 100 columns.
 
-The 30 demos have 2,650 such lines in total, 88 on average.
+The 33 demos have 2,989 such lines in total, 91 on average.
 
 ## Summary
 
@@ -82,13 +92,16 @@ The 30 demos have 2,650 such lines in total, 88 on average.
 | A21 | Pie, gauge and radar | should | `a21_polar.dart` | 113 | `PolarChart`, `PieSeries`, `RadialBarSeries`, `RadarSeries`, `ChartDataLabels(leader:)` |
 | A22 | Data-driven styling | nice | `a22_styling.dart` | 86 | `LineSeries.shader`, `ChartTheme` |
 | A23 | Navigator by composition | nice | `a23_navigator.dart` | 90 | `ChartPositioned.span`, `panBy` |
-| A24 | Many small charts | nice | `a24_sparklines.dart` | 65 | `Chart(isolate: false)` |
+| A24 | Many small charts | nice | `a24_sparklines.dart` | 57 | `Sparkline`, `Sparkline.bars` |
 | A25 | Export | nice | `a25_export.dart` | 85 | `RepaintBoundary.toImage` |
 | A26 | Candlesticks | should | `a26_candlesticks.dart` | 109 | `CandlestickSeries`, `ChartCandle` |
 | A27 | Dials, rings and a rose chart | should | `a27_dials.dart` | 113 | `ChartPolarZones`, `ChartPolarDrag`, `RadialBarSeries.value`, `RoseSeries` |
 | A28 | Axis labels that fit | should | `a28_axis_labels.dart` | 79 | `ChartAxis.labelFit`, `ChartLabelFit`, `ChartAxis.labelRotation` |
 | A29 | Heatmaps | should | `a29_heatmaps.dart` | 108 | `HeatmapSeries`, `ChartData.fromColumns`, `ChartData.calendar` |
 | A30 | A chart from JSON | nice | `a30_json_chart.dart` | 119 | `JsonChart`, `ChartSpec`, `ChartSpecError` |
+| A31 | Treemap | should | `a31_treemap.dart` | 113 | `TreemapSeries`, `ChartTreemapTile` |
+| A32 | Timeline | nice | `a32_timeline.dart` | 116 | `BarSeries(baseColumn:, roundBase:)`, `ChartDataLabelPosition.insideBase`, `ChartLabelOverflow` |
+| A33 | Locale, right to left and theme | should | `a33_locale.dart` | 118 | `ChartLocale`, `Chart.textDirection`, `ChartThemeData.fromColors` |
 
 ---
 
@@ -711,8 +724,12 @@ dragging its edges calls `main.x.jumpTo`.
 **In plot_twist.** A chart with no behaviors creates no gesture recognizers,
 tickers or pointer listeners. `isolate: false` on the chart and the series
 removes their repaint boundaries, so a row costs no compositing layers.
+`Sparkline` is such a chart, made from a list of values: a line, with a fill
+and dots where asked, or `Sparkline.bars`, with a colour of its own for the
+values below a baseline.
 
-**Demo.** Five hundred rows, each with a sparkline and its change.
+**Demo.** Five hundred rows, each with sixty days of a price as a line with a
+dot at its end, the changes of the last twenty days as bars, and the change.
 
 ## A25. Export
 
@@ -982,6 +999,117 @@ value axes, a doughnut and a dial. A fifth has three mistakes, which are
 listed under the editor while the last chart stays. Any change to the text
 is drawn as soon as it is a description again.
 
+## A31. Treemap
+
+**What it is.** A rectangle cut into tiles, each as large as its value, with
+the tiles of a group together under its name. It shows how a whole is shared
+out when there are too many parts for a pie.
+
+**Why it matters.**
+
+- A pie is hard to read beyond a handful of slices. A treemap shows dozens of
+  parts, and the groups they are in, in the same room.
+- Market maps, disk usage and budgets are drawn as treemaps. A treemap
+  package for Flutter had about 12,000 downloads a month on pub.dev in
+  December 2026.
+- A tile needs a label that fits it and a colour that can say something of
+  its own, such as a change. A small group needs a way to be looked at
+  closely.
+
+**In plot_twist.** `TreemapSeries` lays the rows of a `ChartData` out as a
+squarified treemap, with groups inside groups from `groups`.
+
+- The tiles of a group share a colour of the palette. With a `colorColumn`
+  a tile is coloured by a value of its row instead, as a heatmap cell is, in
+  steps if asked. A `ChartLegend` shows the groups or the colours.
+- A tile writes its name and its value, as many lines as fit. A line that is
+  too wide is cut short, and a tile too small for a line has none. The text
+  is white or dark, whichever reads better on the tile.
+- The treemap covers the values from 0 to 1 on both scales of the chart, so
+  `ChartPanZoom` and the scale controllers zoom into it. The
+  `ChartTreemapTile` of a hit has the bounds of the tile and of its groups in
+  data units, ready for `animateTo`.
+- `ChartCrosshair.point` and `ChartTooltip` answer for the tile under the
+  pointer, as they do for the other series.
+
+**Demo.** A made-up market of 23 companies in six sectors. The size of a tile
+is what the company is worth and its colour how its price moved today, in six
+steps from red to green. A tap zooms into the sector of the tile, and a
+double tap shows the whole market again.
+
+## A32. Timeline
+
+**What it is.** Bars that lie on a time axis, each from a start to an end:
+the tasks of a project plan, shifts, bookings, the stages of a process.
+
+**Why it matters.**
+
+- A project plan is the common case: tasks in lanes, a line for today, and
+  the dates of a task on demand. Packages for Gantt charts had about 6,000
+  downloads a month together on pub.dev in December 2026.
+- The bar of a task needs its name at its start, and a short bar has to cut
+  its name instead of letting it run into the next bar.
+- Tasks that follow each other in one lane share a row, so a pointer has to
+  find the bar it is on, not only the nearest row.
+
+**In plot_twist.** A timeline is a `BarSeries` with
+`direction: Axis.horizontal` on a time scale, with the starts in
+`baseColumn`.
+
+- Rows with the same x share a row of the chart, and a hit is the bar under
+  the pointer.
+- `roundBase` rounds the start of a bar as well as its end.
+- `ChartDataLabels` with `ChartDataLabelPosition.insideBase` writes a name
+  at the start of each bar, and `ChartLabelOverflow.ellipsis` cuts it to fit.
+- `ChartReferenceLine.x` marks a day, and `ChartPanZoom` moves along the
+  time axis.
+- It draws the chart only. Arrows between tasks and moving a task by
+  dragging it are app code.
+
+**Demo.** A plan of 16 tasks in six lanes over three months. The tasks are
+coloured by whether they are done, in progress or planned on the day the plan
+stands at, which a dashed line marks. Drag or pinch along the time axis; a
+task under the pointer gives its first and last day.
+
+## A33. Locale, right to left and theme
+
+**What it is.** A chart that follows the language of its app: numbers with
+its separators, dates with its names of months, and in a language written
+from right to left, a layout that reads from the right. Its colours come
+from the design of the app.
+
+**Why it matters.**
+
+- A German reader writes 1.400 where an American writes 1,400. An axis with
+  English month names looks broken in a German app.
+- Every widget of Flutter mirrors under a right-to-left `Directionality`. A
+  chart that does not is the one part of an Arabic or Hebrew screen that
+  reads the wrong way.
+- An app has a colour scheme. A chart with colours of its own looks pasted
+  in, and handing a theme over field by field is work that every app repeats.
+
+**In plot_twist.**
+
+- A `ChartLocale` above charts writes every number and date of them: the
+  ticks of linear, log, band and time scales, the default tooltip, data
+  labels, the legends of heatmaps and treemaps, and the charts of a
+  `JsonChart`. It takes two functions, so the formatters of the `intl`
+  package fit, and `ChartLocaleData.symbols` sets separators and names
+  without a package. A `format` given to an axis or a series still wins.
+- Under a right-to-left `Directionality` a `Chart` mirrors: horizontal scales
+  run from the right, the docks on the left and the right change sides, and
+  gestures, hit tests and widgets placed by a data value follow.
+  `Chart.textDirection` sets one chart apart. A `PolarChart` keeps its circle
+  and changes the sides of its docks.
+- `ChartThemeData.fromColors` makes a theme from the colours of a design
+  system, and `ChartThemeData.seededPalette` gives the series colours that
+  start from one seed, in hues that are easy to tell apart.
+
+**Demo.** One chart of three sources of electricity over a year, in English,
+German or Arabic, written by the formatters of `intl`. In Arabic the months
+run from the right, the axis stands on the right and the legend reads from
+the right. Four seed colours give the series their palette.
+
 ---
 
 ## How the demos were checked
@@ -989,22 +1117,23 @@ is drawn as soon as it is a description again.
 - **Automated.** `example/test/demos_test.dart` runs every demo with a real
   font: it builds it, hovers, drags, scrolls the wheel, disposes it, and fails
   on any exception. It also writes a screenshot of each demo to
-  `example/build/screenshots/`. A18, A19, A21 and A26 to A30 have a test of
-  their own for what their descriptions claim.
+  `example/build/screenshots/`. A18, A19, A21, A24 and A26 to A33 have a
+  test of their own for what their descriptions claim.
 - **By hand.** Every demo was driven in Chrome on the web build: each
   behavior its description names was tried and seen to work.
 - **Package tests.** The mechanisms behind the demos have their own tests in
   `test/`: no widget builds during a pan, axis layout, the gesture matrix
   (list, page view, wheel, trackpad, pinch, fling), tooltips, linked charts,
   data reduction, candlesticks, axis labels that fit, heatmaps, charts from
-  JSON and the README's code.
+  JSON, treemaps, timelines, sparklines, locales, right-to-left layout and
+  the README's code.
 - **On a phone.** A10, A15 and A26 ran on a Pixel 6a for their frame times,
   driven by simulated input.
 - **Not done.** No demo was tried with a screen reader.
 
 ## Considered and left out
 
-- **More chart types** (sankey, treemap, funnel, 3D, maps). A8 shows how to
+- **More chart types** (sankey, funnel, 3D, maps). A8 shows how to
   write a series, and `ChartPolar.resolve` gives one on a circle its geometry.
 - **Financial indicators, regression lines and aggregation.** These are data
   transforms and belong to the app.

@@ -43,7 +43,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Charts and data
 
-| charts_flutter | plot_twist 0.6 | Notes |
+| charts_flutter | plot_twist 0.7 | Notes |
 |---|---|---|
 | `LineChart`, `BarChart`, `TimeSeriesChart`, `ScatterPlotChart` | `Chart` with `LineSeries`, `BarSeries` or `ScatterSeries` children | |
 | `OrdinalComboChart`, `NumericComboChart`, `customSeriesRenderers` with `rendererIdKey` | several series in one `Chart` | There are no renderer ids: each series is a widget with its own parameters. |
@@ -54,12 +54,12 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 | a `DateTime` domain | a time scale: `ChartScale.time()` | The x of a row is `dateTime.chartValue`, in milliseconds. |
 | `measureLowerBoundFn`, `measureUpperBoundFn` | a second value column and `baseColumn:` | On a `LineSeries` it is a band between two curves, on a `BarSeries` a floating bar. |
 | `colorFn`, `fillColorFn` | `color:`, `BarSeries.colorOf`, `LineSeries.shader` | `colorOf` picks a colour per bar; a shader colours a line by its values. |
-| `charts.Color`, `MaterialPalette`, `ColorUtil.fromDartColor` | `Color`, `ChartThemeData.palette` | |
+| `charts.Color`, `MaterialPalette`, `ColorUtil.fromDartColor` | `Color`, `ChartThemeData.palette` | `ChartThemeData.fromColors` makes a theme from the colours of an app, and `ChartThemeData.seededPalette` a palette that starts from one colour. |
 | `dashPatternFn`, `strokeWidthPxFn`, `radiusPxFn` | `LineSeries(dash:, width:)`, `ScatterSeries(pointRadius:, sizeColumn:)` | They belong to the series, not to a datum. A size per point comes from a data column. |
 
 ### Renderers
 
-| charts_flutter | plot_twist 0.6 | Notes |
+| charts_flutter | plot_twist 0.7 | Notes |
 |---|---|---|
 | `LineRendererConfig(includeArea: true)` | `LineSeries(fillColor:)` or `fillGradient:` | |
 | `LineRendererConfig(stacked: true)` | `ChartData.stacked(layers)` and `LineSeries(baseColumn: 1)` | `stacked` returns a store per layer with its top and its base. |
@@ -77,7 +77,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Axes
 
-| charts_flutter | plot_twist 0.6 | Notes |
+| charts_flutter | plot_twist 0.7 | Notes |
 |---|---|---|
 | `domainAxis`, `primaryMeasureAxis` | `Chart(x:, y:)` and a `ChartAxis` in a side slot | An axis measures its labels and sizes its gutter. Without a `ChartAxis` there is no axis. |
 | `secondaryMeasureAxis`, `disjointMeasureAxes`, `measureAxisIdKey` | `Chart(yScales: {'id': …})`, `ChartAxis(scale: 'id')`, `yScale: 'id'` on the series | |
@@ -85,6 +85,8 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 | `BasicNumericTickProviderSpec(zeroBound: false)` | `FitDataRange()` | Zero is part of the window only with `includeZero: true`. |
 | `desiredTickCount` | `LinearTicks(spacing:)` | The density of ticks is a distance in pixels, so it holds while zooming. |
 | `tickFormatterSpec` | `ChartAxis(format:)`, or `format:` on the ticks of the scale | |
+| a `NumberFormat` or a date format of a locale in a tick formatter | `ChartLocale(data: ChartLocaleData(number:, date:))` above the charts | It writes every number and date of the charts below it: ticks, tooltips, data labels and legends. The formatters of `intl` fit in. [A33](https://glynskyi.github.io/plot_twist/#/a33) |
+| `RTLSpec` | a right-to-left `Directionality`, or `Chart(textDirection:)` | The chart mirrors: horizontal scales run from the right and the side slots change sides. [A33](https://glynskyi.github.io/plot_twist/#/a33) |
 | `DateTimeAxisSpec`, `AutoDateTimeTickFormatterSpec` | `TimeScale` with `TimeTicks(format:)` | The unit of the ticks changes with the zoom. |
 | `OrdinalAxisSpec(viewport: OrdinalViewport('2018', 4))` | `chart.x.jumpTo(min, max)` in band units | |
 | `renderSpec: GridlineRendererSpec()` | `ChartGrid()` as a child | |
@@ -96,7 +98,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Behaviors and selection
 
-| charts_flutter | plot_twist 0.6 | Notes |
+| charts_flutter | plot_twist 0.7 | Notes |
 |---|---|---|
 | `PanAndZoomBehavior`, `PanBehavior` | `ChartPanZoom()` | `zoomX: false` pans only; `panY` and `zoomY` add the other axis. |
 | `SelectNearest`, `LinePointHighlighter`, `DomainHighlighter` | `ChartCrosshair()` | Hover, long press or `tap: true` set the focus. `mode` picks the points at an x, at a y, or the single nearest point. |
@@ -367,8 +369,16 @@ What changes:
   server describes, and `ChartSpec` has the JSON Schema of the format and a
   check that says what is wrong with a description.
   [A30](https://glynskyi.github.io/plot_twist/#/a30)
+- **Treemaps.** `TreemapSeries` cuts the plot into a tile for each row, as
+  large as its value, with the tiles of a group together under its name.
+  [A31](https://glynskyi.github.io/plot_twist/#/a31)
+- **Timelines.** Bars that lie on a time scale, each from a start to an end,
+  with their names at their starts, make a project plan.
+  [A32](https://glynskyi.github.io/plot_twist/#/a32)
+- **Sparklines.** `Sparkline` and `Sparkline.bars` draw a list of values in a
+  cell of a table or a row of a list. [A24](https://glynskyi.github.io/plot_twist/#/a24)
 
-[aspects.md](aspects.md) describes all 30 aspects, and
+[aspects.md](aspects.md) describes all 33 aspects, and
 [architecture.md](architecture.md) explains the design.
 
 ## Not included yet
@@ -378,9 +388,6 @@ What changes:
 - `PercentInjector`: compute the shares in your data.
 - Legends that show the selected measures (`showMeasures`). An `itemBuilder`
   can read `ChartController.focus`.
-- Right-to-left layout (`RTLSpec`) and tick labels that follow a locale.
-- A Material theme adapter. The example's `MaterialChartTheme` helper shows
-  the mapping in about 25 lines.
 - The API is 0.x and can still change. plot_twist needs Flutter 3.41 or later.
 - Frame times were measured on one Android phone, a Pixel 6a.
   Accessibility has been checked by widget tests only, not with a screen

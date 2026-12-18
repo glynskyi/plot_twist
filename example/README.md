@@ -1,6 +1,6 @@
 # plot_twist gallery
 
-One small demo for each of the 30 aspects that plot_twist was designed
+One small demo for each of the 33 aspects that plot_twist was designed
 against. Each demo is one file in `lib/demos/`, written with the package's
 public API only. A button on each demo shows its source and line count.
 
