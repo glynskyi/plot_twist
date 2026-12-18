@@ -55,6 +55,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('in a right-to-left app the first value is at the right edge', (
+    WidgetTester tester,
+  ) async {
+    final int Function(int x, int y) pixel = await renderPixels(
+      tester,
+      const Directionality(
+        textDirection: TextDirection.rtl,
+        child: Sparkline(<double>[0, 10], range: _ten, width: 4, color: _red),
+      ),
+    );
+    // From the pixel (400, 300) to (0, 0).
+    expect(pixel(200, 150), _red.toARGB32());
+    expect(pixel(300, 225), _red.toARGB32());
+    expect(pixel(100, 75), _red.toARGB32());
+    expect(pixel(100, 225), _white);
+    expect(pixel(300, 75), _white);
+  });
+
   testWidgets('fills the box it is given, and is 80 by 24 without one', (
     WidgetTester tester,
   ) async {

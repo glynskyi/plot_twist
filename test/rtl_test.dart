@@ -304,6 +304,40 @@ void main() {
     expect(find.text('5'), findsOneWidget, reason: 'the tooltip of the first bar');
   });
 
+  testWidgets('the dot of the tooltip is at the start of its row, before the name', (
+    WidgetTester tester,
+  ) async {
+    final ChartData data = ChartData.fromValues(<double>[5, 1, 4, 2, 3]);
+    await tester.pumpWidget(
+      host(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: Chart(
+            x: const ChartScale.band(),
+            children: <Widget>[
+              BarSeries(data: data, label: 'Sales'),
+              const ChartCrosshair(),
+              const ChartTooltip(),
+            ],
+          ),
+        ),
+      ),
+    );
+    final TestGesture mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(const Offset(350, 100));
+    await tester.pumpAndSettle();
+    final Rect name = tester.getRect(find.text('Sales: '));
+    final Rect dot = tester.getRect(
+      find.descendant(
+        of: find.byType(ChartTooltip),
+        matching: find.byWidgetPredicate((Widget w) => w is SizedBox && w.width == 8),
+      ),
+    );
+    expect(dot.left - name.right, 6, reason: 'right of the name, with the gap between them');
+  });
+
   testWidgets('a widget placed by a data value follows; one placed by pixels stays', (
     WidgetTester tester,
   ) async {

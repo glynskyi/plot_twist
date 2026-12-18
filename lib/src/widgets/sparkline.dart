@@ -34,7 +34,9 @@ enum SparklinePoints {
 ///
 /// A sparkline fills the box it is given. Where it is given none it is 80
 /// logical pixels wide and 24 high. The values stand at equal distances from
-/// the left edge to the right one, and a value of NaN leaves a gap.
+/// the left edge to the right one, and a value of NaN leaves a gap. Under a
+/// right-to-left `Directionality` the first value is at the right edge, as
+/// a `Chart` is mirrored there.
 ///
 /// It is a `Chart` with one series and nothing else: no gesture recognizer,
 /// no ticker and no compositing layer of its own, so hundreds of them in a
@@ -80,8 +82,9 @@ class Sparkline extends StatefulWidget {
        pointRadius = 0,
        _bars = true;
 
-  /// The values, from the first on the left to the last on the right. A
-  /// value of NaN is a gap in the line, or a missing bar.
+  /// The values, from the first on the left to the last on the right, or
+  /// from the right to the left in a right-to-left app. A value of NaN is a
+  /// gap in the line, or a missing bar.
   final List<double> values;
 
   /// The colour of the line, of its dots and of the bars. Defaults to the

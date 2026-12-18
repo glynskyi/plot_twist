@@ -129,7 +129,7 @@ class ChartTooltip extends StatelessWidget {
                   children: <Widget>[
                     if ((hit.color ?? hit.series?.color) != null)
                       Padding(
-                        padding: const EdgeInsets.only(right: 6),
+                        padding: const EdgeInsetsDirectional.only(end: 6),
                         child: SizedBox.square(
                           dimension: 8,
                           child: DecoratedBox(
