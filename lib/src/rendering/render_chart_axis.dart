@@ -17,6 +17,9 @@ import 'view_channel.dart';
 /// `ChartAxisExtent.shared`. Every axis is then as thick as the thickest one
 /// needs to be.
 class ChartGutterGroup extends ChangeNotifier {
+  /// Creates an empty group for axes aligned with [ChartAxisExtent.shared].
+  ChartGutterGroup();
+
   final Map<Object, double> _needs = <Object, double>{};
   double _extent = 0;
   bool _scheduled = false;

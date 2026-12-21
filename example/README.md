@@ -8,8 +8,14 @@ public API only. A button on each demo shows its source and line count.
 
 ## Run it
 
+The gallery project uses `material_ui` and requires Flutter 3.47 or later.
+From `example/`, choose one of the commands below. You can also copy the
+[standalone line chart](quick_start.dart) into any app with `plot_twist`
+and Flutter 3.41 or later.
+
 ```sh
-flutter run -d macos   # or -d chrome
+flutter run -t quick_start.dart   # line chart
+flutter run -d chrome             # gallery
 ```
 
 ## Test it

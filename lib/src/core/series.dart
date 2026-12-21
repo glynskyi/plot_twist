@@ -228,6 +228,9 @@ class ChartSeriesEntry {
 ///
 /// Obtain series from `ChartController.series` or `ChartController.seriesById`.
 abstract class ChartSeries {
+  /// Base constructor for series that expose their data and hit tests to a chart.
+  ChartSeries();
+
   /// App-chosen identifier, if any.
   Object? get id;
 

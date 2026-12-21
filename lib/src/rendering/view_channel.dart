@@ -10,6 +10,9 @@ import '../core/chart_view.dart';
 /// [ChartViewDependent] about it, so they repaint or reposition in that same
 /// frame — widgets are never rebuilt because the chart was panned or zoomed.
 class ChartViewChannel {
+  /// Creates a channel that receives its first [ChartView] during chart layout.
+  ChartViewChannel();
+
   ChartView? _view;
   final Set<ChartViewDependent> _dependents = <ChartViewDependent>{};
 

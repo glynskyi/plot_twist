@@ -1,6 +1,6 @@
 name: Publish to pub.dev
 
-# Pushing a tag such as v0.1.1 publishes that version. pub.dev accepts the
+# Pushing a tag such as v1.0.0 publishes that version. pub.dev accepts the
 # upload only when automated publishing is turned on for this repository in
 # the package's admin page, with the tag pattern v{{version}}. A version that
 # is already on pub.dev is skipped, so a tag pushed after a publish by hand
@@ -22,7 +22,7 @@ jobs:
       - uses: dart-lang/setup-dart@v1
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.0
+          flutter-version: 3.50.3
           channel: stable
           cache: true
       - name: The tag matches the version in pubspec.yaml

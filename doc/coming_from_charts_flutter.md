@@ -1,5 +1,8 @@
 # Coming from charts_flutter
 
+Use `plot_twist: ^1.0.0` with Flutter 3.41 or later. The [quick start](../README.md#quick-start)
+shows a complete app using only Flutter widgets and plot_twist.
+
 This page maps the concepts of `charts_flutter` onto plot_twist and shows
 three charts written with each. It also applies to the forks that continue
 it under the same API, such as `community_charts_flutter` and
@@ -43,7 +46,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Charts and data
 
-| charts_flutter | plot_twist 0.7 | Notes |
+| charts_flutter | plot_twist 1.0.0 | Notes |
 |---|---|---|
 | `LineChart`, `BarChart`, `TimeSeriesChart`, `ScatterPlotChart` | `Chart` with `LineSeries`, `BarSeries` or `ScatterSeries` children | |
 | `OrdinalComboChart`, `NumericComboChart`, `customSeriesRenderers` with `rendererIdKey` | several series in one `Chart` | There are no renderer ids: each series is a widget with its own parameters. |
@@ -59,7 +62,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Renderers
 
-| charts_flutter | plot_twist 0.7 | Notes |
+| charts_flutter | plot_twist 1.0.0 | Notes |
 |---|---|---|
 | `LineRendererConfig(includeArea: true)` | `LineSeries(fillColor:)` or `fillGradient:` | |
 | `LineRendererConfig(stacked: true)` | `ChartData.stacked(layers)` and `LineSeries(baseColumn: 1)` | `stacked` returns a store per layer with its top and its base. |
@@ -77,7 +80,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Axes
 
-| charts_flutter | plot_twist 0.7 | Notes |
+| charts_flutter | plot_twist 1.0.0 | Notes |
 |---|---|---|
 | `domainAxis`, `primaryMeasureAxis` | `Chart(x:, y:)` and a `ChartAxis` in a side slot | An axis measures its labels and sizes its gutter. Without a `ChartAxis` there is no axis. |
 | `secondaryMeasureAxis`, `disjointMeasureAxes`, `measureAxisIdKey` | `Chart(yScales: {'id': …})`, `ChartAxis(scale: 'id')`, `yScale: 'id'` on the series | |
@@ -98,7 +101,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Behaviors and selection
 
-| charts_flutter | plot_twist 0.7 | Notes |
+| charts_flutter | plot_twist 1.0.0 | Notes |
 |---|---|---|
 | `PanAndZoomBehavior`, `PanBehavior` | `ChartPanZoom()` | `zoomX: false` pans only; `panY` and `zoomY` add the other axis. |
 | `SelectNearest`, `LinePointHighlighter`, `DomainHighlighter` | `ChartCrosshair()` | Hover, long press or `tap: true` set the focus. `mode` picks the points at an x, at a y, or the single nearest point. |
@@ -381,14 +384,11 @@ What changes:
 [aspects.md](aspects.md) describes all 33 aspects, and
 [architecture.md](architecture.md) explains the design.
 
-## Not included yet
+## Custom renderers and values
 
-- Bar target lines (`BarTargetLineRendererConfig`), symbol annotations and
-  comparison points as built-in series. A `ChartSeriesPainter` can draw them.
-- `PercentInjector`: compute the shares in your data.
-- Legends that show the selected measures (`showMeasures`). An `itemBuilder`
-  can read `ChartController.focus`.
-- The API is 0.x and can still change. plot_twist needs Flutter 3.41 or later.
-- Frame times were measured on one Android phone, a Pixel 6a.
-  Accessibility has been checked by widget tests only, not with a screen
-  reader.
+- Use `ChartSeriesPainter` for bar targets, symbol annotations and
+  comparison points. [Draw a custom series](https://glynskyi.github.io/plot_twist/#/a8).
+- For `PercentInjector`, compute each share in your data before creating
+  the series.
+- For `showMeasures`, read `ChartController.focus` from a legend
+  `itemBuilder` to show values at the crosshair.

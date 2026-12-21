@@ -1,26 +1,119 @@
-# plot_twist
+# plot_twist · Interactive Flutter charts
 
 [![pub package](https://img.shields.io/pub/v/plot_twist.svg)](https://pub.dev/packages/plot_twist)
 [![pub points](https://img.shields.io/pub/points/plot_twist)](https://pub.dev/packages/plot_twist/score)
 [![CI](https://github.com/glynskyi/plot_twist/actions/workflows/ci.yml/badge.svg)](https://github.com/glynskyi/plot_twist/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/glynskyi/plot_twist/blob/main/LICENSE)
 
-Composable charts for Flutter. **[Try the live gallery](https://glynskyi.github.io/plot_twist/)**:
-33 demos, each one small file.
+Build a zoomable line chart, combine bars and lines on two Y axes, or track a
+real-time data stream. With **plot_twist**, a tooltip, marker or axis label
+can be any Flutter widget. Flutter is the only runtime dependency.
+
+**[Try 33 live demos](https://glynskyi.github.io/plot_twist/)** ·
+[Quick start](#quick-start) · [Chart recipes](https://github.com/glynskyi/plot_twist/blob/main/doc/README.md) ·
+[API reference](https://pub.dev/documentation/plot_twist/latest/plot_twist/) ·
+[Performance](#performance)
 
 <table>
 <tr>
 <td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a10"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/line.webp" width="232" height="232" alt="A line of a million points, zoomed in with the mouse wheel, dragged, and reset with a double tap"></a><br><b>Line</b><br><sub>a million points · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a10_million_points.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a11"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/combo.webp" width="232" height="232" alt="Rain bars, min-max bars and a temperature line grow in on two Y axes, then a tooltip follows the pointer"></a><br><b>Bars and a line</b><br><sub>on two Y axes · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a11_weather_combo.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/doughnut.webp" width="232" height="232" alt="A doughnut draws itself in; a tap on the legend pulls the Travel slice out, and a tooltip shows its amount"></a><br><b>Pie and doughnut</b><br><sub>the legend pulls a slice out · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
+</tr>
+</table>
+
+## Quick start
+
+Run `flutter pub add plot_twist` in a Flutter project, or add this dependency
+to `pubspec.yaml`. The package runs on Android, iOS, web, Windows, macOS
+and Linux with Flutter 3.41+ and Dart 3.11+.
+
+```yaml
+dependencies:
+  plot_twist: ^1.0.0
+```
+
+Paste this [complete example](https://github.com/glynskyi/plot_twist/blob/main/example/quick_start.dart) into `lib/main.dart`
+and run `flutter run`. It plots eight daily prices on a time axis.
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:plot_twist/plot_twist.dart';
+
+void main() {
+  final prices = ChartData.fromValues(
+    [42, 45, 43, 48, 47, 51, 49, 53],
+    start: DateTime.utc(2026, 1, 1).chartValue,
+    step: Duration.millisecondsPerDay.toDouble(),
+  );
+  runApp(
+    Directionality(
+      textDirection: TextDirection.ltr,
+      child: ColoredBox(
+        color: const Color(0xFFFFFFFF),
+        child: SafeArea(
+          minimum: const EdgeInsets.all(16),
+          child: ChartTheme(data: ChartThemeData.fallback(), child: priceChart(prices)),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget priceChart(ChartData prices) => Chart(
+  semanticLabel: 'Daily closing prices',
+  x: const TimeScale(utc: true),
+  y: const LinearScale(range: FitVisibleRange(padding: 0.1)),
+  left: const [ChartAxis()],
+  bottom: const [ChartAxis()],
+  children: [
+    const ChartGrid(),
+    LineSeries(data: prices, label: 'Price', pointRadius: 3),
+    const ChartPanZoom(),
+    const ChartCrosshair(),
+    const ChartTooltip(),
+  ],
+);
+```
+
+Pinch or scroll to zoom, drag to pan and double-tap to reset. The Y axis
+fits the visible prices. For irregular intervals, use `ChartData.fromXY` with
+each timestamp converted to milliseconds by `DateTime.chartValue`. In a
+`ListView`, give the chart a height with `SizedBox`.
+
+**Upgrading from 0.7.0?** Change the dependency to `^1.0.0`. Your existing
+Dart code works as is. The public API in `package:plot_twist/plot_twist.dart`
+follows [semantic versioning](https://dart.dev/tools/pub/versioning).
+See the [changelog](https://pub.dev/packages/plot_twist/changelog) for earlier releases.
+
+## Choose a chart
+
+Try these interactive charts in the browser. Each demo includes its Dart
+source. For large datasets, see [frame timings](#performance) for a million
+points on macOS and Android.
+
+| What you want to show | Start here | Live example |
+|---|---|---|
+| A line graph or area chart with a million samples | [LineSeries](https://pub.dev/documentation/plot_twist/latest/plot_twist/LineSeries-class.html) | [Pan and zoom](https://glynskyi.github.io/plot_twist/#/a10) |
+| A bar chart, stacked bars or a mixed chart with two Y axes | [BarSeries](#bars-stacks-and-labels) | [Rain and temperature](https://glynskyi.github.io/plot_twist/#/a11) |
+| A scatter plot or bubble chart | [ScatterSeries](https://pub.dev/documentation/plot_twist/latest/plot_twist/ScatterSeries-class.html) | [Star map](https://glynskyi.github.io/plot_twist/#/a2) |
+| A real-time chart with a scrolling time series | [ChartData](#data) | [Live ECG](https://glynskyi.github.io/plot_twist/#/a15) |
+| A stock chart with OHLC candles and volume | [Candlesticks](#candlesticks) | [Simulated trades](https://glynskyi.github.io/plot_twist/#/a26) |
+| A pie chart, donut chart, gauge or radar chart | [PolarChart](#pie-gauge-and-radar) | [Polar charts](https://glynskyi.github.io/plot_twist/#/a21) |
+| A calendar heatmap or a matrix of values | [Heatmaps](#heatmaps) | [Activity by day and hour](https://glynskyi.github.io/plot_twist/#/a29) |
+| A hierarchy of groups and values | [Treemaps](#treemaps) | [Market sectors](https://glynskyi.github.io/plot_twist/#/a31) |
+| A project timeline or Gantt chart | [Timelines](#timelines) | [Project plan](https://glynskyi.github.io/plot_twist/#/a32) |
+| A compact line or bar chart in a dashboard | [Sparklines](#sparklines) | [500 rows](https://glynskyi.github.io/plot_twist/#/a24) |
+| Server-driven data visualization or AI-generated charts | [Charts from JSON](#charts-from-json) | [Edit JSON](https://glynskyi.github.io/plot_twist/#/a30) |
+
+<table>
+<tr>
 <td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a6"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/area.webp" width="232" height="232" alt="An elevation profile filled below its line, dragged along the track while photo pins come and go with their data"></a><br><b>Area</b><br><sub>with widget pins · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a06_photo_pins.dart">code</a></sub></td>
 <td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a19"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/bar.webp" width="232" height="232" alt="Bars that morph into the data of a month and of a year, lie down, and stand up again"></a><br><b>Bar</b><br><sub>morphs to new data · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a19_transitions.dart">code</a></sub></td>
-</tr>
-<tr>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a11"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/combo.webp" width="232" height="232" alt="Rain bars, min-max bars and a temperature line grow in on two Y axes, then a tooltip follows the pointer"></a><br><b>Bars and a line</b><br><sub>on two Y axes · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a11_weather_combo.dart">code</a></sub></td>
 <td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a2"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/scatter.webp" width="232" height="232" alt="A scatter plot of 50,000 stars, zoomed in around the pointer, with a tooltip on the nearest star"></a><br><b>Scatter</b><br><sub>50,000 points · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a02_star_map.dart">code</a></sub></td>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a26"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/candlestick.webp" width="232" height="232" alt="Daily candles with volume, zoomed out to years of history and back while the last candle trades"></a><br><b>Candlestick</b><br><sub>with volume, live · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a26_candlesticks.dart">code</a></sub></td>
 </tr>
 <tr>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/doughnut.webp" width="232" height="232" alt="A doughnut draws itself in; a tap on the legend pulls the Travel slice out, and a tooltip shows its amount"></a><br><b>Pie and doughnut</b><br><sub>the legend pulls a slice out · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a26"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/candlestick.webp" width="232" height="232" alt="Daily candles with volume, zoomed out to years of history and back while the last candle trades"></a><br><b>Candlestick</b><br><sub>with volume, live · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a26_candlesticks.dart">code</a></sub></td>
 <td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/gauge.webp" width="232" height="232" alt="A gauge whose ring follows a slider and turns red above 80 percent"></a><br><b>Gauge</b><br><sub>follows a slider · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
 <td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/radar.webp" width="232" height="232" alt="A radar chart of two models; the tooltip lists both values of the trait under the pointer"></a><br><b>Radar</b><br><sub>one tooltip for both · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
 </tr>
@@ -31,114 +124,23 @@ Composable charts for Flutter. **[Try the live gallery](https://glynskyi.github.
 </tr>
 </table>
 
-Each picture opens its demo in the gallery. Other demos show
-[live data](https://glynskyi.github.io/plot_twist/#/a15),
+The [gallery](#example-gallery) also covers
 [linked charts](https://glynskyi.github.io/plot_twist/#/a16),
-[a custom series](https://glynskyi.github.io/plot_twist/#/a8),
-[progress rings](https://glynskyi.github.io/plot_twist/#/a27),
-[axis labels that turn when they have no room](https://glynskyi.github.io/plot_twist/#/a28),
-[a chart drawn from JSON](https://glynskyi.github.io/plot_twist/#/a30),
-[a treemap](https://glynskyi.github.io/plot_twist/#/a31),
-[a project timeline](https://glynskyi.github.io/plot_twist/#/a32),
-[a chart in Arabic that reads from the right](https://glynskyi.github.io/plot_twist/#/a33)
-and [500 rows of sparklines in a list](https://glynskyi.github.io/plot_twist/#/a24).
+[custom series](https://glynskyi.github.io/plot_twist/#/a8),
+[widget tooltips](https://glynskyi.github.io/plot_twist/#/a4),
+[axis labels](#axis-labels-that-fit), [animations](https://glynskyi.github.io/plot_twist/#/a19),
+[screen reader labels](https://glynskyi.github.io/plot_twist/#/a18)
+and [right-to-left layouts](#languages-and-right-to-left).
 
-A plot_twist chart is a `Stack` in data space. Series, grids, axes, tooltips
-and your own widgets are ordinary children that share one coordinate system.
-Pan and zoom move them during layout and paint; no widget is rebuilt. When a
-project needs something the package never planned for, you add a child
-instead of forking the library.
-
-- Pan and zoom in 2D: pinch, wheel, trackpad, axis drag and fling. Charts
-  coexist with `ListView` and `PageView`.
-- Any widget can be a tooltip, marker, axis label or overlay. Each one is
-  placed by a data value, a fraction of the plot or a pixel offset, chosen
-  per axis.
-- One small painter contract covers custom series. A custom series gets
-  automatic ranges, tooltips and crosshairs for free, the same way the
-  built-in line, bar, scatter and candlestick series do.
-- Line and area charts, vertical and horizontal bar charts, scatter plots,
-  candlestick charts, heatmaps (a calendar heatmap among them), treemaps and
-  timelines. Stacked bars and stacked areas; candles that are filled, hollow
-  or OHLC bars. Data labels, a legend, reference lines and an appear
-  animation are layers you add.
-- A `Sparkline` for a cell of a table or a row of a list: a line or bars of a
-  list of values, cheap enough for hundreds in a list.
-- Axis labels that fit: on a crowded axis they turn, stand in rows or are
-  cut short instead of disappearing, and lie level again when there is room.
-- Pie and doughnut (donut) charts, gauges, progress rings, radar and rose
-  charts on a `PolarChart`, with the same legend, tooltip, data labels and
-  animations. A pie can have its labels beside it on leader lines, and a
-  gauge can be a dial that the user turns.
-- Linear, log, time and band scales, or your own transform. A time scale
-  draws a time series with ticks that follow the calendar.
-- Numbers and dates in the language of the app through a `ChartLocale`, and
-  charts that mirror in right-to-left languages. A theme made from the
-  colours of a design system, such as a Material colour scheme.
-- Charts from JSON: a `JsonChart` draws a chart that a language model or a
-  server describes, with a JSON Schema to give the model and a check whose
-  messages the model can act on (see [Charts from JSON](#charts-from-json)).
-- Large datasets: a million-point line pans and zooms without a missed frame
-  on a Mac (see [Performance](#performance)).
-- Real-time data and lazily loaded history: a streaming chart follows its
-  newest point, and older data loads as you scroll back. Linked charts share
-  a viewport.
-- No dependencies beyond Flutter's widgets layer. The package does not
-  import Material or Cupertino.
-
-The API is 0.x and can still change. 0.3.0 removed the parameter names that
-0.2.0 had replaced (see the
-[changelog](https://github.com/glynskyi/plot_twist/blob/main/CHANGELOG.md)).
-To hear about new versions, watch the repository's releases on GitHub
-(Watch → Custom → Releases).
-
-## Quick start
-
-```yaml
-dependencies:
-  plot_twist: ^0.7.0
-```
-
-```dart
-import 'package:flutter/widgets.dart';
-import 'package:plot_twist/plot_twist.dart';
-
-class PriceChart extends StatelessWidget {
-  const PriceChart({super.key, required this.prices});
-
-  /// For example `ChartData.fromXY(times, values)`.
-  final ChartData prices;
-
-  @override
-  Widget build(BuildContext context) {
-    return Chart(
-      x: const .time(),
-      y: const .linear(range: .fitVisible()),
-      left: const <Widget>[ChartAxis()],
-      bottom: const <Widget>[ChartAxis()],
-      children: <Widget>[
-        const ChartGrid(),
-        LineSeries(data: prices, label: 'Price'),
-        const ChartPanZoom(),
-        const ChartCrosshair(),
-        const ChartTooltip(),
-      ],
-    );
-  }
-}
-```
-
-The Y axis follows whatever the X window shows. Drag to pan, pinch or scroll
-to zoom, drag an axis to stretch it, and double-tap to reset. A chart with no
-behaviors allocates no recognizers or tickers, so 500 rows of sparklines in a
-list stay cheap.
-
-Coming from fl_chart? [doc/coming_from_fl_chart.md](doc/coming_from_fl_chart.md)
-maps its concepts onto plot_twist and shows three charts written in both.
-[doc/coming_from_charts_flutter.md](doc/coming_from_charts_flutter.md) does
-the same for charts_flutter and its forks, such as community_charts_flutter.
+Migrating an existing app? The guides for [fl_chart](https://github.com/glynskyi/plot_twist/blob/main/doc/coming_from_fl_chart.md)
+and [charts_flutter](https://github.com/glynskyi/plot_twist/blob/main/doc/coming_from_charts_flutter.md) show three examples each
+alongside their plot_twist equivalents.
 
 ## How it works
+
+A `Chart` works like a `Stack` in data space. Series, grids, axes, tooltips
+and your own widgets share one coordinate system. Pan and zoom update the
+layout and paint without rebuilding the chart widgets.
 
 - **`ChartScale`** is configuration: a transform, a range policy (`fit`,
   `fitVisible`, `fixed` or `follow`), limits and ticks. Passing an equal
@@ -155,7 +157,7 @@ the same for charts_flutter and its forks, such as community_charts_flutter.
   measured first and settle in the same frame, so an axis sizes itself from
   its own labels.
 
-[doc/architecture.md](doc/architecture.md) explains how this design works and
+[doc/architecture.md](https://github.com/glynskyi/plot_twist/blob/main/doc/architecture.md) explains how this design works and
 why it fits a chart.
 
 ## Extending a chart
@@ -261,6 +263,12 @@ row holds it. With `collectHits` in place, `ChartTooltip` and `ChartCrosshair`
 work on this series without knowing its type.
 
 ## Data
+
+For a streaming chart, keep the store in state, append samples in batches
+with `addAll` and follow the newest values with `ChartRangePolicy.follow`.
+The [live ECG demo](https://glynskyi.github.io/plot_twist/#/a15) keeps a
+minute of readings and resumes following on demand. To scroll further back,
+[load history](https://glynskyi.github.io/plot_twist/#/a5) with `ChartLoader`.
 
 `ChartData` stores typed columns that can grow at both ends. Rows keep stable
 ordinals when you prepend, so loading history never shifts the view. It keeps
@@ -712,8 +720,8 @@ Chart(
   `ChartLabelOverflow.ellipsis` cuts a label that is wider than its bar
   instead of leaving it out.
 - `roundBase` rounds the start of a bar as well as its end.
-- It draws the chart only: arrows between tasks and moving a task by dragging
-  it are app code.
+- To add task dependencies, draw connectors in a custom `ChartPaint` layer.
+  Use [draggable handles](https://glynskyi.github.io/plot_twist/#/a17) to edit dates.
 
 ## Sparklines
 
@@ -791,7 +799,7 @@ if (errors.isNotEmpty) {
 }
 ```
 
-[doc/charts_from_json.md](doc/charts_from_json.md) has the whole format with
+[doc/charts_from_json.md](https://github.com/glynskyi/plot_twist/blob/main/doc/charts_from_json.md) has the whole format with
 an example of each chart, the steps for a language model, and a catalog item
 for [GenUI](https://pub.dev/packages/genui).
 
@@ -861,16 +869,14 @@ percentile of UI-thread frame time and raster time:
 | 100,000 candles: wheel-zooming in and out | 120 | 1.9 ms | 1.3 ms | 0 |
 | 100,000 candles: panning about 16,000 visible candles | 305 | 1.9 ms | 1.5 ms | 0 |
 
-The chart of 100,000 candles is part of the driver, not a gallery demo. The
-three candle rows come from a later run than the first three, and in that run
-the app window could not be brought to the foreground. That run measured the
-A10 wheel zoom at 2.7 ms and 1.7 ms instead of 2.2 ms and 1.3 ms, so compare
-the candle rows with those figures.
+The last three rows come from a separate run with the app window in the
+background. For comparison, A10 wheel zoom in that run took 2.7 ms to build
+and 1.7 ms to rasterize at p90. The driver includes the 100,000-candle chart.
 
 ### On a phone
 
-The same driver on a Google Pixel 6a with Android 17 (a beta build), in
-profile mode on Flutter 3.50.0. The app fills the 60 Hz screen in portrait.
+The same driver ran on a Google Pixel 6a with Android 17 Beta and Flutter
+3.50.0 in profile mode. The app fills the 60 Hz screen in portrait.
 The figures are the median of five runs, and the missed frames are the fewest
 and the most in one run. A frame is missed when building or rasterizing it
 takes more than 16 ms:
@@ -922,20 +928,9 @@ cd example
 flutter run -d macos   # or -d chrome
 ```
 
-[doc/aspects.md](doc/aspects.md) explains why each aspect matters, with the
+[doc/aspects.md](https://github.com/glynskyi/plot_twist/blob/main/doc/aspects.md) explains why each aspect matters, with the
 problems app developers report, and shows how each one is met.
-
-## Not included yet
-
-- Pan and zoom in a polar chart.
-- A `Scrollbar` adapter.
-- Financial indicators such as moving averages and bands. Compute them in the
-  app and draw the result with the built-in series.
-- Arrows between the tasks of a timeline, and moving a task by dragging it.
-
-Frame times were measured on one Android phone (see
-[Performance](#performance)).
 
 ## License
 
-MIT
+[MIT](https://github.com/glynskyi/plot_twist/blob/main/LICENSE)

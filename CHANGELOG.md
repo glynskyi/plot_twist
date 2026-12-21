@@ -1,3 +1,19 @@
+## 1.0.0
+
+First stable release of plot_twist. Apps using 0.7.0 can change their
+dependency to `plot_twist: ^1.0.0` without changing their Dart code. The
+public entry point remains `package:plot_twist/plot_twist.dart`. The minimum
+versions are Flutter 3.41 and Dart 3.11.
+
+- Run a complete interactive time series chart from
+  [the quick start](example/quick_start.dart) with sample data, pan and zoom,
+  a crosshair and a tooltip.
+- Find a chart by task in the [recipe guide](doc/README.md), with live
+  examples and Dart source for all 33 demos.
+- Added constructor documentation for linked axes, range policies, series,
+  pointer handling and chart views. Updated the migration guides and the
+  package preview on pub.dev.
+
 ## 0.7.0
 
 Treemaps, timelines and sparklines. Charts write numbers and dates in the

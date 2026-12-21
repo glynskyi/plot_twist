@@ -8,6 +8,9 @@ import 'ticks.dart';
 /// What a [ChartRangePolicy] or [ChartLimits] can ask about the data plotted
 /// on its scale.
 abstract class ChartRangeContext {
+  /// Base constructor for contexts that supply data extents to range policies.
+  ChartRangeContext();
+
   /// The scale being resolved.
   ChartScale get scale;
 

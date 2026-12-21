@@ -49,6 +49,9 @@ class ChartPointerEvent {
 
 /// Receives pointer events from the chart's pointer hub.
 abstract class ChartPointerHandler {
+  /// Base constructor for chart behaviors that receive pointer events.
+  ChartPointerHandler();
+
   /// Called for every pointer event the chart is hit by: downs, hovers,
   /// signals and trackpad gesture starts, anywhere over the plot or gutters.
   void handleChartPointerEvent(ChartPointerEvent event);
@@ -67,6 +70,9 @@ abstract class ChartPointerHandler {
 /// gesture arena, and a drag that starts on top of a marker still reaches the
 /// pan behavior.
 class ChartPointerHub {
+  /// Creates a pointer hub with no registered handlers or axes.
+  ChartPointerHub();
+
   final List<ChartPointerHandler> _handlers = <ChartPointerHandler>[];
   final Map<RenderBox, Object> _axes = <RenderBox, Object>{};
   final Set<int> _shielded = <int>{};

@@ -589,18 +589,12 @@ Pass a `controller` to observe or move the chart from outside, as with a
 - A number may reach 1e21 on either side of zero, and a date lies in the
   years 1 to 9999. One beyond that is a problem `ChartSpec.check` lists.
 
-## What was checked
+## Validation and tests
 
-The tests of the package read eighteen sample descriptions that between them
-use every property of the format, match them against both schemas with a
-small validator, and draw each one at three sizes. The examples and the
-messages on this page are run by `test/json_doc_test.dart`.
+The package tests validate sample descriptions against both JSON schemas
+and draw them at three sizes. `test/json_doc_test.dart` exercises the examples
+and error messages in this guide.
 
-`test/json_chart_fuzz_test.dart` damages the samples at random: it removes,
-replaces, repeats and misplaces their parts. Each result is either refused
-with reasons or drawn, at three sizes down to 120 by 80, with the pointer
-moved over it. 400,000 of them were run before this version was published
-without an exception; the test runs 3,000 each time.
-
-No model service was called while this was made: the schemas were checked
-against the rules above, not by sending them.
+`test/json_chart_fuzz_test.dart` mutates 3,000 sample descriptions per run.
+It checks that invalid input produces diagnostics and renders each accepted
+chart at one of three sizes down to 120 by 80 pixels, with pointer interaction.

@@ -29,6 +29,10 @@ typedef ChartExtentSource =
 /// The controller is a [Listenable]: listeners are told whenever the window
 /// may have changed. Share one instance between several charts to link them.
 class ChartScaleController extends ChangeNotifier implements ChartRangeContext {
+  /// Creates a controller in automatic mode. Share it to link the visible
+  /// range of the same axis across multiple charts.
+  ChartScaleController();
+
   ChartScale _scale = const LinearScale();
   bool _configured = false;
 

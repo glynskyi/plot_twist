@@ -1,58 +1,72 @@
-# plot_twist examples
+# Interactive line chart in Flutter
 
-## A price chart
-
-A time axis, a Y axis that follows whatever the X window shows, pan and zoom, a
-crosshair and a tooltip:
+Run `flutter pub add plot_twist`, paste the example into `lib/main.dart` and
+run `flutter run`. The chart starts with eight daily closing prices. Pinch or
+scroll to zoom, drag to pan and double-tap to return to the full range.
 
 ```dart
 import 'package:flutter/widgets.dart';
 import 'package:plot_twist/plot_twist.dart';
 
-class PriceChart extends StatelessWidget {
-  const PriceChart({super.key, required this.prices});
-
-  /// For example `ChartData.fromXY(times, values)`.
-  final ChartData prices;
-
-  @override
-  Widget build(BuildContext context) {
-    return Chart(
-      x: const .time(),
-      y: const .linear(range: .fitVisible()),
-      left: const <Widget>[ChartAxis()],
-      bottom: const <Widget>[ChartAxis()],
-      children: <Widget>[
-        const ChartGrid(),
-        LineSeries(data: prices, label: 'Price'),
-        const ChartPanZoom(),
-        const ChartCrosshair(),
-        const ChartTooltip(),
-      ],
-    );
-  }
+void main() {
+  final prices = ChartData.fromValues(
+    [42, 45, 43, 48, 47, 51, 49, 53],
+    start: DateTime.utc(2026, 1, 1).chartValue,
+    step: Duration.millisecondsPerDay.toDouble(),
+  );
+  runApp(
+    Directionality(
+      textDirection: TextDirection.ltr,
+      child: ColoredBox(
+        color: const Color(0xFFFFFFFF),
+        child: SafeArea(
+          minimum: const EdgeInsets.all(16),
+          child: ChartTheme(data: ChartThemeData.fallback(), child: priceChart(prices)),
+        ),
+      ),
+    ),
+  );
 }
+
+Widget priceChart(ChartData prices) => Chart(
+  semanticLabel: 'Daily closing prices',
+  x: const TimeScale(utc: true),
+  y: const LinearScale(range: FitVisibleRange(padding: 0.1)),
+  left: const [ChartAxis()],
+  bottom: const [ChartAxis()],
+  children: [
+    const ChartGrid(),
+    LineSeries(data: prices, label: 'Price', pointRadius: 3),
+    const ChartPanZoom(),
+    const ChartCrosshair(),
+    const ChartTooltip(),
+  ],
+);
 ```
 
-Drag to pan, pinch or scroll to zoom, drag an axis to stretch it, and
-double-tap to reset.
+`TimeScale` uses milliseconds since the Unix epoch. `FitVisibleRange` adjusts
+the Y axis to the prices in view. For streaming data, keep `prices` in state
+and append each sample with `prices.add(time.chartValue, value)`.
 
-## The gallery
+## More examples
 
-This folder is a gallery app with one small demo for each of the 26 aspects a
-chart library is judged on: widgets as tooltips and axis labels, lazily loaded
-history, live data, linked charts, a million points, candlesticks and more.
-Each demo is a single file under
-[`lib/demos/`](https://github.com/glynskyi/plot_twist/tree/main/example/lib/demos)
-written against the public API only.
+[Open all 33 demos](https://glynskyi.github.io/plot_twist/) in the browser.
+Each demo has a source button and fits in a single Dart file.
 
-- Try it in the browser: <https://glynskyi.github.io/plot_twist/>
-- Run it locally:
+- [Line and bar chart with two Y axes](https://glynskyi.github.io/plot_twist/#/a11)
+- [Live time series](https://glynskyi.github.io/plot_twist/#/a15)
+- [Pie chart, gauge and radar chart](https://glynskyi.github.io/plot_twist/#/a21)
+- [Candlestick chart with volume](https://glynskyi.github.io/plot_twist/#/a26)
+- [Calendar heatmap](https://glynskyi.github.io/plot_twist/#/a29)
+- [Interactive JSON editor](https://glynskyi.github.io/plot_twist/#/a30)
+- [Treemap](https://glynskyi.github.io/plot_twist/#/a31)
+- [Gantt chart](https://glynskyi.github.io/plot_twist/#/a32)
 
-  ```sh
-  cd example
-  flutter run -d macos   # or -d chrome
-  ```
+From a checkout of [the repository](https://github.com/glynskyi/plot_twist),
+run the standalone example or the full gallery.
 
-[`doc/aspects.md`](https://github.com/glynskyi/plot_twist/blob/main/doc/aspects.md)
-explains why each aspect matters and how plot_twist meets it.
+```sh
+cd example
+flutter run -t quick_start.dart
+flutter run -d chrome
+```

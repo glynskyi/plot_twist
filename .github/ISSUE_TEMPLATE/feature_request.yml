@@ -1,14 +1,13 @@
 name: Feature request
-description: Something your charts need that plot_twist does not do yet.
+description: Suggest a new chart type, interaction or workflow.
 labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: |
-        Many needs are met by adding a child to a chart rather than by a new feature:
-        see "Extending a chart" in the README and the 26 demos in the
-        [gallery](https://glynskyi.github.io/plot_twist/). If one of them gets close,
-        say which and what is missing.
+        See "Extending a chart" in the README and the 33 demos in the
+        [gallery](https://glynskyi.github.io/plot_twist/). If a demo is close,
+        tell us how your use case differs.
   - type: textarea
     id: problem
     attributes:
@@ -41,12 +40,19 @@ body:
         - A18 Accessibility
         - A19 Animated transitions
         - A20 Legend outside the chart
-        - A21 Non-Cartesian content
+        - A21 Pie, gauge and radar
         - A22 Data-driven styling
         - A23 Navigator by composition
         - A24 Many small charts
         - A25 Export to PNG
         - A26 Candlesticks
+        - A27 Dials, rings and a rose chart
+        - A28 Axis labels that fit
+        - A29 Heatmaps
+        - A30 A chart from JSON
+        - A31 Treemap
+        - A32 Timeline
+        - A33 Locale, right to left and theme
         - A new chart type
         - Something else
     validations:

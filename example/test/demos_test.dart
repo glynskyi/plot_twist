@@ -866,6 +866,31 @@ void main() {
         ..writeAsStringSync(report.toString());
     });
 
+    test('each chart recipe links its live demo to the matching Dart file', () {
+      final List<String> recipes = File('../doc/README.md').readAsLinesSync();
+      for (final Demo demo in demos) {
+        final String link = '(https://glynskyi.github.io/plot_twist/#${demo.route})';
+        final String recipe = recipes.singleWhere((line) => line.contains(link));
+        expect(recipe, contains('(../example/lib/demos/${demo.file})'));
+      }
+    });
+
+    test('the gallery and package pages advertise the current number of demos', () {
+      final RegExp count = RegExp(r'(\d+) (?:live (?:Flutter chart )?)?demos\b');
+      for (final String path in [
+        '../README.md',
+        'example.md',
+        'web/index.html',
+        'web/manifest.json',
+      ]) {
+        final matches = count.allMatches(File(path).readAsStringSync());
+        expect(matches, isNotEmpty, reason: path);
+        for (final match in matches) {
+          expect(int.parse(match[1]!), demos.length, reason: path);
+        }
+      }
+    });
+
     test('the README and doc/aspects.md give the line counts of the demos', () {
       final Map<String, int> lines = <String, int>{
         for (final File file in Directory('lib/demos').listSync().whereType<File>())

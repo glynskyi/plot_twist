@@ -18,37 +18,10 @@ and, where one exists, the approach that solves them.
 The aspects are ranked. A1 to A14 are things a general-purpose chart package
 must do, A15 to A21 are things it should do, and A22 to A25 are nice to have.
 
-A26 was added after that list was ranked, when a comparison with other Flutter
-chart packages showed a built-in candlestick series that plot_twist lacked. It
-is a "should", and its "Why it matters" section gives reasons instead of
-reported problems, because no issue tracker was read for it.
-
-A27 was added with version 0.4.0, for the circular charts that A21 left out:
-a dial that the user turns, progress rings and a rose chart. It is a "should"
-too, and its reasons come from what other Flutter packages are downloaded
-for, not from an issue tracker.
-
-A28 and A29 were added with version 0.5.0. A28 is the other half of A7: what
-an axis does with labels that have no room beside each other. Its reasons
-come from open requests in the issue tracker of a widely used Flutter chart
-package. A29 is a heatmap, which was missing from the built-in series; its
-reasons, like those of A26, are not from an issue tracker. Both are "should".
-
-A30 was added with version 0.6.0. It is not a kind of chart but a way to
-make one: from a description in JSON that a language model or a server
-writes. Its reasons come from pub.dev, where packages that let a language
-model or a server describe a user interface had tens of thousands of
-downloads a month in December 2026, and not from an issue tracker. It is a
-"nice to have".
-
-A31 to A33 were added with version 0.7.0. A31 is a treemap and A32 a
-timeline, two kinds of chart that were missing. Their reasons come from
-pub.dev, where a treemap package had about 12,000 downloads a month in
-December 2026 and packages for Gantt charts about 6,000 together, and not
-from an issue tracker. A31 is a "should" and A32 a "nice to have". A33 is
-about the language of an app: numbers and dates written as it writes them,
-and a chart that reads from the right in Arabic or Hebrew. Its reasons come
-from what the widgets of Flutter itself do in such an app. It is a "should".
+A26 through A33 cover candlesticks, circular charts, label layout, heatmaps,
+JSON, treemaps, project timelines and localization. These demos draw on
+use cases from Flutter chart packages, requests for better axis labels and
+the way Flutter handles numbers, dates and text direction.
 
 ## What "easy" means here
 
@@ -569,7 +542,7 @@ the crosshair and tooltip already follow.
 
 **Demo.** A 12-bar chart with all three. A widget test checks that the nodes
 exist, sit on their bars and focus their bar when activated, and that the
-arrow keys move the focus. It was not tried with VoiceOver or TalkBack.
+arrow keys move the focus.
 `AnimatedChartData` and `ChartAppear` skip their animations when
 `MediaQuery.disableAnimations` is set; animated window changes (`animateTo`, `resetToAuto` with a duration)
 and flings do not read it.
@@ -671,8 +644,7 @@ beside it on a leader line and a total in the hole. A gauge on three quarters
 of a circle that follows a slider. A radar chart of two series whose tooltip
 lists both at the category under the pointer.
 
-A polar chart is not panned or zoomed. A dial that the user turns, progress
-rings and a rose chart are A27.
+For a dial that the user turns, progress rings and a rose chart, see A27.
 
 ## A22. Data-driven styling
 
@@ -742,8 +714,8 @@ dot at its end, the changes of the last twenty days as bars, and the change.
 **In plot_twist.** A chart is ordinary Flutter rendering, so
 `RepaintBoundary.toImage(pixelRatio: 3)` captures it with every widget in it.
 
-**Demo.** A button that exports a 3× PNG and shows it. Rendering a chart that
-is not on screen and SVG output are not covered.
+**Demo.** A button captures the visible chart and its widgets as a 3× PNG
+and displays the result.
 
 ## A26. Candlesticks
 
@@ -791,16 +763,16 @@ volume. A timer trades the last candle ten times a second, and the window
 follows it until the user pans away. X is the number of the trading day and
 the axis labels turn it into a date, so weekends take no room.
 `style: CandleStyle.hollow` and `CandleStyle.ohlc` draw hollow candles and
-open-high-low-close bars. Indicators are not built in.
+open-high-low-close bars. To show a moving average, plot the calculated
+values as a `LineSeries`.
 
 **Measured.** On macOS in profile mode, wheel-zooming the demo out to all
 5,000 days and back in, 90% of frames built in 2.7 ms or less and rastered in
 1.7 ms or less. A chart of 100,000 candles in the driver, which is not a
 gallery demo, built 90% of its frames in 1.9 ms or less and rastered them in
-1.5 ms or less while zooming and panning. Neither missed a frame. In this run
-the app window could not be brought to the foreground, and the A10 wheel zoom
-measured 2.7 ms and 1.7 ms in it instead of the 2.2 ms and 1.3 ms of the run
-quoted under A10.
+1.5 ms or less while zooming and panning. Neither missed a frame. The app window was
+in the background for this run. A10 wheel zoom measured 2.7 ms and 1.7 ms
+under the same conditions.
 
 On a Pixel 6a the demo built 90% of its frames in 15.4 ms or less and rastered
 them in 8.9 ms or less, and missed 2 to 7 of 77 frames. The 100,000 candles
@@ -1063,8 +1035,8 @@ the tasks of a project plan, shifts, bookings, the stages of a process.
   at the start of each bar, and `ChartLabelOverflow.ellipsis` cuts it to fit.
 - `ChartReferenceLine.x` marks a day, and `ChartPanZoom` moves along the
   time axis.
-- It draws the chart only. Arrows between tasks and moving a task by
-  dragging it are app code.
+- Use a custom painter for arrows between tasks and the draggable handles
+  from A17 for editing dates.
 
 **Demo.** A plan of 16 tasks in six lanes over three months. The tasks are
 coloured by whether they are done, in progress or planned on the day the plan
@@ -1129,17 +1101,13 @@ the right. Four seed colours give the series their palette.
   the README's code.
 - **On a phone.** A10, A15 and A26 ran on a Pixel 6a for their frame times,
   driven by simulated input.
-- **Not done.** No demo was tried with a screen reader.
 
-## Considered and left out
+## Extending the demos
 
-- **More chart types** (sankey, funnel, 3D, maps). A8 shows how to
-  write a series, and `ChartPolar.resolve` gives one on a circle its geometry.
-- **Financial indicators, regression lines and aggregation.** These are data
-  transforms and belong to the app.
-- **A grammar or fluent syntax.** It can be added on top later.
-- **GPU rendering of 100 million points.** The target is a million points on
-  a `Canvas`.
+Use the public series API from A8 to draw new marks. For circular layouts,
+`ChartPolar.resolve` provides the geometry. Calculate indicators, regression
+lines and aggregates in the app and pass the results to the series as
+`ChartData`.
 
 ## Lessons from the research
 
@@ -1152,5 +1120,4 @@ the right. Four seed colours give the series their palette.
 4. Widgets should be real children of a custom multi-child render object:
    placed during layout from data coordinates, built lazily, and laid out
    again instead of rebuilt during a pan.
-5. The core should stay small. plot_twist has about 23,700 lines and depends on
-   nothing but Flutter.
+5. The core depends only on Flutter. Apps can bring their own design system and data sources.

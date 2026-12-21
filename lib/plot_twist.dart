@@ -1,9 +1,17 @@
-/// Composable, extensible charts for Flutter.
+/// Interactive Flutter charts for live data, time series and dashboards.
 ///
-/// A [Chart] is a stack in data space: series, real widgets and behaviors are
-/// ordinary children that share one coordinate snapshot (a [ChartView]) per
-/// frame. Panning and zooming move things during layout and paint — widgets
-/// are never rebuilt because the view changed.
+/// Start with [ChartData.fromValues] for evenly spaced samples or
+/// [ChartData.fromXY] for explicit coordinates. Add a [LineSeries],
+/// [BarSeries] or [CandlestickSeries] to a [Chart]. Each series shares the
+/// same [ChartView] with the axes, grid and widgets you place over the plot.
+/// [ChartPanZoom] changes the view during layout and paint. [ChartCrosshair]
+/// and [ChartTooltip] let the user inspect the values under the pointer.
+///
+/// Use [PolarChart] for a pie chart, gauge or radar chart, [Sparkline] for a
+/// compact trend in a table, or [JsonChart] to draw a [ChartSpec] from JSON.
+///
+/// See the [interactive gallery](https://glynskyi.github.io/plot_twist/)
+/// for examples with source code.
 library;
 
 export 'src/behaviors/animated_chart_data.dart';

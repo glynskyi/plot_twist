@@ -1,10 +1,11 @@
 name: plot_twist
 description: >-
-  Composable Flutter charts: line, area, bar, pie, gauge, radar, scatter,
-  heatmap, treemap, candlestick. Real-time and time series, large datasets,
-  pan and zoom, charts from JSON.
-version: 0.7.0
+  Interactive Flutter charts from JSON or real-time data. Pan and zoom a time
+  series chart. Line, area, bar, pie, gauge, radar, scatter, candlestick,
+  sparkline, heatmap and treemap.
+version: 1.0.0
 homepage: https://glynskyi.github.io/plot_twist/
+documentation: https://github.com/glynskyi/plot_twist/tree/main/doc
 repository: https://github.com/glynskyi/plot_twist
 issue_tracker: https://github.com/glynskyi/plot_twist/issues
 
@@ -27,11 +28,13 @@ topics:
   - chart
   - visualization
   - graph
-  - diagram
+  - data-visualization
   - candlestick
 
 screenshots:
-  - description: Candlesticks with volume on a second Y scale; the last candle trades live.
+  - description: A line chart of temperature and a bar chart of rainfall share a tooltip and use separate Y axes.
+    path: doc/screenshots/a11.png
+  - description: A live candlestick chart with trading volume on a second Y axis.
     path: doc/screenshots/a26.png
   - description: A tooltip that is a widget, with an avatar, a small chart and a button.
     path: doc/screenshots/a04.png
@@ -41,13 +44,11 @@ screenshots:
     path: doc/screenshots/a31.png
   - description: A heatmap of visits by weekday and hour with a legend and a tooltip, and a calendar heatmap of a year.
     path: doc/screenshots/a29.png
-  - description: Bars, a line and floating min-max bars in one chart, on two Y axes.
-    path: doc/screenshots/a11.png
+  - description: A project timeline with colour-coded tasks on a zoomable date axis.
+    path: doc/screenshots/a32.png
   - description: A chart drawn from JSON, with the description in an editor beside it.
     path: doc/screenshots/a30.png
   - description: A line of one million points that pans and zooms.
     path: doc/screenshots/a10.png
-  - description: A dot where the line crosses the Y axis, with a value pill in the axis gutter.
-    path: doc/screenshots/a03.png
   - description: Three linked charts that share one X window and one crosshair.
     path: doc/screenshots/a16.png

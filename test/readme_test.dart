@@ -9,34 +9,11 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:plot_twist/plot_twist.dart';
 
+import '../example/quick_start.dart' as quick_start;
 import 'test_utils.dart';
 
 // The code samples of README.md, compiled and run. The last test fails when a
-// line of a sample in the README is not in this file.
-
-class PriceChart extends StatelessWidget {
-  const PriceChart({super.key, required this.prices});
-
-  /// For example `ChartData.fromXY(times, values)`.
-  final ChartData prices;
-
-  @override
-  Widget build(BuildContext context) {
-    return Chart(
-      x: const .time(),
-      y: const .linear(range: .fitVisible()),
-      left: const <Widget>[ChartAxis()],
-      bottom: const <Widget>[ChartAxis()],
-      children: <Widget>[
-        const ChartGrid(),
-        LineSeries(data: prices, label: 'Price'),
-        const ChartPanZoom(),
-        const ChartCrosshair(),
-        const ChartTooltip(),
-      ],
-    );
-  }
-}
+// sample drifts from the standalone quick start or the code in this file.
 
 /// What a price feed delivers for one period.
 typedef Bar = ({DateTime time, double open, double high, double low, double close});
@@ -181,10 +158,24 @@ ChartThemeData chartThemeOf(ThemeData theme) {
 }
 
 void main() {
+  testWidgets('the standalone pub.dev example starts with eight daily prices', (
+    WidgetTester tester,
+  ) async {
+    quick_start.main();
+    await tester.pumpAndSettle();
+    final LineSeries series = tester.widget<LineSeries>(find.byType(LineSeries));
+    expect(series.data.length, 8);
+    expect(series.data.x(7), DateTime.utc(2026, 1, 8).chartValue);
+    // Tick labels share the chart's semantics node.
+    expect(find.bySemanticsLabel(RegExp('^Daily closing prices')), findsOneWidget);
+    expect(find.byType(ChartAxis), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('quick start: pans, and Y follows the visible window', (WidgetTester tester) async {
     final double day0 = DateTime.utc(2026).chartValue;
     final ChartData prices = ChartData.generate(200, (int i) => (day0 + i * 86400e3, i.toDouble()));
-    await tester.pumpWidget(host(PriceChart(prices: prices)));
+    await tester.pumpWidget(host(quick_start.priceChart(prices)));
     final ChartController chart = ChartScope.of(tester.element(find.byType(ChartGrid))).controller;
     expect(chart.view!.x.min, day0);
     expect(chart.view!.y.max, greaterThanOrEqualTo(199));
@@ -1200,8 +1191,11 @@ void main() {
       dotAll: true,
     ).allMatches(File('README.md').readAsStringSync());
     expect(samples.length, 20);
+    final String source = File('example/quick_start.dart').readAsStringSync().trim();
+    expect(samples.first[1]!.trim(), source);
+    expect(File('example/example.md').readAsStringSync(), contains('```dart\n$source\n```'));
     final List<String> untested = <String>[
-      for (final RegExpMatch sample in samples)
+      for (final RegExpMatch sample in samples.skip(1))
         for (final String line in sample[1]!.split('\n'))
           if (!tested.contains(normalise(line))) line,
     ];
