@@ -1,3 +1,18 @@
+## 1.0.1
+
+- Fixed `LineSeries` picking the wrong point or missing a spike with
+  `ChartHitMode.nearest`. The crosshair and tooltip use the original samples
+  even on dense lines, respect the full snap distance and handle unsorted
+  data. The default `nearestX` behaviour is unchanged.
+- Try the [interactive area chart](https://glynskyi.github.io/plot_twist/#/a34)
+  from the pub.dev thumbnail. Its source runs as a standalone Flutter app.
+- The [JSON editor](https://glynskyi.github.io/plot_twist/#/a30) can now
+  export a working `main.dart` for the chart you design. Each gallery demo
+  also has a button to copy its source. On small screens the editor scrolls
+  to make room for validation errors and the preview.
+- The package description mentions animation. The topics are `chart`, `graph`,
+  `data-visualization`, `stock` and `donut-chart`.
+
 ## 1.0.0
 
 First stable release of plot_twist. Apps using 0.7.0 can change their

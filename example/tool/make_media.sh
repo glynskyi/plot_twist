@@ -7,6 +7,8 @@
 #   cd example && SKIP_CAPTURE=1 tool/make_media.sh   # only re-encode
 #   cd example && ONLY=grid tool/make_media.sh        # only the grid
 #
+#   cd example && ONLY=thumbnail tool/make_media.sh   # only the pub.dev tile
+#
 # Needs ffmpeg, and img2webp from the WebP tools. The frames come from
 # tool/capture_media_test.dart; everything else is written under build/media,
 # except the files copied at the end.
@@ -34,6 +36,12 @@ grid() {
   done
   echo "grid: $((total / 1024)) KB in all"
 }
+
+if [ "${ONLY:-}" = thumbnail ]; then
+  flutter test tool/capture_media_test.dart --plain-name 'pub.dev thumbnail'
+  cp "$media/a34.png" ../doc/screenshots/
+  exit 0
+fi
 
 # ONLY=grid captures and encodes the grid alone; no other file is touched.
 if [ "${ONLY:-}" = grid ]; then
@@ -78,8 +86,9 @@ grid
 
 # pub.dev screenshots: light stills of the demos that show the most.
 mkdir -p ../doc/screenshots
+cp "$media/a34.png" ../doc/screenshots/
 # A10's readout measures real frames, which a test does not have; leave it out.
-for n in 26 4 11 10 3 16 7; do
+for n in 26 4 11 10 3 16 7 30; do
   trim=""
   if [ "$n" = 10 ]; then trim="crop=iw:ih-120:0:120,"; fi
   ffmpeg -y -loglevel error -i "$media/stills/a$n-light.png" \

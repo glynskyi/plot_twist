@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:plot_twist/plot_twist.dart';
 
+import 'copy_code.dart';
 import 'open_url.dart';
 
 /// Maps the Material theme onto the charts below. plot_twist itself has no
@@ -55,7 +56,7 @@ class Pill extends StatelessWidget {
 
 /// One entry of the gallery.
 class Demo {
-  const Demo(this.id, this.title, this.summary, this.file, this.builder);
+  const Demo(this.id, this.title, this.summary, this.file, this.builder, {this.standalone = false});
 
   /// The aspect number, such as "A3".
   final String id;
@@ -68,12 +69,32 @@ class Demo {
   final String file;
   final WidgetBuilder builder;
 
+  /// Whether the source already contains a runnable Flutter main function.
+  final bool standalone;
+
   /// The gallery's address for this demo; on the web, `#/a10` opens A10.
   String get route => '/${id.toLowerCase()}';
 
   /// Where the demo's source can be read on GitHub.
   String get sourceUrl =>
       'https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/$file';
+}
+
+/// Opens the package page in a new tab, or copies the link on native builds.
+class PubLink extends StatelessWidget {
+  const PubLink({super.key});
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    onPressed: () async {
+      final opened = await openUrl('https://pub.dev/packages/plot_twist');
+      if (opened || !context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Copied the pub.dev link')));
+    },
+    icon: const Icon(Icons.open_in_new, size: 18),
+    label: const Text('pub.dev'),
+  );
 }
 
 /// The frame every demo is shown in: what it proves, the demo, and its source.
@@ -104,6 +125,9 @@ class DemoPage extends StatelessWidget {
           ),
         ),
         actions: <Widget>[
+          if (demo.standalone)
+            CopyCode(() => 'flutter pub add plot_twist', label: 'Copy install command'),
+          CopyCode(() => source, label: demo.standalone ? 'Copy main.dart' : 'Copy source'),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
         ],
       ),
@@ -125,20 +149,33 @@ class DemoPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(child: Text(demo.summary, style: theme.textTheme.bodyMedium)),
-              TextButton.icon(
-                onPressed: () => _showSource(context),
-                icon: const Icon(Icons.code, size: 18),
-                label: const Text('Source'),
-              ),
-              TextButton.icon(
-                onPressed: () => _openOnGitHub(context),
-                icon: const Icon(Icons.open_in_new, size: 18),
-                label: const Text('GitHub'),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, box) {
+              final summary = Text(demo.summary, style: theme.textTheme.bodyMedium);
+              final links = Wrap(
+                children: <Widget>[
+                  TextButton.icon(
+                    onPressed: () => _showSource(context),
+                    icon: const Icon(Icons.code, size: 18),
+                    label: const Text('Source'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _openOnGitHub(context),
+                    icon: const Icon(Icons.open_in_new, size: 18),
+                    label: const Text('GitHub'),
+                  ),
+                ],
+              );
+              if (box.maxWidth < 540) {
+                return Column(crossAxisAlignment: .start, children: [summary, links]);
+              }
+              return Row(
+                children: [
+                  Expanded(child: summary),
+                  links,
+                ],
+              );
+            },
           ),
           const SizedBox(height: 8),
           Expanded(
@@ -151,7 +188,7 @@ class DemoPage extends StatelessWidget {
     );
     if (!showAppBar) return body;
     return Scaffold(
-      appBar: AppBar(title: Text('${demo.id} · ${demo.title}')),
+      appBar: AppBar(title: Text('${demo.id} · ${demo.title}'), actions: const [PubLink()]),
       body: body,
     );
   }

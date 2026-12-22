@@ -12,6 +12,7 @@ circular layouts and `Sparkline` for a single trend without axes.
 
 | Live example | What to use | Source |
 |---|---|---|
+| [Pick the closest point on a gradient area chart](https://glynskyi.github.io/plot_twist/#/a34) | `LineSeries`, `ChartHitMode.nearest` and `ChartTooltip` | [Dart](../example/lib/demos/a34_nearest_point.dart) |
 | [Plot rain and temperature together](https://glynskyi.github.io/plot_twist/#/a11) | `BarSeries` and `LineSeries` with separate Y scales | [Dart](../example/lib/demos/a11_weather_combo.dart) |
 | [Update a candlestick chart with volume](https://glynskyi.github.io/plot_twist/#/a26) | `CandlestickSeries`, `ChartData.setValue` and `addRow` | [Dart](../example/lib/demos/a26_candlesticks.dart) |
 | [Explore a scatter plot in two dimensions](https://glynskyi.github.io/plot_twist/#/a2) | `ScatterSeries` and `ChartPanZoom` with `panY` and `zoomY` | [Dart](../example/lib/demos/a02_star_map.dart) |
@@ -21,7 +22,7 @@ circular layouts and `Sparkline` for a single trend without axes.
 | [Zoom into groups of a treemap](https://glynskyi.github.io/plot_twist/#/a31) | `TreemapSeries` and `ChartTreemapTile` | [Dart](../example/lib/demos/a31_treemap.dart) |
 | [Show project tasks on a timeline](https://glynskyi.github.io/plot_twist/#/a32) | Horizontal `BarSeries` with a start column and an end column | [Dart](../example/lib/demos/a32_timeline.dart) |
 | [Show trends in 500 list rows](https://glynskyi.github.io/plot_twist/#/a24) | `Sparkline` and `Sparkline.bars` | [Dart](../example/lib/demos/a24_sparklines.dart) |
-| [Draw a chart from JSON](https://glynskyi.github.io/plot_twist/#/a30) | `JsonChart` and `ChartSpec.check` with the [JSON format](charts_from_json.md) | [Dart](../example/lib/demos/a30_json_chart.dart) |
+| [Draw a chart from JSON and copy main.dart](https://glynskyi.github.io/plot_twist/#/a30) | `JsonChart` and `ChartSpec.check` with the [JSON format](charts_from_json.md) | [Dart](../example/lib/demos/a30_json_chart.dart) |
 
 ## Work with time series and large datasets
 
@@ -77,4 +78,4 @@ format numbers and dates across a dashboard.
 - Port an existing chart from [fl_chart](coming_from_fl_chart.md) or
   [charts_flutter](coming_from_charts_flutter.md).
 - Read about the [rendering architecture](architecture.md) and
-  [design of the 33 demos](aspects.md).
+  [design of the 34 demos](aspects.md).

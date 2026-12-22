@@ -1,5 +1,11 @@
 # Charts from JSON
 
+[Open the editor](https://glynskyi.github.io/plot_twist/#/a30), edit a
+preset and choose **Copy main.dart**. In a Flutter project, run
+`flutter pub add plot_twist`, replace `lib/main.dart` with the copied code
+and run `flutter run`. The editor keeps the last valid chart visible while
+you fix any errors and exports only the current valid description.
+
 A `JsonChart` draws a chart from a description in JSON. The description says
 what to show: the series, and where it matters the axes, a title and a
 legend. The widget builds the same `Chart` or `PolarChart` you would write by

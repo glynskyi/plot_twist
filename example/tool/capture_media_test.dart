@@ -738,6 +738,29 @@ void main() {
     }
   }
 
+  // The first pub.dev screenshot is also the square tile in search results.
+  testWidgets(
+    'pub.dev thumbnail',
+    (tester) => withShadows(() async {
+      tester.view.physicalSize = const Size.square(1200);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Builder(builder: _demo('A34').builder),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('758'), findsOneWidget);
+      await _capture(tester, key, '${out.path}/a34.png');
+    }),
+  );
+
   for (final Demo demo in demos) {
     for (final Brightness brightness in Brightness.values) {
       final String name = '${demo.id.toLowerCase()}-${brightness.name}';

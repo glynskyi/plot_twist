@@ -381,7 +381,7 @@ What changes:
 - **Sparklines.** `Sparkline` and `Sparkline.bars` draw a list of values in a
   cell of a table or a row of a list. [A24](https://glynskyi.github.io/plot_twist/#/a24)
 
-[aspects.md](aspects.md) describes all 33 aspects, and
+[aspects.md](aspects.md) describes all 34 aspects, and
 [architecture.md](architecture.md) explains the design.
 
 ## Custom renderers and values

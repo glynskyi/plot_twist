@@ -449,7 +449,7 @@ These parts of plot_twist have no row in the tables above.
   `ChartThemeData.fromColors` makes a theme from the colours of an app.
   [A33](https://glynskyi.github.io/plot_twist/#/a33)
 
-[aspects.md](aspects.md) describes all 33 aspects, and
+[aspects.md](aspects.md) describes all 34 aspects, and
 [architecture.md](architecture.md) explains the design.
 
 ## Interactions and overlays

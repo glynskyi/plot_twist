@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        See "Extending a chart" in the README and the 33 demos in the
+        See "Extending a chart" in the README and the 34 demos in the
         [gallery](https://glynskyi.github.io/plot_twist/). If a demo is close,
         tell us how your use case differs.
   - type: textarea
@@ -53,6 +53,7 @@ body:
         - A31 Treemap
         - A32 Timeline
         - A33 Locale, right to left and theme
+        - A34 Nearest point on an area chart
         - A new chart type
         - Something else
     validations:

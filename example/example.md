@@ -50,15 +50,16 @@ and append each sample with `prices.add(time.chartValue, value)`.
 
 ## More examples
 
-[Open all 33 demos](https://glynskyi.github.io/plot_twist/) in the browser.
+[Open all 34 demos](https://glynskyi.github.io/plot_twist/) in the browser.
 Each demo has a source button and fits in a single Dart file.
 
+- [Area chart with a nearest-point tooltip](https://glynskyi.github.io/plot_twist/#/a34) · **Source → Copy main.dart**
 - [Line and bar chart with two Y axes](https://glynskyi.github.io/plot_twist/#/a11)
 - [Live time series](https://glynskyi.github.io/plot_twist/#/a15)
 - [Pie chart, gauge and radar chart](https://glynskyi.github.io/plot_twist/#/a21)
 - [Candlestick chart with volume](https://glynskyi.github.io/plot_twist/#/a26)
 - [Calendar heatmap](https://glynskyi.github.io/plot_twist/#/a29)
-- [Interactive JSON editor](https://glynskyi.github.io/plot_twist/#/a30)
+- [Interactive JSON editor](https://glynskyi.github.io/plot_twist/#/a30) · **Copy main.dart**
 - [Treemap](https://glynskyi.github.io/plot_twist/#/a31)
 - [Gantt chart](https://glynskyi.github.io/plot_twist/#/a32)
 

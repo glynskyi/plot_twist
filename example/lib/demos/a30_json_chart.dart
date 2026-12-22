@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:plot_twist/plot_twist.dart';
 
+import '../shared/copy_code.dart';
+
 /// A30 — A chart from JSON. The text on the left is all there is: a
 /// `JsonChart` draws the chart it describes, with the series and layers you
 /// would write by hand. A language model or a server can write such a
@@ -88,51 +90,50 @@ class _JsonChartDemoState extends State<JsonChartDemo> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final Color? red = errors.isEmpty ? null : Theme.of(context).colorScheme.error;
-    final Widget editor = Column(
-      crossAxisAlignment: .stretch,
-      spacing: 8,
-      children: <Widget>[
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: <Widget>[
-            for (final MapEntry<String, String> preset in presets.entries)
-              ActionChip(label: Text(preset.key), onPressed: () => _read(preset.value)),
-          ],
-        ),
-        Expanded(
-          child: TextField(
-            controller: text,
-            onChanged: (_) => _read(),
-            maxLines: null,
-            expands: true,
-            textAlignVertical: .top,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 11, height: 1.5),
-            decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final compact = box.maxWidth <= 720 || box.maxHeight < 440;
+      final input = TextField(
+        controller: text,
+        onChanged: (_) => _read(),
+        maxLines: null,
+        expands: true,
+        textAlignVertical: .top,
+        style: const TextStyle(fontFamily: 'monospace', fontSize: 11, height: 1.5),
+        decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
+      );
+      final editor = Column(
+        crossAxisAlignment: .stretch,
+        spacing: 8,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final preset in presets.entries)
+                ActionChip(label: Text(preset.key), onPressed: () => _read(preset.value)),
+              CopyCode(errors.isEmpty ? () => mainForJson(drawn) : null, key: ValueKey(text.text)),
+            ],
           ),
-        ),
-        // One line for each problem, as `path: message`: what to send back to
-        // the model that wrote the description.
-        Text(
-          errors.isEmpty ? 'ChartSpec.check found no problems.' : errors.take(4).join('\n'),
-          style: TextStyle(fontSize: 12, color: red),
-        ),
-      ],
-    );
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints box) => Padding(
+          if (compact) SizedBox(height: 180, child: input) else Expanded(child: input),
+          // Each error includes its path so the JSON author can correct it.
+          Text(
+            errors.isEmpty ? 'ChartSpec.check found no problems.' : errors.take(4).join('\n'),
+            style: errors.isEmpty ? null : TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+      );
+      final chart = JsonChart(drawn);
+      if (compact) {
+        final preview = SizedBox(height: 280, child: chart);
+        return ListView(children: [editor, preview]);
+      }
+      final left = Expanded(flex: 6, child: editor);
+      final right = Expanded(flex: 5, child: chart);
+      return Padding(
         padding: const EdgeInsets.all(12),
-        child: Flex(
-          direction: box.maxWidth > 720 ? .horizontal : .vertical,
-          spacing: 12,
-          children: <Widget>[
-            Expanded(flex: 6, child: editor),
-            Expanded(flex: 5, child: JsonChart(drawn)),
-          ],
-        ),
-      ),
-    );
-  }
+        child: Row(spacing: 12, children: [left, right]),
+      );
+    },
+  );
 }

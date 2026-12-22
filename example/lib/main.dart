@@ -34,10 +34,20 @@ import 'demos/a30_json_chart.dart';
 import 'demos/a31_treemap.dart';
 import 'demos/a32_timeline.dart';
 import 'demos/a33_locale.dart';
+import 'demos/a34_nearest_point.dart' show NearestPointDemo;
 import 'shared/ui.dart';
 
 /// One demo per aspect a chart package has to get right.
 final List<Demo> demos = <Demo>[
+  Demo(
+    'A34',
+    'Nearest point on an area chart',
+    'Tap or hover near any of the three curves to see the closest hourly visit count. '
+        'Open Source to copy this entire app.',
+    'a34_nearest_point.dart',
+    (_) => const NearestPointDemo(),
+    standalone: true,
+  ),
   Demo(
     'A1',
     'Viewport controller',
@@ -246,8 +256,7 @@ final List<Demo> demos = <Demo>[
   Demo(
     'A30',
     'A chart from JSON',
-    'A chart described as JSON, as a language model or a server writes it. Change the text: '
-        'the chart follows, and mistakes are listed.',
+    'Edit the JSON to update the chart. Copy main.dart to run it in your own Flutter app.',
     'a30_json_chart.dart',
     (_) => const JsonChartDemo(),
   ),
@@ -319,7 +328,7 @@ class Gallery extends StatefulWidget {
 }
 
 class _GalleryState extends State<Gallery> {
-  late int selected = widget.initial ?? 2;
+  late int selected = widget.initial ?? 0;
 
   // On a narrow screen, a link to a demo opens that demo's page once.
   late bool _openLinkedDemo = widget.initial != null;
@@ -365,13 +374,16 @@ class _GalleryState extends State<Gallery> {
         _openLinkedDemo = false;
         if (!wide) {
           return Scaffold(
-            appBar: AppBar(title: const Text('plot_twist')),
+            appBar: AppBar(title: const Text('plot_twist'), actions: const [PubLink()]),
             body: _list(context, wide: false),
           );
         }
         final Demo demo = demos[selected];
         return Scaffold(
-          appBar: AppBar(title: Text('plot_twist  ·  ${demo.id} ${demo.title}')),
+          appBar: AppBar(
+            title: Text('plot_twist  ·  ${demo.id} ${demo.title}'),
+            actions: const [PubLink()],
+          ),
           body: Row(
             children: <Widget>[
               SizedBox(width: 280, child: _list(context, wide: true)),

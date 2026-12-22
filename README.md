@@ -5,22 +5,27 @@
 [![CI](https://github.com/glynskyi/plot_twist/actions/workflows/ci.yml/badge.svg)](https://github.com/glynskyi/plot_twist/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/glynskyi/plot_twist/blob/main/LICENSE)
 
-Build a zoomable line chart, combine bars and lines on two Y axes, or track a
-real-time data stream. With **plot_twist**, a tooltip, marker or axis label
-can be any Flutter widget. Flutter is the only runtime dependency.
+**plot_twist** is a Flutter chart library for interactive dashboards.
+Build a zoomable line chart, combine bars and lines in a multi-axis chart,
+or track a real-time data stream. Use any Flutter widget as a tooltip,
+marker or axis label. Flutter is the only runtime dependency.
 
-**[Try 33 live demos](https://glynskyi.github.io/plot_twist/)** ·
+**[Try 34 live demos](https://glynskyi.github.io/plot_twist/)** ·
 [Quick start](#quick-start) · [Chart recipes](https://github.com/glynskyi/plot_twist/blob/main/doc/README.md) ·
 [API reference](https://pub.dev/documentation/plot_twist/latest/plot_twist/) ·
 [Performance](#performance)
 
 <table>
 <tr>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a10"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/line.webp" width="232" height="232" alt="A line of a million points, zoomed in with the mouse wheel, dragged, and reset with a double tap"></a><br><b>Line</b><br><sub>a million points · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a10_million_points.dart">code</a></sub></td>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a11"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/combo.webp" width="232" height="232" alt="Rain bars, min-max bars and a temperature line grow in on two Y axes, then a tooltip follows the pointer"></a><br><b>Bars and a line</b><br><sub>on two Y axes · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a11_weather_combo.dart">code</a></sub></td>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/doughnut.webp" width="232" height="232" alt="A doughnut draws itself in; a tap on the legend pulls the Travel slice out, and a tooltip shows its amount"></a><br><b>Pie and doughnut</b><br><sub>the legend pulls a slice out · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a10"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/line.webp" width="232" height="232" alt="A line of a million points, zoomed in with the mouse wheel, dragged, and reset with a double tap"></a><br><b>Line</b><br> <sub>a million points · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a10_million_points.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a11"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/combo.webp" width="232" height="232" alt="Rain bars, min-max bars and a temperature line grow in on two Y axes, then a tooltip follows the pointer"></a><br><b>Bars and a line</b><br> <sub>on two Y axes · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a11_weather_combo.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/doughnut.webp" width="232" height="232" alt="A doughnut draws itself in; a tap on the legend pulls the Travel slice out, and a tooltip shows its amount"></a><br><b>Pie and doughnut</b><br> <sub>the legend pulls a slice out · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
 </tr>
 </table>
+
+**[Build the area chart from the cover](https://glynskyi.github.io/plot_twist/#/a34)**.
+Run `flutter pub add plot_twist`, then choose **Source → Copy main.dart**
+and paste the [complete app](https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a34_nearest_point.dart) into `lib/main.dart`.
 
 ## Quick start
 
@@ -94,11 +99,12 @@ points on macOS and Android.
 
 | What you want to show | Start here | Live example |
 |---|---|---|
+| An area chart with gradient fills and a tooltip | [Nearest point](#select-the-nearest-point) | [Hourly traffic](https://glynskyi.github.io/plot_twist/#/a34) |
 | A line graph or area chart with a million samples | [LineSeries](https://pub.dev/documentation/plot_twist/latest/plot_twist/LineSeries-class.html) | [Pan and zoom](https://glynskyi.github.io/plot_twist/#/a10) |
-| A bar chart, stacked bars or a mixed chart with two Y axes | [BarSeries](#bars-stacks-and-labels) | [Rain and temperature](https://glynskyi.github.io/plot_twist/#/a11) |
+| A bar chart, stacked bars or a mixed chart with two Y axes | [BarSeries](#bars-stacks-and-labels) | [Dual-axis chart of rain and temperature](https://glynskyi.github.io/plot_twist/#/a11) |
 | A scatter plot or bubble chart | [ScatterSeries](https://pub.dev/documentation/plot_twist/latest/plot_twist/ScatterSeries-class.html) | [Star map](https://glynskyi.github.io/plot_twist/#/a2) |
-| A real-time chart with a scrolling time series | [ChartData](#data) | [Live ECG](https://glynskyi.github.io/plot_twist/#/a15) |
-| A stock chart with OHLC candles and volume | [Candlesticks](#candlesticks) | [Simulated trades](https://glynskyi.github.io/plot_twist/#/a26) |
+| A streaming chart with a scrolling time series | [ChartData](#data) | [Realtime ECG](https://glynskyi.github.io/plot_twist/#/a15) |
+| A stock chart with OHLC candles and trading volume | [Candlesticks](#candlesticks) | [Financial chart with simulated trades](https://glynskyi.github.io/plot_twist/#/a26) |
 | A pie chart, donut chart, gauge or radar chart | [PolarChart](#pie-gauge-and-radar) | [Polar charts](https://glynskyi.github.io/plot_twist/#/a21) |
 | A calendar heatmap or a matrix of values | [Heatmaps](#heatmaps) | [Activity by day and hour](https://glynskyi.github.io/plot_twist/#/a29) |
 | A hierarchy of groups and values | [Treemaps](#treemaps) | [Market sectors](https://glynskyi.github.io/plot_twist/#/a31) |
@@ -108,19 +114,19 @@ points on macOS and Android.
 
 <table>
 <tr>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a6"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/area.webp" width="232" height="232" alt="An elevation profile filled below its line, dragged along the track while photo pins come and go with their data"></a><br><b>Area</b><br><sub>with widget pins · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a06_photo_pins.dart">code</a></sub></td>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a19"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/bar.webp" width="232" height="232" alt="Bars that morph into the data of a month and of a year, lie down, and stand up again"></a><br><b>Bar</b><br><sub>morphs to new data · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a19_transitions.dart">code</a></sub></td>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a2"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/scatter.webp" width="232" height="232" alt="A scatter plot of 50,000 stars, zoomed in around the pointer, with a tooltip on the nearest star"></a><br><b>Scatter</b><br><sub>50,000 points · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a02_star_map.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a6"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/area.webp" width="232" height="232" alt="An elevation profile filled below its line, dragged along the track while photo pins come and go with their data"></a><br><b>Area</b><br> <sub>with widget pins · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a06_photo_pins.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a19"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/bar.webp" width="232" height="232" alt="Bars that morph into the data of a month and of a year, lie down, and stand up again"></a><br><b>Bar</b><br> <sub>morphs to new data · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a19_transitions.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a2"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/scatter.webp" width="232" height="232" alt="A scatter plot of 50,000 stars, zoomed in around the pointer, with a tooltip on the nearest star"></a><br><b>Scatter</b><br> <sub>50,000 points · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a02_star_map.dart">code</a></sub></td>
 </tr>
 <tr>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a26"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/candlestick.webp" width="232" height="232" alt="Daily candles with volume, zoomed out to years of history and back while the last candle trades"></a><br><b>Candlestick</b><br><sub>with volume, live · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a26_candlesticks.dart">code</a></sub></td>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/gauge.webp" width="232" height="232" alt="A gauge whose ring follows a slider and turns red above 80 percent"></a><br><b>Gauge</b><br><sub>follows a slider · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/radar.webp" width="232" height="232" alt="A radar chart of two models; the tooltip lists both values of the trait under the pointer"></a><br><b>Radar</b><br><sub>one tooltip for both · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a26"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/candlestick.webp" width="232" height="232" alt="Daily candles with volume, zoomed out to years of history and back while the last candle trades"></a><br><b>Candlestick</b><br> <sub>with volume, live · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a26_candlesticks.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/gauge.webp" width="232" height="232" alt="A gauge whose ring follows a slider and turns red above 80 percent"></a><br><b>Gauge</b><br> <sub>follows a slider · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/radar.webp" width="232" height="232" alt="A radar chart of two models; the tooltip lists both values of the trait under the pointer"></a><br><b>Radar</b><br> <sub>one tooltip for both · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
 </tr>
 <tr>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a27"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/rose.webp" width="232" height="232" alt="A rose chart of rain by month grows in, then a tooltip goes round the months"></a><br><b>Rose</b><br><sub>a bar for each month · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a27_dials.dart">code</a></sub></td>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a27"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/dial.webp" width="232" height="232" alt="A dial with three coloured zones; its needle follows a drag up to 28, down to 12 and back to 21"></a><br><b>Dial</b><br><sub>zones and a needle you drag · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a27_dials.dart">code</a></sub></td>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a29"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/heatmap.webp" width="232" height="232" alt="A heatmap of visits by weekday and hour and a calendar of a year of commits, with a tooltip on the cell under the pointer"></a><br><b>Heatmap</b><br><sub>and a calendar of a year · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a29_heatmaps.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a27"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/rose.webp" width="232" height="232" alt="A rose chart of rain by month grows in, then a tooltip goes round the months"></a><br><b>Rose</b><br> <sub>a bar for each month · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a27_dials.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a27"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/dial.webp" width="232" height="232" alt="A dial with three coloured zones; its needle follows a drag up to 28, down to 12 and back to 21"></a><br><b>Dial</b><br> <sub>zones and a needle you drag · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a27_dials.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a29"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/heatmap.webp" width="232" height="232" alt="A heatmap of visits by weekday and hour and a calendar of a year of commits, with a tooltip on the cell under the pointer"></a><br><b>Heatmap</b><br> <sub>and a calendar of a year · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a29_heatmaps.dart">code</a></sub></td>
 </tr>
 </table>
 
@@ -261,6 +267,18 @@ ChartPaint(id: 'steps', label: 'Steps', color: color, painter: LollipopPainter(s
 The stems start at zero, so `bounds` adds zero to the Y range even though no
 row holds it. With `collectHits` in place, `ChartTooltip` and `ChartCrosshair`
 work on this series without knowing its type.
+
+## Select the nearest point
+
+Use `const ChartCrosshair(mode: ChartHitMode.nearest, tap: true)` and
+`const ChartTooltip()` to pick the closest sample in screen pixels.
+[Try all three curves](https://glynskyi.github.io/plot_twist/#/a34) at
+the same hour. Tap to pin a value and tap it again to release it.
+
+From 1.0.1, `LineSeries` searches the original rows even when thousands
+of samples share a pixel column. Keep rows sorted by x for faster lookups. Set
+`snapDistance` to limit how far the crosshair can snap. To compare all
+series at the same x, keep the default `ChartHitMode.nearestX`.
 
 ## Data
 
@@ -752,6 +770,10 @@ of hundreds scrolls cheaply. For a tooltip or a second series, write the
 
 ## Charts from JSON
 
+[Edit a chart in the browser](https://glynskyi.github.io/plot_twist/#/a30)
+and choose **Copy main.dart** to run it in a Flutter app with `plot_twist`.
+The editor enables export when the description passes `ChartSpec.check`.
+
 A `JsonChart` draws a chart from a description in JSON: what a language
 model, a server or a file can write. It builds the same series and layers
 you would write by hand.
@@ -917,11 +939,11 @@ and a test fails if any demo goes over 120 lines.
 | A10 | One million points | 66 | A27 | Dials, rings and a rose chart | 113 |
 | A11 | Mixed series, two Y axes | 87 | A28 | Axis labels that fit | 79 |
 | A12 | Crosshair as shared state | 94 | A29 | Heatmaps | 108 |
-| A13 | Auto-fit Y | 61 | A30 | A chart from JSON | 119 |
+| A13 | Auto-fit Y | 61 | A30 | A chart from JSON | 120 |
 | A14 | Pluggable scales | 86 | A31 | Treemap | 117 |
 | A15 | Live data | 85 | A32 | Timeline | 116 |
 | A16 | Linked charts | 82 | A33 | Locale and right to left | 118 |
-| A17 | Editable annotations | 106 | | | |
+| A17 | Editable annotations | 106 | A34 | Nearest point | 118 |
 
 ```sh
 cd example

@@ -24,9 +24,10 @@ typedef ChartShaderBuilder = ui.Shader Function(ChartView view);
 
 /// A line (and optionally an area under it) through the rows of a [ChartData].
 ///
-/// Only the visible part is processed, and when there are far more points than
-/// pixels the line is reduced to the min/max of each pixel column, so a
-/// million points pan smoothly while looking identical.
+/// When painting a dense line, the visible samples can be reduced to the
+/// minimum and maximum in each pixel column. [ChartHitMode.nearest] still
+/// picks the closest original sample by distance on screen. Keep the rows
+/// sorted by x to let the search skip ranges of distant points.
 class LineSeries extends StatefulWidget {
   /// Creates a line series.
   const LineSeries({
@@ -383,47 +384,99 @@ class LineSeriesPainter extends ChartSeriesPainter {
     final ChartScaleView xs = view.scale(xScale);
     final ChartScaleView ys = view.scale(yScale);
 
-    ChartHit? hitFor(int i) {
-      final double x = data.x(i);
-      final double y = data.value(i, column);
-      if (y.isNaN) return null;
-      final Offset position = Offset(xs.toPixel(x), ys.toPixel(y));
-      // A value the scale cannot show is not on the chart.
-      if (!position.isFinite) return null;
-      final double distance = query.mode == ChartHitMode.nearestX
-          ? (position.dx - query.position.dx).abs()
-          : (position - query.position).distance;
-      if (distance > query.maxDistance) return null;
-      final int? lower = baseColumn;
-      return ChartHit(
-        x: x,
-        y: y,
+    final Offset pointer = query.position;
+    if (!pointer.isFinite || query.maxDistance < 0) return;
+    final bool alongX = query.mode == ChartHitMode.nearestX;
+    final int i = alongX
+        ? data.nearestIndex(xs.toValue(pointer.dx))
+        : _nearest(xs, ys, pointer, query.maxDistance);
+    if (i < 0) return;
+    final Offset? position = _pixelOf(i, xs, ys);
+    if (position == null) return;
+    final double distance = alongX
+        ? (position.dx - pointer.dx).abs()
+        : (position - pointer).distance;
+    if (distance > query.maxDistance) return;
+    final int? lower = baseColumn;
+    hits.add(
+      ChartHit(
+        x: data.x(i),
+        y: data.value(i, column),
         position: position,
         distance: distance,
         index: i,
         base: lower == null ? null : data.value(i, lower),
-      );
+      ),
+    );
+  }
+
+  // Search the original samples, even when the line is reduced for painting.
+  // Visit the side nearer the pointer first. Its best distance often rules out
+  // the other side without projecting any of the individual points there.
+  int _nearest(ChartScaleView xs, ChartScaleView ys, Offset pointer, double radius) {
+    int best = -1;
+    // Squaring a supplied radius can round it below the distance of a
+    // point exactly on the circle. Prune by its bounding square here and
+    // compare the winning distance to the original radius in collectHits.
+    double limit = double.infinity;
+
+    // Distance to an interval in pixels, including on reversed axes. If an end
+    // is outside the scale's domain, keep the block and check its rows.
+    double gap(double p, double a, double b) {
+      if (!a.isFinite || !b.isFinite) return 0;
+      if (p < a && p < b) return math.min(a, b) - p;
+      if (p > a && p > b) return p - math.max(a, b);
+      return 0;
     }
 
-    if (query.mode == ChartHitMode.nearestX || !data.isSorted) {
-      final int i = data.nearestIndex(xs.toValue(query.position.dx));
-      if (i < 0) return;
-      final ChartHit? hit = hitFor(i);
-      if (hit != null) hits.add(hit);
-      return;
+    void scan(int start, int end) {
+      for (int i = start; i < end; i++) {
+        final Offset? point = _pixelOf(i, xs, ys);
+        if (point == null) continue;
+        final double distance = (point - pointer).distanceSquared;
+        if (distance < limit || (distance == limit && (best < 0 || i < best))) {
+          best = i;
+          limit = distance;
+        }
+      }
     }
-    // Nearest by distance: look at the rows around the pointer.
-    final double radius = query.maxDistance.isFinite ? query.maxDistance : 24;
-    final double a = xs.toValue(query.position.dx - radius);
-    final double b = xs.toValue(query.position.dx + radius);
-    final (int start, int end) = data.indexRange(math.min(a, b), math.max(a, b));
-    ChartHit? best;
-    final int stride = math.max(1, (end - start) ~/ 512);
-    for (int i = start; i < end; i += stride) {
-      final ChartHit? hit = hitFor(i);
-      if (hit != null && (best == null || hit.distance < best.distance)) best = hit;
+
+    if (!data.isSorted) {
+      scan(0, data.length);
+      return best;
     }
-    if (best != null) hits.add(best);
+
+    final int pivot = data.lowerBound(xs.toValue(pointer.dx));
+    void search(int start, int end) {
+      if (radius.isFinite || best >= 0) {
+        final double dx = gap(pointer.dx, xs.toPixel(data.x(start)), xs.toPixel(data.x(end - 1)));
+        if (dx > radius || dx * dx > limit) return;
+        // The store maintains min/max blocks as samples change. They let us
+        // discard entire runs far above or below the pointer, even at equal X.
+        if (end - start >= 64) {
+          final (lo, hi) = data.minMax(start, end, column: column);
+          if (lo > hi) return;
+          final double dy = gap(pointer.dy, ys.toPixel(lo), ys.toPixel(hi));
+          final double bound = dx * dx + dy * dy;
+          if (dy > radius || bound > limit || (bound == limit && best >= 0 && start > best)) return;
+        }
+      }
+      if (end - start <= 32) {
+        scan(start, end);
+        return;
+      }
+      final int mid = (start + end) ~/ 2;
+      if (pivot < mid) {
+        search(start, mid);
+        search(mid, end);
+      } else {
+        search(mid, end);
+        search(start, mid);
+      }
+    }
+
+    search(0, data.length);
+    return best;
   }
 
   @override

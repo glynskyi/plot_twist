@@ -1,4 +1,4 @@
-# The 33 aspects
+# The 34 aspects
 
 This is the list of things a Flutter chart library is judged on, why each one
 matters, and how plot_twist meets it. Each aspect has one demo in
@@ -21,7 +21,8 @@ must do, A15 to A21 are things it should do, and A22 to A25 are nice to have.
 A26 through A33 cover candlesticks, circular charts, label layout, heatmaps,
 JSON, treemaps, project timelines and localization. These demos draw on
 use cases from Flutter chart packages, requests for better axis labels and
-the way Flutter handles numbers, dates and text direction.
+the way Flutter handles numbers, dates and text direction. A34 covers
+selecting a sample by distance on screen.
 
 ## What "easy" means here
 
@@ -36,7 +37,7 @@ A demo counts as proof only if it follows three rules, which a test in
 3. It has at most 120 lines that are neither blank nor comments, after
    `dart format` at 100 columns.
 
-The 33 demos have 2,993 such lines in total, 91 on average.
+The 34 demos have 3,112 such lines in total, 92 on average.
 
 ## Summary
 
@@ -71,10 +72,11 @@ The 33 demos have 2,993 such lines in total, 91 on average.
 | A27 | Dials, rings and a rose chart | should | `a27_dials.dart` | 113 | `ChartPolarZones`, `ChartPolarDrag`, `RadialBarSeries.value`, `RoseSeries` |
 | A28 | Axis labels that fit | should | `a28_axis_labels.dart` | 79 | `ChartAxis.labelFit`, `ChartLabelFit`, `ChartAxis.labelRotation` |
 | A29 | Heatmaps | should | `a29_heatmaps.dart` | 108 | `HeatmapSeries`, `ChartData.fromColumns`, `ChartData.calendar` |
-| A30 | A chart from JSON | nice | `a30_json_chart.dart` | 119 | `JsonChart`, `ChartSpec`, `ChartSpecError` |
+| A30 | A chart from JSON | nice | `a30_json_chart.dart` | 120 | `JsonChart`, `ChartSpec`, `ChartSpecError` |
 | A31 | Treemap | should | `a31_treemap.dart` | 117 | `TreemapSeries`, `ChartTreemapTile` |
 | A32 | Timeline | nice | `a32_timeline.dart` | 116 | `BarSeries(baseColumn:, roundBase:)`, `ChartDataLabelPosition.insideBase`, `ChartLabelOverflow` |
 | A33 | Locale, right to left and theme | should | `a33_locale.dart` | 118 | `ChartLocale`, `Chart.textDirection`, `ChartThemeData.fromColors` |
+| A34 | Nearest point on an area chart | should | `a34_nearest_point.dart` | 118 | `LineSeries`, `ChartHitMode.nearest`, `ChartTooltip` |
 
 ---
 
@@ -969,7 +971,8 @@ reads and checks one.
 descriptions can be loaded: bars with a target line, bars and a line on two
 value axes, a doughnut and a dial. A fifth has three mistakes, which are
 listed under the editor while the last chart stays. Any change to the text
-is drawn as soon as it is a description again.
+is drawn as soon as it is a description again. **Copy main.dart** exports a
+standalone Flutter app for the current valid description.
 
 ## A31. Treemap
 
@@ -1082,6 +1085,26 @@ German or Arabic, written by the formatters of `intl`. In Arabic the months
 run from the right, the axis stands on the right and the legend reads from
 the right. Four seed colours give the series their palette.
 
+## A34. Nearest point on an area chart
+
+**What it is.** A tap, hover or long press selects the closest sample across
+three series. The marker and tooltip follow that sample.
+
+**Why it matters.** Several curves can have a point at the same hour. A
+user who taps the lowest curve wants its value. On a dense line a single
+spike can also share a pixel column with thousands of ordinary readings.
+
+**In plot_twist.** `ChartCrosshair(mode: .nearest)` compares distances in
+logical pixels on both axes. `LineSeries` looks up the original data.
+For sorted rows it uses x bounds and the store's minimum and maximum values
+to skip ranges that cannot contain a closer point. Unsorted rows are scanned
+in full. Set `snapDistance` to limit how far a tap can reach.
+
+**Demo.** A chart of hourly visits to three platforms. The dot reads
+`ChartController.focus` and the tooltip shows the selected platform, hour
+and number of visits. Choose **Source → Copy main.dart** to use it in a
+Flutter project with `plot_twist`.
+
 ---
 
 ## How the demos were checked
@@ -1089,10 +1112,10 @@ the right. Four seed colours give the series their palette.
 - **Automated.** `example/test/demos_test.dart` runs every demo with a real
   font: it builds it, hovers, drags, scrolls the wheel, disposes it, and fails
   on any exception. It also writes a screenshot of each demo to
-  `example/build/screenshots/`. A18, A19, A21, A24 and A26 to A33 have a
+  `example/build/screenshots/`. A18, A19, A21, A24 and A26 to A34 have a
   test of their own for what their descriptions claim.
-- **By hand.** Every demo was driven in Chrome on the web build: each
-  behavior its description names was tried and seen to work.
+- **In Chrome.** The web build was used to check gestures and interaction
+  in demos A1 through A33.
 - **Package tests.** The mechanisms behind the demos have their own tests in
   `test/`: no widget builds during a pan, axis layout, the gesture matrix
   (list, page view, wheel, trackpad, pinch, fling), tooltips, linked charts,

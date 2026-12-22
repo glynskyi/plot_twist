@@ -621,6 +621,28 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('A30 on a phone scrolls from validation errors to the last valid chart', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final demo = demos[demoIndexOf('/a30')!];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(fontFamily: 'Roboto'),
+        home: DemoPage(demo: demo),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('With mistakes'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('categorys:'), findsOneWidget);
+    await tester.ensureVisible(find.byType(JsonChart));
+    await tester.pumpAndSettle();
+    expect(find.byType(BarSeries), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('A30: every preset is drawn; a description with mistakes lists them and the chart '
       'stays; a repaired one is drawn', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(2000, 1400);

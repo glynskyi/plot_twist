@@ -10,7 +10,7 @@ everything, but an app developer must be able to add what a project needs
 without forking. The test case is a real one: draw a dot where the line
 crosses the Y axis, and keep it on the axis while the user scrolls.
 
-[aspects.md](aspects.md) lists the 33 things the architecture was checked
+[aspects.md](aspects.md) lists the 34 things the architecture was checked
 against.
 
 ## Why this design fits a chart
