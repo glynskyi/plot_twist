@@ -394,7 +394,10 @@ void main() {
     await tester.pump();
     expect(chart.focus.value?.y, 2);
     expect(find.text('Retail: '), findsOneWidget);
-    expect(find.text('95'), findsOneWidget);
+    // Each layer with its own size, not with the running total of 95.
+    expect(find.text('40'), findsOneWidget);
+    expect(find.text('55'), findsOneWidget);
+    expect(find.text('95'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

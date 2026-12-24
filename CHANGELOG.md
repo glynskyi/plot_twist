@@ -1,3 +1,33 @@
+## 1.0.2
+
+Fixes for pan and zoom, date axes and tooltips. Your Dart code works as is.
+One default is new: panning and zooming out stop near the data.
+
+- A scale without `limits` keeps the data in reach. One swipe could move all
+  of it out of view. Now a pan stops when half of the axis is empty, and
+  zooming out stops at ten times the data. This holds for gestures and for
+  `panBy` and `zoomBy`; `jumpTo` and `animateTo` can still show any window.
+  `ChartLimits.data()` keeps the window inside the data, and a plain
+  `ChartLimits()` lets the user go anywhere, as before.
+- Fixed zooming far out. A date axis threw an exception, a band axis froze
+  the app, and a log axis and a heatmap could throw as well.
+- The default tooltip shows the size of each layer of a stack instead of the
+  running total. In a `builder` of your own the size is
+  `hit.value - hit.base!`.
+- A date axis with little room, as on a phone, has at least two labels where
+  they fit. It could end up with one.
+- The first and the last dot of a line or a scatter plot are drawn whole
+  instead of cut at the edge of the plot. The dots of a scatter plot slide
+  out of it instead of vanishing at the edge.
+- `ChartTooltip`, the dots of `ChartCrosshair`, `ChartPositioned.resolve` and
+  `ChartLayoutBuilder` follow live data on axes that stand still.
+- `ChartHitMode.nearest` picks one layer of lying or radial stacked bars. It
+  listed the next layer too.
+- Fixed the ticks of a linear axis at numbers of 10²⁰ and more, and an
+  animation that `ChartAppear` did not dispose.
+- The documentation says how to read a value on a touch screen, and which
+  colours of the default palette look the same to colour-blind people.
+
 ## 1.0.1
 
 - Fixed `LineSeries` picking the wrong point or missing a spike with

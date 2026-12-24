@@ -17,8 +17,10 @@ import '../../plot_twist.dart';
 /// there was more but added no rows.
 ///
 /// Loading never blocks scrolling: the window lives in data space, so the
-/// user can keep panning into the part that is still on its way, and rows
-/// that arrive do not move what is on screen.
+/// user can pan into the part that is still on its way, and rows that arrive
+/// do not move what is on screen. That is up to half a window past what is
+/// loaded. Give the scale `limits` to let the user go further, such as
+/// `ChartLimits(min:, max:)` with the ends of what can be loaded.
 class ChartLoader extends StatefulWidget {
   /// Creates a loader for [data].
   const ChartLoader({

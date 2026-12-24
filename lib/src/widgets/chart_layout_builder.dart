@@ -9,9 +9,10 @@ import 'chart_scope.dart';
 /// only when a value selected from the view changes.
 ///
 /// [selector] picks what the subtree depends on — the visible tick set, the
-/// indices of the visible markers, the data under the pointer. [builder] runs
-/// when that value changes (by `==`), not on every pan frame. To move widgets
-/// with the data in between rebuilds, return a `ChartStack` of
+/// indices of the visible markers, the data under the pointer. It is asked
+/// again when the view changes and when a series changes its data. [builder]
+/// runs when that value changes (by `==`), not on every pan frame. To move
+/// widgets with the data in between rebuilds, return a `ChartStack` of
 /// `ChartPositioned` children.
 ///
 /// Works anywhere below a `Chart`.
@@ -82,6 +83,10 @@ class RenderChartLayoutBuilder<T> extends RenderBox
   void didChangeChartView(ChartView? oldView, ChartView newView) {
     if (!_hasSelected || selector(newView) != _selected) markNeedsLayout();
   }
+
+  // The selector may read the data, as that of a tooltip does.
+  @override
+  void didChangeSeries() => didChangeChartView(chartView, chartView);
 
   @override
   void performLayout() {

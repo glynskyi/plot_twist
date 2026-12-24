@@ -389,8 +389,9 @@ Widget visibleRange(ChartController chart) {
 
 - `ChartPanZoom` pans and zooms X by default. `panY: true, zoomY: true` adds
   the vertical dimension, and dragging an axis stretches that scale alone.
-- `limits: .data()` keeps the window inside the data. `ChartLimits(minSpan:,
-  maxSpan:)` bounds the zoom.
+- `limits: .data()` keeps the window inside the data. Without `limits` a pan
+  stops with half of the plot still filled. `ChartLimits(minSpan:, maxSpan:)`
+  bounds the zoom.
 - The window can be set too: `chart.x.jumpTo(a, b)`, `chart.x.animateTo(a, b)`,
   and `chart.x.resetToAuto()` to return to the range policy.
 - `.fitVisible()` keeps Y fitted while the user pans. Dragging the Y axis

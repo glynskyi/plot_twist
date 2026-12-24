@@ -2,7 +2,8 @@
 
 Run `flutter pub add plot_twist`, paste the example into `lib/main.dart` and
 run `flutter run`. The chart starts with eight daily closing prices. Pinch or
-scroll to zoom, drag to pan and double-tap to return to the full range.
+scroll to zoom, drag to pan and double-tap to return to the full range. Hover
+with a mouse, or press and hold on a touch screen, to read a price.
 
 ```dart
 import 'package:flutter/widgets.dart';

@@ -59,11 +59,12 @@ class ChartAppear extends StatefulWidget {
 
 class _ChartAppearState extends State<ChartAppear> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(vsync: this);
-  late Animation<double> _progress;
+  CurvedAnimation? _progress;
   bool _started = false;
 
   // One controller runs through the delay and the animation.
   void _configure() {
+    _progress?.dispose();
     final Duration total = widget.delay + widget.duration;
     _controller.duration = total;
     final double start = total > Duration.zero
@@ -107,11 +108,12 @@ class _ChartAppearState extends State<ChartAppear> with SingleTickerProviderStat
 
   @override
   void dispose() {
+    _progress?.dispose();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) =>
-      ChartAppearScope(progress: _progress, effect: widget.effect, child: widget.child);
+      ChartAppearScope(progress: _progress!, effect: widget.effect, child: widget.child);
 }

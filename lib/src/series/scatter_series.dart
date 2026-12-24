@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -59,7 +60,8 @@ class ScatterSeries extends StatelessWidget {
   /// Id of the vertical scale.
   final Object yScale;
 
-  /// Whether the dots are clipped to the plot area.
+  /// Whether the dots are clipped to the plot area. A dot on the edge of the
+  /// plot is drawn whole, but one with a size from [sizeColumn] is cut there.
   final bool clip;
 
   /// Whether the series paints into its own compositing layer.
@@ -67,12 +69,16 @@ class ScatterSeries extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A clip at the edge of the plot would cut the dots there in half, so
+    // the painter clips dots of one size, a radius further out. Bubbles can
+    // be large enough to cover the labels of an axis.
+    final bool dots = sizeColumn == null;
     return ChartPaint(
       id: id,
       label: label,
       color: color,
       visible: visible,
-      clip: clip,
+      clip: clip && !dots,
       isolate: isolate,
       painter: ScatterSeriesPainter(
         data: data,
@@ -82,7 +88,7 @@ class ScatterSeries extends StatelessWidget {
         pointRadius: pointRadius,
         xScale: xScale,
         yScale: yScale,
-      ),
+      ).._clips = clip && dots,
     );
   }
 }
@@ -116,13 +122,18 @@ class ScatterSeriesPainter extends ChartSeriesPainter {
   /// Dot radius in logical pixels.
   final double pointRadius;
 
+  // Whether the painter clips the dots, as far outside the plot as a dot on
+  // its edge reaches.
+  bool _clips = false;
+
   @override
   bool shouldRepaint(ScatterSeriesPainter oldDelegate) =>
       !identical(oldDelegate.data, data) ||
       oldDelegate.column != column ||
       oldDelegate.sizeColumn != sizeColumn ||
       oldDelegate.color != color ||
-      oldDelegate.pointRadius != pointRadius;
+      oldDelegate.pointRadius != pointRadius ||
+      oldDelegate._clips != _clips;
 
   @override
   bool shouldRescale(ScatterSeriesPainter oldDelegate) =>
@@ -229,24 +240,32 @@ class ScatterSeriesPainter extends ChartSeriesPainter {
     }
     final ChartScaleView xs = view.scale(xScale);
     final ChartScaleView ys = view.scale(yScale);
-    final (int start, int end) = _rows(ChartRange.of(xs.min, xs.max));
-    if (end <= start) return;
     final Canvas canvas = context.canvas;
     final double width = view.size.width;
     final double height = view.size.height;
     final int? sizes = sizeColumn;
     final double radius = pointRadius;
     final Color color = this.color ?? context.seriesColor;
+    // A dot next to the plot reaches into it.
+    final double reach = math.max(
+      0,
+      sizes == null ? radius : data.valueExtent(column: sizes)?.max ?? 0,
+    );
+    final (int start, int end) = _rows(
+      ChartRange.of(xs.toValue(-reach), xs.toValue(xs.extent + reach)),
+    );
+    if (end <= start) return;
     if (sizes != null) {
       final Paint paint = Paint()..color = color;
       for (int i = start; i < end; i++) {
         final double y = data.value(i, column);
         if (y.isNaN) continue;
         final double r = data.value(i, sizes);
-        final double px = xs.toPixel(data.x(i));
-        final double py = ys.toPixel(y);
-        if (px < -r || px > width + r || py < -r || py > height + r) continue;
-        canvas.drawCircle(Offset(px, py), r, paint);
+        final Offset p = Offset(xs.toPixel(data.x(i)), ys.toPixel(y));
+        // A value the scale cannot show is not on the chart.
+        if (!p.isFinite) continue;
+        if (p.dx < -r || p.dx > width + r || p.dy < -r || p.dy > height + r) continue;
+        canvas.drawCircle(p, r, paint);
       }
       return;
     }
@@ -262,6 +281,11 @@ class ScatterSeriesPainter extends ChartSeriesPainter {
       points[n++] = py;
     }
     if (n == 0) return;
+    if (_clips) {
+      canvas
+        ..save()
+        ..clipRect((Offset.zero & view.size).inflate(radius));
+    }
     canvas.drawRawPoints(
       ui.PointMode.points,
       Float32List.sublistView(points, 0, n),
@@ -270,5 +294,6 @@ class ScatterSeriesPainter extends ChartSeriesPainter {
         ..strokeCap = StrokeCap.round
         ..strokeWidth = radius * 2,
     );
+    if (_clips) canvas.restore();
   }
 }

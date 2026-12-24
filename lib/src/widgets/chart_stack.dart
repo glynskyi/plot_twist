@@ -27,7 +27,9 @@ class ChartStack extends MultiChildRenderObjectWidget {
 /// Places a widget in a chart from data coordinates.
 ///
 /// The position is recomputed during layout whenever the chart is panned,
-/// zoomed or resized — the [child] is not rebuilt.
+/// zoomed or resized — the [child] is not rebuilt. One that a function gives
+/// ([ChartPositioned.resolve]) is also recomputed when a series changes its
+/// data.
 ///
 /// ```dart
 /// // A chip sitting on a data point.

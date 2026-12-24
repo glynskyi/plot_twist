@@ -279,6 +279,33 @@ void main() {
     await tester.pump(_second);
     await tester.pump(_half);
   });
+
+  testWidgets('it lets go of its animation when it changes and when it is removed', (
+    WidgetTester tester,
+  ) async {
+    Widget build(Curve curve) => host(
+      Chart(
+        x: _x,
+        y: _y,
+        children: <Widget>[ChartAppear(duration: _second, curve: curve, child: _series(_bar()))],
+      ),
+    );
+    CurvedAnimation progress() =>
+        tester.widget<ChartAppearScope>(find.byType(ChartAppearScope)).progress as CurvedAnimation;
+
+    await tester.pumpWidget(build(Curves.linear));
+    await tester.pump(_half);
+    final CurvedAnimation first = progress();
+    await tester.pumpWidget(build(Curves.easeIn));
+    final CurvedAnimation second = progress();
+    expect(first.isDisposed, isTrue);
+    expect(second.isDisposed, isFalse);
+    // The new curve goes on from where the animation was.
+    expect(second.value, moreOrLessEquals(Curves.easeIn.transform(0.5), epsilon: 1e-6));
+    await tester.pumpWidget(const SizedBox());
+    expect(second.isDisposed, isTrue);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 /// A series of its own: a block around x = 350 px, from the bottom to 80.

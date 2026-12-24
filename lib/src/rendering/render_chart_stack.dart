@@ -272,6 +272,7 @@ class RenderChartStack extends RenderBox
   }
 
   bool _hasPlacedChildren = false;
+  bool _hasResolvedChildren = false;
 
   @override
   void setupParentData(RenderBox child) {
@@ -285,6 +286,12 @@ class RenderChartStack extends RenderBox
     if (_hasPlacedChildren) markNeedsLayout();
   }
 
+  // A resolver may read the data. The other places are given in advance.
+  @override
+  void didChangeSeries() {
+    if (_hasResolvedChildren) markNeedsLayout();
+  }
+
   @override
   Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
 
@@ -294,6 +301,7 @@ class RenderChartStack extends RenderBox
   void performLayout() {
     size = constraints.biggest;
     _hasPlacedChildren = false;
+    _hasResolvedChildren = false;
     final Rect plot = Offset.zero & size;
     ChartView? view;
     for (RenderBox? child = firstChild; child != null; child = childAfter(child)) {
@@ -306,6 +314,7 @@ class RenderChartStack extends RenderBox
         continue;
       }
       _hasPlacedChildren = true;
+      if (placement.resolver != null) _hasResolvedChildren = true;
       view ??= chartView;
       if (placement.isSpan) {
         _layoutSpan(child, data, placement, view, plot);

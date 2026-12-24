@@ -140,22 +140,32 @@ class ChartScaleController extends ChangeNotifier implements ChartRangeContext {
     _setManual(scaledMin, scaledMax);
   }
 
-  /// Moves the window by [scaledDelta] scale-space units.
+  /// Moves the window by [scaledDelta] scale-space units, as far as the
+  /// limits of the scale let it (see [ChartScale.limits]).
   void panBy(double scaledDelta) {
     if (scaledDelta == 0) return;
     stop();
-    _setManual(scaledMin + scaledDelta, scaledMax + scaledDelta);
+    final double delta = _allowedPan(scaledDelta);
+    _setManual(scaledMin + delta, scaledMax + delta);
   }
 
   /// Zooms by [factor] (`> 1` zooms in) keeping [anchor] (a data value) or
   /// [scaledAnchor] fixed on screen. Without an anchor the centre stays put.
+  ///
+  /// The window ends up as wide and where the limits of the scale let it (see
+  /// [ChartScale.limits]).
   void zoomBy(double factor, {double? anchor, double? scaledAnchor}) {
     if (!(factor > 0) || factor == 1) return;
     stop();
     final double lo = scaledMin;
     final double hi = scaledMax;
     final double a = scaledAnchor ?? (anchor != null ? _scale.transform(anchor) : (lo + hi) / 2);
-    _setManual(a - (a - lo) / factor, a + (hi - a) / factor);
+    final (double, double)? content = _content();
+    final double f = _allowedZoom(factor, content);
+    final double newLo = a - (a - lo) / f;
+    final double newHi = a + (hi - a) / f;
+    final double shift = content == null ? 0 : _backToContent(newLo, newHi, content);
+    _setManual(newLo + shift, newHi + shift);
   }
 
   /// Whether [panBy] with [scaledDelta] would move the window (false when it
@@ -164,7 +174,8 @@ class ChartScaleController extends ChangeNotifier implements ChartRangeContext {
     if (scaledDelta == 0) return false;
     final double lo = scaledMin;
     final double hi = scaledMax;
-    final (double newLo, double newHi) = _clamp(lo + scaledDelta, hi + scaledDelta);
+    final double delta = _allowedPan(scaledDelta);
+    final (double newLo, double newHi) = _clamp(lo + delta, hi + delta);
     return (newLo - lo).abs() > (hi - lo) * 1e-9 || (newHi - hi).abs() > (hi - lo) * 1e-9;
   }
 
@@ -175,7 +186,7 @@ class ChartScaleController extends ChangeNotifier implements ChartRangeContext {
     final double lo = scaledMin;
     final double hi = scaledMax;
     final double centre = (lo + hi) / 2;
-    final double half = (hi - lo) / 2 / factor;
+    final double half = (hi - lo) / 2 / _allowedZoom(factor, _content());
     final (double newLo, double newHi) = _clamp(centre - half, centre + half);
     return ((newHi - newLo) - (hi - lo)).abs() > (hi - lo) * 1e-9;
   }
@@ -183,13 +194,73 @@ class ChartScaleController extends ChangeNotifier implements ChartRangeContext {
   /// How far the window can still be panned towards smaller and larger
   /// values, in scale-space units. Infinite when unbounded.
   (double below, double above) get panRoom {
-    final (double? dataMin, double? dataMax) = _scale.limits.bounds(this);
     final double lo = scaledMin;
     final double hi = scaledMax;
+    final (double, double)? content = _content();
+    if (content != null) {
+      final (double first, double last) = content;
+      final double kept = _kept(hi - lo, content);
+      return (math.max(0, hi - kept - first), math.max(0, last - kept - lo));
+    }
+    final (double? dataMin, double? dataMax) = _scale.limits.bounds(this);
     return (
       dataMin == null ? double.infinity : math.max(0, lo - _scale.transform(dataMin)),
       dataMax == null ? double.infinity : math.max(0, _scale.transform(dataMax) - hi),
     );
+  }
+
+  // What a scale without limits of its own keeps a user near, in scale space:
+  // its data, and the window it opens with where that is wider, as in a chart
+  // of a whole day in the morning. Null when nothing holds the window: the
+  // scale has limits, or there is no data yet.
+  (double first, double last)? _content() {
+    if (_scale.limits is! DefaultChartLimits) return null;
+    final ChartRange? data = dataExtent();
+    if (data == null) return null;
+    final ChartRange home = _scale.range.resolve(this);
+    final double first = _scale.transform(math.min(data.min, home.min));
+    final double last = _scale.transform(math.max(data.max, home.max));
+    return first.isFinite && last.isFinite && last > first ? (first, last) : null;
+  }
+
+  // How much of a window [span] wide has to show [content]: half, or all of
+  // the content when it is narrower than that.
+  static double _kept(double span, (double, double) content) =>
+      math.min(span / 2, content.$2 - content.$1);
+
+  // The part of a pan by [delta] that leaves enough of the content in view. A
+  // window that code has put further out can be panned back but not away.
+  double _allowedPan(double delta) {
+    if (_scale.limits is! DefaultChartLimits) return delta;
+    final (double below, double above) = panRoom;
+    return delta.clamp(-below, above);
+  }
+
+  // [factor], or the one that just reaches the widest window. A window that
+  // code has made wider than that can be zoomed in but not further out.
+  double _allowedZoom(double factor, (double, double)? content) {
+    if (content == null || factor >= 1) return factor;
+    final double span = scaledMax - scaledMin;
+    final double widest = (content.$2 - content.$1) * DefaultChartLimits.widest;
+    return math.max(factor, math.min(1, span / widest));
+  }
+
+  // How far to move the window [lo] to [hi], which a zoom leads to, so that
+  // enough of [content] is in view: zooming in on an empty part of the plot
+  // would lose it. A window that had less in view before the zoom stays where
+  // it is, because then code has put it there.
+  double _backToContent(double lo, double hi, (double, double) content) {
+    final double oldLo = scaledMin;
+    final double oldHi = scaledMax;
+    final double kept = _kept(hi - lo, content);
+    final double before = _kept(oldHi - oldLo, content);
+    // What a pan up to the limit can be off by.
+    final double slack = (oldHi - oldLo) * 1e-9 + math.max(oldLo.abs(), oldHi.abs()) * 1e-15;
+    final double past = lo - (content.$2 - kept);
+    if (past > 0 && oldLo <= content.$2 - before + slack) return -past;
+    final double short = content.$1 + kept - hi;
+    if (short > 0 && oldHi >= content.$1 + before - slack) return short;
+    return 0;
   }
 
   /// Animates the window to `[min, max]` (data units).

@@ -116,6 +116,12 @@ from inside `invokeLayoutCallback`, and each one marks what it needs:
 - a `ChartStack` calls `markNeedsLayout` and moves its children;
 - a `ChartLayoutBuilder` rebuilds only if its selected value changed.
 
+A series can also change its data while the view stays as it was, as with a
+live value on a fixed scale. The chart then tells its dependents that too, and
+those whose code may read the data react: a `ChartLayoutBuilder` runs its
+selector again, and a `ChartStack` moves the children that
+`ChartPositioned.resolve` places.
+
 Marking descendants dirty during layout is legal inside a layout callback and
 takes effect in the same frame (`rendering/object.dart` in Flutter 3.50:
 `_debugClosestMutationRoot` at lines 2317 to 2333, and `flushLayout` at 1160
@@ -192,7 +198,8 @@ recognizers.
   the view, so a chart at its zoom limit lets the page scroll.
 - A fling runs the platform's scroll physics in pixel space:
   `ScrollPhysics.createBallisticSimulation` with `FixedScrollMetrics` that
-  describe the room left to pan.
+  have no end. The limits of the scale stop the fling, because the room left
+  to pan can grow on the way when a loader adds rows.
 
 ### 7. Configuration and runtime state are separate
 
@@ -200,6 +207,10 @@ A `ChartScale` passed to `Chart` is configuration: transform, range policy,
 limits and ticks. It is applied when it changes by `==`. A parent rebuild that
 passes an equal scale does not reset the user's pan or the automatic-fit
 state.
+
+A scale without limits still keeps a user near its data. That holds for
+`panBy` and `zoomBy`, which gestures use, and not for `jumpTo` and
+`animateTo`: an app may show a window without data, such as the rest of today.
 
 ### 8. A data store built for charts
 
@@ -290,8 +301,8 @@ for it.
 ## Limits of the design
 
 - Callbacks that run during layout (`ChartPositioned.resolve`, the selector of
-  a `ChartLayoutBuilder`) run on every view change. They must be cheap and
-  must not call `setState`.
+  a `ChartLayoutBuilder`) run on every view change and every time a series
+  changes its data. They must be cheap and must not call `setState`.
 - `ChartController.view` is the view of the last layout. An event handler that
   changes a scale and then reads the view in the same call sees the old one;
   `liveScaleView` gives the current mapping of one scale.
@@ -321,5 +332,5 @@ lib/src/behaviors/       pan and zoom, crosshair, tooltip, loader, animated data
 lib/src/spec/            charts from JSON: the format's tables, its schema, the parser and JsonChart  (public API only)
 ```
 
-The package is about 23,700 lines of Dart and has no dependencies besides
+The package is about 24,200 lines of Dart and has no dependencies besides
 Flutter.

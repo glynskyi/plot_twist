@@ -207,7 +207,13 @@ class ChartThemeData {
     return Color.from(alpha: 1, red: encoded(r), green: encoded(g), blue: encoded(b));
   }
 
-  /// A colour-blind-friendly categorical palette.
+  /// The colours that series without one of their own take in turn.
+  ///
+  /// Each is easy to tell from the next one, also with a red-green colour
+  /// blindness. That does not hold for every pair: the third and the fifth,
+  /// red and green, look the same with deuteranopia. Where it matters which
+  /// series is which, write their names next to them or pass a [palette] of
+  /// your own.
   static const List<Color> defaultPalette = <Color>[
     Color(0xFF4E79A7),
     Color(0xFFF28E2B),

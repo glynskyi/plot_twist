@@ -81,10 +81,16 @@ Widget priceChart(ChartData prices) => Chart(
 );
 ```
 
-Pinch or scroll to zoom, drag to pan and double-tap to reset. The Y axis
-fits the visible prices. For irregular intervals, use `ChartData.fromXY` with
-each timestamp converted to milliseconds by `DateTime.chartValue`. In a
-`ListView`, give the chart a height with `SizedBox`.
+Pinch or scroll to zoom, drag to pan and double-tap to reset. To read a
+price, hover with a mouse or press and hold on a touch screen. With
+`ChartCrosshair(tap: true)` a tap shows it too. The Y axis fits the visible
+prices. For irregular intervals, use `ChartData.fromXY` with each timestamp
+converted to milliseconds by `DateTime.chartValue`. In a `ListView`, give the
+chart a height with `SizedBox`.
+
+A pan stops with half of the plot still filled, and zooming out stops at ten
+times the data. Set `limits` on a scale to change that: `ChartLimits.data()`
+keeps the window inside the data, and `ChartLimits()` lets it go anywhere.
 
 **Upgrading from 0.7.0?** Change the dependency to `^1.0.0`. Your existing
 Dart code works as is. The public API in `package:plot_twist/plot_twist.dart`
@@ -342,6 +348,8 @@ Chart(
 - A series without a `color` takes the next colour of the theme's palette.
 - `ChartData.stacked` returns a store per layer with its top and its base.
   A `LineSeries` takes the same `baseColumn`, which makes a stacked area.
+- The tooltip shows the size of each layer. In a `builder` of your own that
+  is `hit.value - hit.base!`, because `hit.value` is the running total.
 - `ChartLegend` lists the series that have a `label`. It reports taps and
   leaves it to your state which series is `visible`.
 - `ChartDataLabels` labels every series, also one of your own. Above 250

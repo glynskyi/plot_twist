@@ -87,10 +87,11 @@ class ChartTickContext {
 
   /// A sensible number of ticks for [spacing] logical pixels between ticks.
   int targetCount(double? spacing) {
-    final double s = spacing ?? (direction == Axis.horizontal ? 84.0 : 44.0);
     if (!(extent > 0)) return 2;
-    return math.max(2, (extent / s).floor());
+    return math.max(2, (extent / _spacing(spacing)).floor());
   }
+
+  double _spacing(double? own) => own ?? (direction == Axis.horizontal ? 84.0 : 44.0);
 }
 
 /// Formats a tick value for display.
@@ -137,7 +138,9 @@ abstract class ChartTicks {
   /// Returns a "nice" step (1, 2, 2.5 or 5 times a power of ten) close to [raw].
   static double niceStep(double raw) {
     if (!(raw > 0) || !raw.isFinite) return 1;
-    final double exponent = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
+    final int power = (math.log(raw) / math.ln10).floor();
+    // A power of an int is an int, which ends at 9 × 10¹⁸.
+    final double exponent = math.pow(power > 18 ? 10.0 : 10, power).toDouble();
     final double fraction = raw / exponent;
     final double nice;
     if (fraction <= 1.0) {
@@ -277,7 +280,7 @@ class LogTicks extends ChartTicks {
 
   @override
   List<double> generateMinor(ChartTickContext context, List<ChartTick> major) {
-    if (!minor || !(context.min > 0) || !(context.max > context.min)) return const <double>[];
+    if (!minor || !_shows(context)) return const <double>[];
     if (!(base > 0) || base == 1) return const <double>[];
     final double logBase = math.log(base);
     final int lo = (math.log(context.min) / logBase).floor();
@@ -303,7 +306,7 @@ class LogTicks extends ChartTicks {
 
   @override
   List<ChartTick> generate(ChartTickContext context) {
-    if (!(context.min > 0) || !(context.max > context.min)) return const <ChartTick>[];
+    if (!_shows(context)) return const <ChartTick>[];
     // There are no powers of such a base to put ticks at.
     if (!(base > 0) || base == 1) return const <ChartTick>[];
     final int target = context.targetCount(spacing);
@@ -341,6 +344,11 @@ class LogTicks extends ChartTicks {
     }
     return best;
   }
+
+  // Whether the window has two ends on the scale. A few hundred decades wide,
+  // it reaches further than a double can: to zero or to infinity.
+  static bool _shows(ChartTickContext context) =>
+      context.min > 0 && context.max > context.min && context.max.isFinite;
 
   // m × baseᵉ; divides for negative exponents so 0.003 is the double nearest 0.003.
   double _value(double m, int e) =>
@@ -395,8 +403,12 @@ class BandTicks extends ChartTicks {
 
   @override
   List<ChartTick> generate(ChartTickContext context) {
-    final int lo = context.min.ceil();
-    final int hi = context.max.floor();
+    if (!context.min.isFinite || !context.max.isFinite) return const <ChartTick>[];
+    // Further out than this a double skips whole numbers, and counting the
+    // bands would not fit an int.
+    const double far = 9007199254740991;
+    final int lo = context.min.clamp(-far, far).ceil();
+    final int hi = context.max.clamp(-far, far).floor();
     if (hi < lo) return const <ChartTick>[];
     final int count = hi - lo + 1;
     final int target = context.targetCount(spacing ?? 56);
@@ -425,6 +437,10 @@ class BandTicks extends ChartTicks {
   int get hashCode =>
       Object.hash(labels == null ? null : Object.hashAll(labels!), spacing, format, minor);
 }
+
+// A step between time ticks: its unit, how many of them, and its length in
+// milliseconds, on average for months and years.
+typedef _TimeStep = (ChartTimeUnit, int, double);
 
 /// The calendar unit a [TimeTicks] step is expressed in.
 enum ChartTimeUnit {
@@ -469,7 +485,7 @@ class TimeTicks extends ChartTicks {
   final ChartTimeFormatter? format;
 
   // (unit, count, approximate length in ms)
-  static const List<(ChartTimeUnit, int, double)> _steps = <(ChartTimeUnit, int, double)>[
+  static const List<_TimeStep> _steps = <_TimeStep>[
     (ChartTimeUnit.millisecond, 1, 1),
     (ChartTimeUnit.millisecond, 5, 5),
     (ChartTimeUnit.millisecond, 10, 10),
@@ -495,13 +511,74 @@ class TimeTicks extends ChartTicks {
     (ChartTimeUnit.month, 1, 2629800e3),
     (ChartTimeUnit.month, 3, 7889400e3),
     (ChartTimeUnit.month, 6, 15778800e3),
-    (ChartTimeUnit.year, 1, 31557600e3),
-    (ChartTimeUnit.year, 2, 63115200e3),
-    (ChartTimeUnit.year, 5, 157788000e3),
-    (ChartTimeUnit.year, 10, 315576000e3),
-    (ChartTimeUnit.year, 25, 788940000e3),
-    (ChartTimeUnit.year, 100, 3155760000e3),
+    (ChartTimeUnit.year, 1, _year),
+    (ChartTimeUnit.year, 2, 2 * _year),
+    (ChartTimeUnit.year, 5, 5 * _year),
+    (ChartTimeUnit.year, 10, 10 * _year),
+    (ChartTimeUnit.year, 25, 25 * _year),
+    (ChartTimeUnit.year, 100, 100 * _year),
+    (ChartTimeUnit.year, 250, 250 * _year),
+    (ChartTimeUnit.year, 500, 500 * _year),
+    (ChartTimeUnit.year, 1000, 1000 * _year),
+    (ChartTimeUnit.year, 2500, 2500 * _year),
+    (ChartTimeUnit.year, 5000, 5000 * _year),
+    (ChartTimeUnit.year, 10000, 10000 * _year),
+    (ChartTimeUnit.year, 25000, 25000 * _year),
+    (ChartTimeUnit.year, 50000, 50000 * _year),
+    (ChartTimeUnit.year, 100000, 100000 * _year),
   ];
+
+  // Steps for the wide gaps between those, taken only where the longer one
+  // would leave an axis with a single label.
+  static const List<_TimeStep> _between = <_TimeStep>[
+    (ChartTimeUnit.year, 50, 50 * _year),
+    (ChartTimeUnit.month, 2, 5259600e3),
+    (ChartTimeUnit.day, 4, 345600e3),
+    (ChartTimeUnit.hour, 2, 7200e3),
+    (ChartTimeUnit.minute, 10, 600e3),
+    (ChartTimeUnit.minute, 2, 120e3),
+    (ChartTimeUnit.second, 10, 10e3),
+    (ChartTimeUnit.second, 2, 2e3),
+    (ChartTimeUnit.millisecond, 200, 200),
+    (ChartTimeUnit.millisecond, 20, 20),
+    (ChartTimeUnit.millisecond, 2, 2),
+  ];
+
+  static const double _year = 31557600e3;
+
+  // As far as ticks go: a little less far than a DateTime does, so that the
+  // start of a step and the time zone still fit.
+  static const double _farthest = 8.6e15;
+  static const int _lastYear = 274000;
+
+  // How many average steps the longest two in a row take: July and August
+  // are 62 days, and the day the clocks go back has 25 hours. That night a
+  // step of some hours is longer still, which is left at that.
+  static const double _two = 2.05;
+
+  // The step of an axis that shows [span] ms: the first with room for its
+  // labels. Where that one is so long that a window can hold a single tick,
+  // which says nothing about the scale, it is the longest that puts at least
+  // two in every window, as long as they still have two thirds of the room.
+  // It goes by the width of the window only, so panning never changes it.
+  _TimeStep _stepFor(ChartTickContext context, double span) {
+    final double raw = span / context.targetCount(spacing);
+    _TimeStep step = _steps.last;
+    for (final _TimeStep candidate in _steps) {
+      if (candidate.$3 >= raw) {
+        step = candidate;
+        break;
+      }
+    }
+    if (step.$3 * _two <= span) return step;
+    final double shortest = span / context.extent * context._spacing(spacing) * 2 / 3;
+    _TimeStep? better;
+    for (final _TimeStep candidate in _steps.followedBy(_between)) {
+      if (candidate.$3 * _two > span || candidate.$3 < shortest) continue;
+      if (better == null || candidate.$3 > better.$3) better = candidate;
+    }
+    return better ?? step;
+  }
 
   DateTime _at(double ms) => DateTime.fromMillisecondsSinceEpoch(ms.round(), isUtc: utc);
 
@@ -542,6 +619,18 @@ class TimeTicks extends ChartTicks {
         );
     }
   }
+
+  // The first tick at or after the start of the step that [t] is in.
+  DateTime? _firstTick(DateTime t, ChartTimeUnit unit, int n) =>
+      unit == ChartTimeUnit.year ? _yearTick((t.year / n).ceil() * n) : _floor(t, unit, n);
+
+  // The tick after [t], or null where the dates end.
+  DateTime? _nextTick(DateTime t, ChartTimeUnit unit, int n) {
+    if (unit == ChartTimeUnit.year) return _yearTick(t.year + n);
+    return t.millisecondsSinceEpoch > _farthest ? null : _advance(t, unit, n);
+  }
+
+  DateTime? _yearTick(int year) => year > _lastYear ? null : _make(year);
 
   DateTime _advance(DateTime t, ChartTimeUnit unit, int n) {
     switch (unit) {
@@ -604,19 +693,12 @@ class TimeTicks extends ChartTicks {
   List<ChartTick> generate(ChartTickContext context) {
     final double span = context.max - context.min;
     if (!(span > 0) || !span.isFinite) return const <ChartTick>[];
-    final double rawStep = span / context.targetCount(spacing);
-    (ChartTimeUnit, int, double) step = _steps.last;
-    for (final (ChartTimeUnit, int, double) candidate in _steps) {
-      if (candidate.$3 >= rawStep) {
-        step = candidate;
-        break;
-      }
-    }
-    final ChartTimeUnit unit = step.$1;
-    final int n = step.$2;
+    final (ChartTimeUnit unit, int n, _) = _stepFor(context, span);
     final List<ChartTick> ticks = <ChartTick>[];
-    DateTime t = _floor(_at(context.min), unit, n);
-    for (int i = 0; i < 1000; i++) {
+    // A window can reach further than a DateTime can.
+    if (context.min > _farthest || context.max < -_farthest) return ticks;
+    DateTime? t = _firstTick(_at(math.max(context.min, -_farthest)), unit, n);
+    for (int i = 0; i < 1000 && t != null; i++) {
       final double value = t.millisecondsSinceEpoch.toDouble();
       if (value > context.max) break;
       if (value >= context.min) {
@@ -629,7 +711,7 @@ class TimeTicks extends ChartTicks {
           ),
         );
       }
-      t = _advance(t, unit, n);
+      t = _nextTick(t, unit, n);
     }
     return ticks;
   }

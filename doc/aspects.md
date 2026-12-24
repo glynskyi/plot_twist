@@ -126,7 +126,9 @@ apply, and a double tap resets.
 (`panX`, `panY`, `zoomX`, `zoomY`) and options for the wheel, inertia, axis
 drag, double-tap reset and anisotropic pinch. Gestures become deltas in scale
 space, so they also work on log and time scales. Limits come from the scale's
-`ChartLimits`.
+`ChartLimits`. A scale without any keeps the user near the data: a pan stops
+when half of the axis is empty, and zooming out stops at ten times the data.
+`jumpTo` and `animateTo` can show any window.
 
 **Demo.** A 50,000-point scatter. The whole feature is
 `const ChartPanZoom(panY: true, zoomY: true)`. Hovering picks the star nearest
@@ -214,7 +216,8 @@ the view. The user can scroll into a range that exists but is not loaded.
 - The window is stored in data space, so prepending cannot move it.
   `ChartData.prependAll` keeps row ordinals stable.
 - `ChartLimits(min: …, max: …)` is the range the user may scroll in. It is
-  separate from what is loaded.
+  separate from what is loaded. Without it the user gets up to half a window
+  past the loaded edge.
 - `ChartLoader(data: …, onLoadBefore: …, onLoadAfter: …)` calls back when the
   window comes within half its own width of the loaded edge (`prefetch`).
   Loading never blocks scrolling.

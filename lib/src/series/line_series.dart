@@ -118,7 +118,8 @@ class LineSeries extends StatefulWidget {
   /// Whether dense data is reduced to per-pixel-column extremes.
   final bool decimate;
 
-  /// Whether the line is clipped to the plot area.
+  /// Whether the line and its area are clipped to the plot area. A dot on
+  /// the edge of the plot is drawn whole either way.
   final bool clip;
 
   /// Whether the series paints into its own compositing layer.
@@ -141,12 +142,15 @@ class _LineSeriesState extends State<LineSeries> {
 
   @override
   Widget build(BuildContext context) {
+    // A clip at the edge of the plot would cut the dots there in half, so a
+    // line with dots is clipped by its painter.
+    final bool dots = widget.pointRadius > 0;
     return ChartPaint(
       id: widget.id,
       label: widget.label,
       color: widget.color,
       visible: widget.visible,
-      clip: widget.clip,
+      clip: widget.clip && !dots,
       isolate: widget.isolate,
       painter: LineSeriesPainter(
         data: widget.data,
@@ -164,7 +168,7 @@ class _LineSeriesState extends State<LineSeries> {
         xScale: widget.xScale,
         yScale: widget.yScale,
         decimate: widget.decimate,
-      ).._slivers = _slivers,
+      ).._keep(_slivers, clips: widget.clip && dots),
     );
   }
 }
@@ -233,6 +237,16 @@ class LineSeriesPainter extends ChartSeriesPainter {
 
   _Slivers _slivers = _Slivers();
 
+  // Whether the painter clips what it draws: the line and its area at the
+  // edge of the plot, and the dots as far outside it as a dot on the edge
+  // reaches.
+  bool _clips = false;
+
+  void _keep(_Slivers slivers, {required bool clips}) {
+    _slivers = slivers;
+    _clips = clips;
+  }
+
   bool get _hasFill => fillColor != null || fillGradient != null || baseColumn != null;
 
   @override
@@ -249,7 +263,8 @@ class LineSeriesPainter extends ChartSeriesPainter {
       oldDelegate.baseline != baseline ||
       oldDelegate.baseColumn != baseColumn ||
       oldDelegate.pointRadius != pointRadius ||
-      oldDelegate.decimate != decimate;
+      oldDelegate.decimate != decimate ||
+      oldDelegate._clips != _clips;
 
   @override
   bool shouldRescale(LineSeriesPainter oldDelegate) =>
@@ -606,6 +621,11 @@ class LineSeriesPainter extends ChartSeriesPainter {
     final Canvas canvas = context.canvas;
     final Rect plot = Offset.zero & view.size;
     final Color color = this.color ?? context.seriesColor;
+    if (_clips) {
+      canvas
+        ..save()
+        ..clipRect(plot);
+    }
 
     if (_hasFill) {
       // A base the scale cannot show is the edge of the plot.
@@ -701,6 +721,7 @@ class LineSeriesPainter extends ChartSeriesPainter {
       if (builder != null) paint.shader = builder(view);
       canvas.drawPath(path, paint);
     }
+    if (_clips) canvas.restore();
 
     if (pointRadius > 0 && !dense) {
       final int count = line.length;
@@ -714,6 +735,11 @@ class LineSeriesPainter extends ChartSeriesPainter {
           points[n++] = px;
           points[n++] = line.y(i);
         }
+        if (_clips) {
+          canvas
+            ..save()
+            ..clipRect(plot.inflate(pointRadius));
+        }
         canvas.drawRawPoints(
           ui.PointMode.points,
           Float32List.sublistView(points, 0, n),
@@ -722,6 +748,7 @@ class LineSeriesPainter extends ChartSeriesPainter {
             ..strokeCap = StrokeCap.round
             ..strokeWidth = pointRadius * 2,
         );
+        if (_clips) canvas.restore();
       }
     }
   }

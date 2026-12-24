@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../../plot_twist.dart';
@@ -29,7 +31,8 @@ class ChartTooltip extends StatelessWidget {
     this.overlay = false,
   });
 
-  /// Builds the content. Defaults to a compact list of series values.
+  /// Builds the content. Defaults to [defaultBuilder]: a compact list of the
+  /// series and their values.
   final ChartTooltipBuilder? builder;
 
   /// Id of the horizontal scale the focus is on.
@@ -106,7 +109,74 @@ class ChartTooltip extends StatelessWidget {
     );
   }
 
+  // The number a line of the default content shows for [hit]: its value, or
+  // the size of a layer that stands on others. The value of a layer is the
+  // running total up to its top, which nobody put into the stack.
+  static double _shown(BuildContext context, ChartHit hit, List<ChartHit> hits) {
+    final double? base = hit.base;
+    if (base == null || base == 0) return hit.value;
+    if (!_isLayer(hit, hits) && !_isLayer(hit, _marksAt(context, hit))) return hit.value;
+    final double size = hit.value - base;
+    // Adding up and taking away leaves an error in the last digits, and a
+    // whole number would be written with decimals because of it.
+    final double whole = size.roundToDouble();
+    return (size - whole).abs() <= math.max(hit.value.abs(), base.abs()) * 1e-12 ? whole : size;
+  }
+
+  // Whether [hit] is a layer of a stack: other [marks] at its place lead from
+  // zero to where it starts, each from where another one ends. A bar with a
+  // baseline of its own, the range of a floating bar or the band between two
+  // lines starts away from zero too, but on nothing.
+  static bool _isLayer(ChartHit hit, List<ChartHit> marks) {
+    final List<ChartHit> others = <ChartHit>[
+      for (final ChartHit mark in marks)
+        if (!identical(mark.series, hit.series) &&
+            mark.valueAxis == hit.valueAxis &&
+            mark.argument == hit.argument &&
+            mark.series?.xScale == hit.series?.xScale &&
+            mark.series?.yScale == hit.series?.yScale)
+          mark,
+    ];
+    final Set<double> ends = <double>{0};
+    for (bool found = true; found && !ends.contains(hit.base);) {
+      found = false;
+      for (final ChartHit mark in others) {
+        if (ends.contains(mark.base) && ends.add(mark.value)) found = true;
+      }
+    }
+    return ends.contains(hit.base);
+  }
+
+  // The marks of every series at the place of [hit]. A crosshair that picks a
+  // single mark lists one layer of a stack, without those below it.
+  static List<ChartHit> _marksAt(BuildContext context, ChartHit hit) {
+    final ChartScope? scope = ChartScope.maybeOf(context);
+    if (scope == null || !scope.channel.hasView) return const <ChartHit>[];
+    final ChartView view = scope.channel.view;
+    if (hit.sector == null) {
+      return scope.controller.hitTest(
+        hit.position,
+        mode: hit.valueAxis == Axis.vertical ? ChartHitMode.nearestX : ChartHitMode.nearestY,
+        view: view,
+      );
+    }
+    // The bars of a polar chart answer to the position of the pointer only.
+    final List<ChartHit> marks = <ChartHit>[];
+    for (final ChartSeries series in scope.controller.series) {
+      series.visitMarks(view, (ChartHit mark) {
+        marks.add(mark);
+        return true;
+      });
+    }
+    return marks;
+  }
+
   /// The default tooltip content: one line per series.
+  ///
+  /// It shows the value of a hit. The value of a layer in a stack is the
+  /// running total up to its top, so for a layer it shows the size,
+  /// `hit.value - hit.base!`. A layer is recognized by the visible ones below
+  /// it, which lead down to zero.
   static Widget defaultBuilder(BuildContext context, List<ChartHit> hits) {
     final ChartThemeData theme = ChartTheme.of(context);
     final ChartLocaleData locale = ChartLocale.of(context);
@@ -151,7 +221,7 @@ class ChartTooltip extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                    Text(locale.formatNumber(hit.value)),
+                    Text(locale.formatNumber(_shown(context, hit, hits))),
                   ],
                 ),
             ],

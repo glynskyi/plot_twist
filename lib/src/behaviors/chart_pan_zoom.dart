@@ -33,6 +33,11 @@ enum ChartWheelAction {
 ///  * Lifting a moving finger flings with the platform's scroll physics.
 ///  * A double tap returns to the automatic range.
 ///
+/// How far the user gets is up to the `limits` of each scale. Without any, a
+/// pan ends when the first or the last value reaches the middle of the plot,
+/// and zooming out ends at ten times the data. `ChartLimits.data()` keeps the
+/// window inside the data, and a plain `ChartLimits()` lets it go anywhere.
+///
 /// Everything it does goes through the public `ChartController` API, so a
 /// custom behavior can do the same.
 class ChartPanZoom extends StatefulWidget {
@@ -242,24 +247,24 @@ class _ChartPanZoomState extends State<ChartPanZoom> with SingleTickerProviderSt
     final ChartScaleView? live = _controller.liveScaleView(id);
     if (live == null || live.extent <= 0) return null;
     final (double below, double above) = _controller.scale(id).panRoom;
-    final double pixelsPerUnit = live.pixelsPerUnit;
-    // In scroll terms, a positive offset moves the content against the drag.
+    // A drag towards larger pixels shows more of what is before the window,
+    // or of what is after it on a scale that runs the other way.
     final bool flipped = live.scaledToPixel(live.scaledMax) < live.scaledToPixel(live.scaledMin);
-    final double forward = (flipped ? below : above) * pixelsPerUnit;
-    final double backward = (flipped ? above : below) * pixelsPerUnit;
-    final double velocity = -dragVelocity;
-    if ((velocity > 0 && forward <= 0) || (velocity < 0 && backward <= 0)) return null;
+    if (((dragVelocity > 0) != flipped ? below : above) <= 0) return null;
     final ScrollPhysics physics = ScrollConfiguration.of(context).getScrollPhysics(context);
     return physics.createBallisticSimulation(
       FixedScrollMetrics(
-        minScrollExtent: -backward,
-        maxScrollExtent: forward,
+        // The scale stops the fling. Where it ends may move on the way: rows
+        // that a loader adds make room for more.
+        minScrollExtent: double.negativeInfinity,
+        maxScrollExtent: double.infinity,
         pixels: 0,
         viewportDimension: live.extent,
         axisDirection: direction,
         devicePixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
       ),
-      velocity,
+      // In scroll terms, a positive offset moves the content against the drag.
+      -dragVelocity,
     );
   }
 

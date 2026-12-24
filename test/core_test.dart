@@ -196,6 +196,143 @@ void main() {
         }
       }
     }, skip: noDaylightSaving);
+
+    test('a date axis as wide as a phone has two labels wherever it is panned', () {
+      final double start = DateTime.utc(2026, 1, 3, 5, 7, 11, 13).millisecondsSinceEpoch.toDouble();
+      for (final TimeTicks ticks in const <TimeTicks>[TimeTicks(utc: true), TimeTicks()]) {
+        for (double extent = 290; extent <= 430; extent += 14) {
+          // From a hundredth of a second to three thousand years.
+          for (double span = 10; span < 1e14; span *= 1.17) {
+            for (int i = 0; i < 24; i++) {
+              // Away from the night in October when the clocks go back.
+              final double min = start + (span > 1e10 ? span : math.min(span, 8e9)) * i / 24;
+              final int count = ticks
+                  .generate(
+                    ChartTickContext(
+                      min: min,
+                      max: min + span,
+                      extent: extent,
+                      direction: Axis.horizontal,
+                    ),
+                  )
+                  .length;
+              // At most one for every two thirds of the usual 84 pixels.
+              expect(
+                count,
+                inInclusiveRange(2, (extent / 56).floor() + 1),
+                reason: '$extent px, $span ms, moved by $i / 24 of it, UTC: ${ticks.utc}',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('panning a date axis does not change the step between its ticks', () {
+      const TimeTicks ticks = TimeTicks(utc: true);
+      final math.Random random = math.Random(3);
+      final double start = DateTime.utc(2026).millisecondsSinceEpoch.toDouble();
+      for (int round = 0; round < 2000; round++) {
+        final double span = 1e2 * math.pow(10, random.nextDouble() * 10);
+        final double extent = 260 + 900 * random.nextDouble();
+        final double from = start + span * random.nextDouble();
+        final double shift = span * random.nextDouble();
+        List<double> shown(double min) => _values(ticks, min, min + span, extent: extent);
+        // Where the two windows overlap they have the same ticks.
+        expect(
+          shown(from).where((double v) => v >= from + shift),
+          shown(from + shift).where((double v) => v <= from + span),
+          reason: '$extent px, $span ms from $from, moved by $shift',
+        );
+      }
+    });
+
+    test('a week on a phone is labelled every other day', () {
+      // The quick start: eight days in a plot 300 pixels wide used to have one
+      // label, the Monday in them.
+      final double start = DateTime.utc(2026).millisecondsSinceEpoch.toDouble();
+      final List<ChartTick> ticks = const TimeTicks(utc: true).generate(
+        ChartTickContext(
+          min: start,
+          max: start + 7 * 86400e3,
+          extent: 300,
+          direction: Axis.horizontal,
+        ),
+      );
+      expect(ticks.length, greaterThanOrEqualTo(3));
+      expect(ticks[1].value - ticks[0].value, 2 * 86400e3);
+    });
+
+    test('a window further out than dates go has ticks as far as they go', () {
+      for (final TimeTicks ticks in const <TimeTicks>[TimeTicks(utc: true), TimeTicks()]) {
+        for (final double centre in <double>[0, 1.7e12, 8e15, 8.64e15, 1e16, 1e20]) {
+          for (final double side in <double>[-1, 1]) {
+            for (double span = 1e3; span < 1e300; span *= 31) {
+              final double min = side * centre - span / 2;
+              final double max = side * centre + span / 2;
+              if (!(max > min)) continue;
+              final List<ChartTick> shown = ticks.generate(
+                ChartTickContext(min: min, max: max, extent: 400, direction: Axis.horizontal),
+              );
+              final String reason = '$span ms around ${side * centre}';
+              expect(shown.length, lessThan(12), reason: reason);
+              for (int i = 0; i < shown.length; i++) {
+                expect(shown[i].value, inInclusiveRange(min, max), reason: reason);
+                expect(shown[i].label, isNotEmpty, reason: reason);
+                if (i > 0) expect(shown[i].value, greaterThan(shown[i - 1].value), reason: reason);
+              }
+            }
+          }
+        }
+        // Ten thousand years have labels, not only the last hundred of them.
+        expect(_values(ticks, 1.7e12 - 1.5e14, 1.7e12 + 1.5e14).length, inInclusiveRange(3, 6));
+      }
+      expect(TimeScale.dateOf(1e18, utc: true), DateTime.utc(275760, 9, 13));
+      expect(TimeScale.dateOf(-1e18, utc: true).year, -271821);
+    });
+
+    test('numbers too large for an int have nice ticks', () {
+      for (int power = -300; power <= 300; power++) {
+        // Read rather than computed, for the double closest to it.
+        expect(
+          ChartTicks.niceStep(double.parse('3e$power')) / double.parse('5e$power'),
+          moreOrLessEquals(1, epsilon: 1e-12),
+          reason: '3e$power',
+        );
+      }
+      expect(_values(const LinearTicks(), 0, 6.02214076e23), <Matcher>[
+        for (int i = 0; i <= 3; i++) moreOrLessEquals(i * 2e23, epsilon: 1e10),
+      ]);
+      expect(_values(const LinearTicks(), -1e300, 1e300).length, inInclusiveRange(3, 9));
+    });
+
+    test('a window of more bands than can be counted ends', () {
+      for (double half = 1e3; half < 1e300; half *= 1e3) {
+        final List<double> shown = _values(const BandTicks(), -half, half);
+        expect(shown.length, lessThan(12), reason: '$half');
+      }
+      expect(_values(const BandTicks(), double.negativeInfinity, double.infinity), isEmpty);
+      expect(_values(const BandTicks(), double.nan, 1), isEmpty);
+    });
+
+    test('a logarithmic window wider than a double reaches has no ticks', () {
+      const LogTicks ticks = LogTicks(minor: true);
+      for (final (double min, double max) in <(double, double)>[
+        (1, double.infinity),
+        (0, 1e10),
+        (0, double.infinity),
+      ]) {
+        final ChartTickContext context = ChartTickContext(
+          min: min,
+          max: max,
+          extent: 400,
+          direction: Axis.horizontal,
+        );
+        expect(ticks.generate(context), isEmpty);
+        expect(ticks.generateMinor(context, const <ChartTick>[]), isEmpty);
+      }
+      expect(_values(ticks, 1e-300, 1e300).length, inInclusiveRange(3, 9));
+    });
   });
 
   group('scale configuration', () {

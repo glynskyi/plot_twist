@@ -169,11 +169,20 @@ class ChartHitSet {
   /// Whether there is at least one hit.
   bool get isNotEmpty => hits.isNotEmpty;
 
+  // A cell of a heatmap keeps its place when its value changes, and a layer of
+  // a stack may keep its top when its base does.
+  static bool _same(ChartHit a, ChartHit b) =>
+      a.isSamePoint(b) && _equal(a.value, b.value) && _equal(a.base, b.base);
+
+  // Two missing numbers are the same one.
+  static bool _equal(double? a, double? b) =>
+      a == b || (a != null && b != null && a.isNaN && b.isNaN);
+
   @override
   bool operator ==(Object other) {
     if (other is! ChartHitSet || other.hits.length != hits.length) return false;
     for (int i = 0; i < hits.length; i++) {
-      if (!hits[i].isSamePoint(other.hits[i])) return false;
+      if (!_same(hits[i], other.hits[i])) return false;
     }
     return true;
   }

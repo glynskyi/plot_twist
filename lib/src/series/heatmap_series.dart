@@ -442,8 +442,9 @@ class HeatmapSeriesPainter extends ChartSeriesPainter {
 
   // The first and the last line of cells that can be seen in [y].
   (int, int) _lines(ChartScaleView y, int count) => (
-    math.max(0, (math.min(y.min, y.max) + 0.5).floor()),
-    math.min(count - 1, (math.max(y.min, y.max) - 0.5).ceil()),
+    // Kept to the lines there are first: a window can end at infinity.
+    (math.min(y.min, y.max) + 0.5).clamp(0, count).floor(),
+    (math.max(y.min, y.max) - 0.5).clamp(-1, count - 1).ceil(),
   );
 
   // Where a cell that reaches from [from] to [to] on [scale] is drawn along

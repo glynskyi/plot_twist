@@ -77,6 +77,7 @@ class RenderChartLayout extends RenderBox
     if (identical(value, _controller)) return;
     if (attached) _controller.removeRenderListener(_handleControllerChanged);
     _controller = value;
+    _publishedRevision = -1;
     if (attached) _controller.addRenderListener(_handleControllerChanged);
     markNeedsLayout();
   }
@@ -155,6 +156,8 @@ class RenderChartLayout extends RenderBox
   // unchanged.
   bool _wasInteracting = false;
   bool _forcePublish = false;
+  // The revision of the series the last view was published with.
+  int _publishedRevision = -1;
 
   /// The plot area in this render object's coordinates.
   Rect get plotRect => _plotRect;
@@ -256,8 +259,10 @@ class RenderChartLayout extends RenderBox
       _buildView(plotSize, gutters),
       (VoidCallback callback) => invokeLayoutCallback<BoxConstraints>((_) => callback()),
       force: _forcePublish,
+      seriesChanged: _controller.revision != _publishedRevision,
     );
     _forcePublish = false;
+    _publishedRevision = _controller.revision;
   }
 
   @override

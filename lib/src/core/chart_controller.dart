@@ -408,7 +408,8 @@ class ChartController {
     switch (focus.mode) {
       case ChartHitMode.nearest when y != null && own:
         if (x == null) return const <ChartHit>[];
-        return hitTest(Offset(x, y), mode: ChartHitMode.nearest, maxDistance: 0.5, view: v);
+        final Offset at = Offset(x, y);
+        return _endingAt(at, hitTest(at, mode: ChartHitMode.nearest, maxDistance: 0.5, view: v));
       case ChartHitMode.nearestY:
         if (y == null) return const <ChartHit>[];
         return hitTest(Offset(v.size.width / 2, y), mode: ChartHitMode.nearestY, view: v);
@@ -416,6 +417,24 @@ class ChartController {
         if (x == null) return const <ChartHit>[];
         return hitTest(Offset(x, v.size.height / 2), view: v);
     }
+  }
+
+  // A bar of a stack ends where the next one starts, and a focus that snapped
+  // to its end touches both. The one that only starts there is not meant.
+  static List<ChartHit> _endingAt(Offset at, List<ChartHit> hits) {
+    bool ends(ChartHit hit) => (hit.position - at).distance <= 0.5;
+    return <ChartHit>[
+      for (final ChartHit hit in hits)
+        if (ends(hit) ||
+            !hits.any(
+              (ChartHit other) =>
+                  other.value == hit.base &&
+                  other.argument == hit.argument &&
+                  other.valueAxis == hit.valueAxis &&
+                  ends(other),
+            ))
+          hit,
+    ];
   }
 
   // ------------------------------------------------- pixel-space helpers

@@ -39,24 +39,33 @@ class ChartViewChannel {
   /// changed.
   ///
   /// With [force], dependents are told even when the view is equal to the
-  /// last one, for a change they depend on that the view does not show.
+  /// last one, for a change they depend on that the view does not show. When
+  /// it is equal and [seriesChanged], those are told that go by what the
+  /// series show.
   @internal
   bool publish(
     ChartView view,
     void Function(VoidCallback callback) inLayoutCallback, {
     bool force = false,
+    bool seriesChanged = false,
   }) {
     final ChartView? old = _view;
-    if (old == view && !force) return false;
-    _view = view;
+    final bool changed = force || old != view;
+    if (!changed && !seriesChanged) return false;
+    if (changed) _view = view;
     if (_dependents.isNotEmpty) {
       inLayoutCallback(() {
         for (final ChartViewDependent dependent in _dependents.toList(growable: false)) {
-          if (dependent.attached) dependent.didChangeChartView(old, view);
+          if (!dependent.attached) continue;
+          if (changed) {
+            dependent.didChangeChartView(old, view);
+          } else {
+            dependent.didChangeSeries();
+          }
         }
       });
     }
-    return true;
+    return changed;
   }
 }
 
@@ -110,4 +119,9 @@ mixin ChartViewDependent on RenderObject {
   /// Mark whatever depends on the view as dirty here. Do not read layout
   /// results of other objects.
   void didChangeChartView(ChartView? oldView, ChartView newView) => markNeedsLayout();
+
+  /// Called while the chart is being laid out, when a series changed what it
+  /// shows and the view stayed as it was: a live value on a fixed scale.
+  @internal
+  void didChangeSeries() {}
 }

@@ -127,6 +127,10 @@ class CandlestickSeries extends StatelessWidget {
 
   /// Colour of a candle that closes at or above its open. It is also the
   /// colour legends and tooltips show for the series.
+  ///
+  /// The default green and the red of [downColor] look the same to someone
+  /// with deuteranopia. [CandleStyle.hollow] and [CandleStyle.ohlc] show the
+  /// direction by the shape of a candle as well.
   final Color upColor;
 
   /// Colour of a candle that closes below its open.

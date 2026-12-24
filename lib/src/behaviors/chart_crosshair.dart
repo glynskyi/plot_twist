@@ -240,6 +240,7 @@ class _ChartCrosshairState extends State<ChartCrosshair> {
           ),
       },
       child: ChartPaint(
+        clip: false, // the painter does, and draws a dot on the edge whole
         painter: _CrosshairPainter(
           controller: _controller,
           xScale: widget.xScale,
@@ -271,7 +272,10 @@ class _CrosshairPainter extends ChartPainter {
     required this.width,
     required this.dash,
     required this.pointRadius,
-  }) : super(repaint: controller.focus);
+  }) : super(
+         // The dots sit on the data, which may change under a pointer at rest.
+         repaint: Listenable.merge(<Listenable>[controller.focus, controller.seriesRepaint]),
+       );
 
   final ChartController controller;
   final Object xScale;
@@ -291,6 +295,10 @@ class _CrosshairPainter extends ChartPainter {
     final ChartView view = context.view;
     if (focus == null || !view.scales.containsKey(xScale)) return;
     final ui.Canvas canvas = context.canvas;
+    final Rect plot = Offset.zero & view.size;
+    canvas
+      ..save()
+      ..clipRect(plot);
     final Paint line = Paint()
       ..color = color
       ..strokeWidth = width;
@@ -316,7 +324,12 @@ class _CrosshairPainter extends ChartPainter {
         );
       }
     }
+    canvas.restore();
     if (!showPoints) return;
+    // A dot reaches past the plot no further than one on its edge does.
+    canvas
+      ..save()
+      ..clipRect(plot.inflate(pointRadius + 1.5));
     for (final ChartHit hit in controller.hitsFor(
       focus,
       xScale: xScale,
@@ -332,6 +345,7 @@ class _CrosshairPainter extends ChartPainter {
         Paint()..color = hit.color ?? hit.series?.color ?? color,
       );
     }
+    canvas.restore();
   }
 
   @override

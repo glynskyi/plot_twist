@@ -324,6 +324,20 @@ class ChartLimits {
   int get hashCode => Object.hash(runtimeType, min, max, dataPadding, minSpan, maxSpan);
 }
 
+/// The limits of a scale that was given none. What they allow is written at
+/// [ChartScale.limits]. They hold for the pans and zooms of a user, not for a
+/// window set by code, so `ChartScaleController` applies them and [bounds]
+/// has none.
+@internal
+class DefaultChartLimits extends ChartLimits {
+  /// Creates the default limits.
+  const DefaultChartLimits();
+
+  /// How many times wider than what there is to show a user can make the
+  /// window.
+  static const double widest = 10;
+}
+
 /// One dimension of a chart: how values map to positions, which window is
 /// shown by default, how far it can be moved, and where its ticks go.
 ///
@@ -338,7 +352,7 @@ abstract class ChartScale {
   /// Const constructor for subclasses.
   const ChartScale({
     this.range = const FitDataRange(),
-    this.limits = const ChartLimits(),
+    this.limits = const DefaultChartLimits(),
     this.ticks,
     this.reversed = false,
   });
@@ -382,6 +396,18 @@ abstract class ChartScale {
   final ChartRangePolicy range;
 
   /// How far the window may be panned and zoomed.
+  ///
+  /// A scale without limits of its own keeps the user near what there is to
+  /// see: the data and, where it reaches further, the window that [range]
+  /// opens with. A pan leaves at least half of the plot filled with that, or
+  /// all of it in view when it takes up less. Zooming out ends when the
+  /// window is ten times as wide. Code can still show any window with
+  /// `ChartScaleController.jumpTo` and `animateTo`.
+  ///
+  /// Limits that you give take the place of all this. `ChartLimits.data()`
+  /// keeps the window inside the data, `ChartLimits(minSpan:)` ends zooming
+  /// in and nothing else, and a plain `ChartLimits()` lets the user go
+  /// anywhere.
   final ChartLimits limits;
 
   /// Tick strategy; null uses [defaultTicks].
@@ -503,9 +529,11 @@ class TimeScale extends ChartScale {
   /// The scale value of [time].
   static double valueOf(DateTime time) => time.millisecondsSinceEpoch.toDouble();
 
-  /// The time a scale [value] stands for.
+  /// The time a scale [value] stands for. A value too far out for a
+  /// [DateTime], more than 270,000 years from now, gives the first or the
+  /// last one there is.
   static DateTime dateOf(double value, {bool utc = false}) =>
-      DateTime.fromMillisecondsSinceEpoch(value.round(), isUtc: utc);
+      DateTime.fromMillisecondsSinceEpoch(value.clamp(-8.64e15, 8.64e15).round(), isUtc: utc);
 
   @override
   double transform(double value) => value;

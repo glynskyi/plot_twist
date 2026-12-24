@@ -26,7 +26,7 @@ export 'src/core/chart_locale.dart';
 export 'src/core/chart_view.dart';
 export 'src/core/polar.dart';
 export 'src/core/range.dart';
-export 'src/core/scale.dart';
+export 'src/core/scale.dart' hide DefaultChartLimits;
 export 'src/core/scale_controller.dart' hide ChartExtentSource;
 export 'src/core/series.dart';
 export 'src/core/ticks.dart';
