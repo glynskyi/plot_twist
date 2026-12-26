@@ -560,8 +560,8 @@ A `JsonChart` puts around the series what a chart usually has, so a
 description stays short:
 
 - Axes with ticks, and labels that turn on a crowded category axis.
-- A tooltip with the values under the pointer, written with their prefix
-  and suffix. A single gauge has none: its value is in its middle.
+- A tooltip with the values under the pointer or the last tap, written with
+  their prefix and suffix. A single gauge has none: its value is in its middle.
 - A legend when there is more than one named series or slice, when a
   treemap has groups, or when a heatmap, a calendar or a treemap shaded by
   its values has `steps`.
@@ -588,9 +588,9 @@ Pass a `controller` to observe or move the chart from outside, as with a
 - A new description is a new chart. Values do not move from one description
   to the next, and a zoomed chart starts at its full range again.
 - Pan and zoom are along x, in a chart with x and y axes and in a timeline.
-- Numbers are written as the axis writes them, with the prefix and suffix,
-  and numbers and dates as the `ChartLocale` above the chart says. A
-  description has no number formats of its own.
+- Numbers are written as the axis writes them, with the prefix and suffix
+  and with commas from 10,000 on, and numbers and dates as the `ChartLocale`
+  above the chart says. A description has no number formats of its own.
 - A calendar has a value for a day. Write its dates without a time.
 - A number may reach 1e21 on either side of zero, and a date lies in the
   years 1 to 9999. One beyond that is a problem `ChartSpec.check` lists.

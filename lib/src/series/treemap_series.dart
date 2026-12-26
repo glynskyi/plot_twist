@@ -545,7 +545,7 @@ class TreemapSeriesPainter extends ChartSeriesPainter {
         ChartSeriesEntry(
           index: 0,
           color: _shades[_shadeOf(low, low, high)],
-          label: _legend(low, 0),
+          label: _legend(low, 0, high),
         ),
       ];
     }
@@ -562,26 +562,28 @@ class TreemapSeriesPainter extends ChartSeriesPainter {
     final int decimals = whole || width >= 5
         ? 0
         : (1 - (math.log(width) / math.ln10).floor()).clamp(1, 6);
+    final double most = math.max(low.abs(), high.abs());
     return <ChartSeriesEntry>[
       if (bands != null)
         for (int k = 0; k < bands; k++)
           ChartSeriesEntry(
             index: k,
             color: _shades[k],
-            label: '${_legend(edge(k), decimals)} – ${_legend(edge(k + 1), decimals)}',
+            label: '${_legend(edge(k), decimals, most)} – ${_legend(edge(k + 1), decimals, most)}',
           )
       else
         for (int k = 0; k <= parts; k++)
           ChartSeriesEntry(
             index: k,
             color: _shades[_shadeOf(edge(k), low, high)],
-            label: _legend(edge(k), decimals),
+            label: _legend(edge(k), decimals, most),
           ),
     ];
   }
 
-  String _legend(double value, int decimals) =>
-      format?.call(value) ?? locale.number(value, decimals);
+  // A value of the legend, whose largest value is [most].
+  String _legend(double value, int decimals, double most) =>
+      format?.call(value) ?? locale.formatNumber(value, decimals: decimals, among: most);
 
   // ---------------------------------------------------------------- data
 

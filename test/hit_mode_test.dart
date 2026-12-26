@@ -132,6 +132,62 @@ void main() {
     });
   });
 
+  group('A hit knows the scales it is read from', () {
+    Future<ChartHit> hit(WidgetTester tester, Widget series, Offset position) async {
+      final ChartController c = ChartController();
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        host(
+          Chart(
+            controller: c,
+            x: const ChartScale.band(),
+            y: const ChartScale.band(),
+            xScales: const <Object, ChartScale>{'top': LinearScale(range: FixedRange(0, 10))},
+            yScales: const <Object, ChartScale>{'right': LinearScale(range: FixedRange(0, 10))},
+            children: <Widget>[
+              // The bands of both scales.
+              HeatmapSeries(data: ChartData.fromRows(_square)),
+              series,
+            ],
+          ),
+        ),
+      );
+      return c
+          .hitTest(position, mode: ChartHitMode.nearest)
+          .firstWhere((ChartHit h) => h.series?.label == 'hit');
+    }
+
+    final ChartData bars = ChartData.fromValues(<double>[4, 8]);
+
+    testWidgets('standing and lying bars, and a cell', (WidgetTester tester) async {
+      final ChartHit standing = await hit(
+        tester,
+        BarSeries(data: bars, yScale: 'right', label: 'hit'),
+        const Offset(100, 290),
+      );
+      expect((standing.valueScale, standing.argumentScale), ('right', kChartX));
+
+      final ChartHit lying = await hit(
+        tester,
+        BarSeries(data: bars, direction: Axis.horizontal, xScale: 'top', label: 'hit'),
+        const Offset(5, 75),
+      );
+      expect((lying.valueScale, lying.argumentScale), ('top', kChartY));
+
+      final ChartHit cell = await hit(
+        tester,
+        HeatmapSeries(data: ChartData.fromRows(_square), label: 'hit'),
+        const Offset(100, 75),
+      );
+      expect((cell.valueScale, cell.argumentScale), (null, kChartX));
+    });
+
+    test('one without a series knows none', () {
+      const ChartHit hit = ChartHit(x: 1, y: 2, position: Offset.zero, distance: 0);
+      expect((hit.valueScale, hit.argumentScale), (null, null));
+    });
+  });
+
   group('ChartController.hitsFor', () {
     Future<ChartController> pump(WidgetTester tester) async {
       final ChartController c = ChartController();
@@ -448,3 +504,8 @@ void main() {
     });
   });
 }
+
+const List<List<double>> _square = <List<double>>[
+  <double>[1, 2],
+  <double>[3, 4],
+];

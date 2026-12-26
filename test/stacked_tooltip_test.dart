@@ -8,7 +8,8 @@ import 'test_utils.dart';
 /// What the default tooltip writes for the layers of a stack, and for marks
 /// that start away from zero without being one.
 void main() {
-  // Everything the tooltip says, line by line.
+  // Everything the tooltip says, line by line. A line has two texts, and a
+  // title above the lines has one.
   List<String> lines(WidgetTester tester) {
     final List<String> texts = tester
         .widgetList<Text>(
@@ -16,7 +17,10 @@ void main() {
         )
         .map((Text t) => t.data!)
         .toList();
-    return <String>[for (int i = 0; i < texts.length; i += 2) '${texts[i]}${texts[i + 1]}'];
+    return <String>[
+      if (texts.length.isOdd) texts.removeAt(0),
+      for (int i = 0; i < texts.length; i += 2) '${texts[i]}${texts[i + 1]}',
+    ];
   }
 
   // One row per list, one layer per number in it.
@@ -109,7 +113,7 @@ void main() {
       for (final (int i, ChartData data) in layers.indexed)
         BarSeries(data: data, baseColumn: 1, label: 'L$i'),
     ]);
-    expect(lines(tester), <String>['L0: 0.100', 'L1: 0.200', 'L2: 3', 'L3: 1000000']);
+    expect(lines(tester), <String>['L0: 0.100', 'L1: 0.200', 'L2: 3', 'L3: 1,000,000']);
   });
 
   testWidgets('a crosshair that picks one bar shows the size of that one', (
@@ -193,7 +197,10 @@ void main() {
         );
         await tester.pump();
         final double size = mark.value - mark.base!;
-        expect(lines(tester), <String>['${series.label}: ${size.round()}']);
+        expect(lines(tester), <String>[
+          <String>['a', 'b', 'c'][mark.x.round()],
+          '${series.label}: ${size.round()}',
+        ]);
         seen++;
       }
     }

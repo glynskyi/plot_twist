@@ -181,6 +181,11 @@ widget in the plot does not block it:
 - a drag that starts on a marker still pans the chart;
 - a widget that wants its drags to itself is wrapped in `ChartGestureShield`.
 
+A tap that shows the values is asked for last. `ChartFreeTapGestureRecognizer`
+joins the gesture arena after every widget under the finger, on the chart and
+around it, so a button on a marker, a card that opens a page and a text field
+keep their taps, and the chart answers the ones that nothing else wants.
+
 A chart with no behaviors is transparent to pointers and allocates no
 recognizers.
 
@@ -325,12 +330,12 @@ lib/src/core/            ranges, scales, ticks, the locale, controllers, the vie
 lib/src/data/            ChartData
 lib/src/rendering/       the chart, stack and axis render objects, the view channel
 lib/src/widgets/         Chart, PolarChart, Sparkline, ChartStack, ChartPositioned, ChartPaint, ChartAxis, themes, ChartLocale
-lib/src/interaction/     the pointer hub and the pan and zoom recognizer
+lib/src/interaction/     the pointer hub, the pan and zoom recognizer and the tap recognizers
 lib/src/series/          line, bar, scatter, candlestick, heatmap, treemap, pie, radial bar, radar, rose  (public API only)
 lib/src/layers/          grids, reference lines, data labels, the legend, the polar axis, zones, the needle  (public API only)
 lib/src/behaviors/       pan and zoom, crosshair, tooltip, loader, animated data, appear, the polar drag  (public API only)
 lib/src/spec/            charts from JSON: the format's tables, its schema, the parser and JsonChart  (public API only)
 ```
 
-The package is about 24,200 lines of Dart and has no dependencies besides
+The package is about 25,100 lines of Dart and has no dependencies besides
 Flutter.

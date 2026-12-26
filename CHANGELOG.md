@@ -1,3 +1,49 @@
+## 1.1.0
+
+The first chart needs less code: a tap shows a value, the tooltip says where
+it is, and bars stand side by side without offsets. Your Dart code works as
+is. Some defaults look or behave differently; each has a way back.
+
+### New
+
+- A tap on a chart with a `ChartCrosshair` shows the value until the next
+  tap. On a touch screen that took a long press or `tap: true`. The crosshair
+  takes a tap of a finger or a stylus only if nothing else wants it: a button
+  on a marker, a card around the chart and a double tap that resets the zoom
+  work as before. `tap: false` turns it off. `tap: true` takes every tap, as
+  it did.
+- The default tooltip begins with the date or the category of the data. A
+  series without a point there says which one it shows: "South: 9 (Feb)".
+  `ChartTooltip(title:)` writes a line of your own, or none when it returns
+  null, and `ChartTooltip.defaultTitle` gives the text to a `builder`.
+- `BarGroup` puts series side by side. It works out the offsets, and a hidden
+  series gives its place to the others. Stacks can stand beside each other.
+- `ChartFreeTapGestureRecognizer`, `ChartDoubleTapGestureRecognizer` and
+  `ChartPointerHub.shieldTap` for behaviors of your own, and
+  `ChartHit.valueScale` and `ChartHit.argumentScale`.
+
+### Changed
+
+- Numbers have commas between the thousands from 10,000 on: "12,500". Four
+  digits stay as they are, so a year is "2026", but beside longer numbers they
+  are grouped too: "5,000" on an axis that reaches 10,000.
+  `ChartLocale(data: ChartLocaleData.symbols(), child: …)` writes numbers
+  without separators.
+- The default tooltip lists the series in their order in the chart, not the
+  closest one first. A value on a time scale is written as a date, and one on
+  a band scale by its label. A long line wraps in a narrow plot.
+- A tooltip is hidden while its data is outside the plot, and comes back with
+  it. It stayed at the edge.
+
+### Fixed
+
+- A small number is no longer written as zero: 0.0004 was "0.000".
+- The tooltip of a `JsonChart` wrote the value of a series without a point at
+  the pointer under the date or category of the others. It now says where the
+  value is from.
+- On a phone, a visible tooltip of a `JsonChart` attached itself to the scroll
+  controller of the page, which can break a scroll bar.
+
 ## 1.0.2
 
 Fixes for pan and zoom, date axes and tooltips. Your Dart code works as is.

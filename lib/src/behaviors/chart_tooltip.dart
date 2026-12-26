@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../plot_twist.dart';
@@ -11,9 +12,12 @@ typedef ChartTooltipBuilder = Widget Function(BuildContext context, List<ChartHi
 ///
 /// The tooltip follows `ChartController.focus` (set by `ChartCrosshair`, or by
 /// your own code) and lists the data points that focus stands for: see
-/// `ChartController.hitsFor`. Its content is an ordinary widget built by [builder] — it
-/// can hold images, charts or buttons — and is rebuilt only when the
-/// pointed-at data changes; while the chart is panned it just moves.
+/// `ChartController.hitsFor`. By default that is one line for each series,
+/// below the date or the category they stand at: see [title]. With a
+/// [builder] the content is an ordinary widget of your own — it can hold
+/// images, charts or buttons. It is rebuilt only when the pointed-at data
+/// changes; while the chart is panned it just moves, and it is hidden once
+/// its data has left the plot.
 ///
 /// It flips to the other side of the point when it would leave the plot. With
 /// [overlay] it is shown in the app's `Overlay` instead, so it can extend
@@ -23,17 +27,31 @@ class ChartTooltip extends StatelessWidget {
   const ChartTooltip({
     super.key,
     this.builder,
+    this.title,
     this.xScale = kChartX,
     this.yScale = kChartY,
     this.alignment = Alignment.bottomCenter,
     this.offset = const Offset(0, -12),
     this.interactive = false,
     this.overlay = false,
-  });
+  }) : assert(builder == null || title == null, 'A builder writes the title itself');
 
   /// Builds the content. Defaults to [defaultBuilder]: a compact list of the
-  /// series and their values.
+  /// series and their values, below a [title].
   final ChartTooltipBuilder? builder;
+
+  /// Writes the first line of the default content for the closest of the data
+  /// points it lists. Return null for a tooltip without one.
+  ///
+  /// Null, the default, writes what [defaultTitle] does: the date of a point
+  /// on a time scale and the category of one on a band scale. A line of the
+  /// tooltip that stands for another place, because its series has no point
+  /// at this one, then says so: "South: 9 (Feb)".
+  ///
+  /// ```dart
+  /// ChartTooltip(title: (ChartHit hit) => 'Week ${hit.argument.round()}')
+  /// ```
+  final String? Function(ChartHit hit)? title;
 
   /// Id of the horizontal scale the focus is on.
   final Object xScale;
@@ -68,18 +86,33 @@ class ChartTooltip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ChartController controller = ChartScope.of(context).controller;
+    final ChartScope scope = ChartScope.of(context);
+    final ChartController controller = scope.controller;
     return ValueListenableBuilder<ChartFocus?>(
       valueListenable: controller.focus,
       builder: (BuildContext context, ChartFocus? focus, Widget? child) {
         if (focus == null) return const SizedBox.shrink();
-        List<ChartHit> hitsIn(ChartView view) =>
-            controller.hitsFor(focus, xScale: xScale, yScale: yScale, view: view);
-        return ChartLayoutBuilder<ChartHitSet>(
-          selector: (ChartView view) => ChartHitSet(hitsIn(view)),
-          builder: (BuildContext context, ChartHitSet set) {
-            if (set.isEmpty) return const SizedBox.shrink();
-            Widget content = (builder ?? defaultBuilder)(context, set.hits);
+        List<ChartHit> hitsIn(ChartView view) {
+          final List<ChartHit> hits = controller.hitsFor(
+            focus,
+            xScale: xScale,
+            yScale: yScale,
+            view: view,
+          );
+          return _inSight(controller, focus, view, hits) ? hits : const <ChartHit>[];
+        }
+
+        // The default content writes dates and numbers by the window as well.
+        final ChartTooltipBuilder? own = builder;
+        return ChartLayoutBuilder<(ChartHitSet, Object?)>(
+          selector: (ChartView view) {
+            final List<ChartHit> hits = hitsIn(view);
+            return (ChartHitSet(hits), own == null ? _styleIn(view, hits) : null);
+          },
+          builder: (BuildContext context, (ChartHitSet, Object?) shown) {
+            final List<ChartHit> hits = shown.$1.hits;
+            if (hits.isEmpty) return const SizedBox.shrink();
+            Widget content = own == null ? _content(context, hits) : own(context, hits);
             if (!interactive) content = IgnorePointer(child: content);
             if (overlay) {
               return ChartStack(
@@ -89,6 +122,13 @@ class ChartTooltip extends StatelessWidget {
                     child: _OverlayTooltip(alignment: alignment, offset: offset, child: content),
                   ),
                 ],
+              );
+            }
+            if (interactive) {
+              // A tap on the tooltip is not meant for the data behind it.
+              content = Listener(
+                onPointerDown: (PointerDownEvent event) => scope.hub.shieldTap(event.pointer),
+                child: content,
               );
             }
             return ChartStack(
@@ -107,6 +147,166 @@ class ChartTooltip extends StatelessWidget {
         );
       },
     );
+  }
+
+  // Whether the data the tooltip stands for is still in the plot. A point
+  // beside it counts as long as a focus at the edge would mean it, as it does
+  // the rest of a bar that the edge cuts.
+  bool _inSight(ChartController controller, ChartFocus focus, ChartView view, List<ChartHit> hits) {
+    if (hits.isEmpty) return true;
+    final Offset at = hits.first.position;
+    final Offset edge = Offset(at.dx.clamp(0, view.size.width), at.dy.clamp(0, view.size.height));
+    // A crosshair reaches a point just beside the plot as well.
+    if ((at - edge).distance <= 8) return true;
+    final List<ChartHit> there = controller.hitsFor(
+      ChartFocus(
+        x: view.scales[xScale]?.toValue(edge.dx) ?? focus.x,
+        y: focus.y == null ? null : view.scales[yScale]?.toValue(edge.dy),
+        mode: focus.mode,
+        source: focus.source,
+      ),
+      xScale: xScale,
+      yScale: yScale,
+      view: view,
+    );
+    return there.any(hits.first.isSamePoint);
+  }
+
+  // What the default content takes from the view apart from the hits: the
+  // scales they are on, how much of the time a date has to tell and whether
+  // the numbers are long. It changes far less often than the view does.
+  static Object _styleIn(ChartView view, List<ChartHit> hits) {
+    final List<(ChartScale, int)> scales = <(ChartScale, int)>[];
+    ChartSeries? last;
+    for (final ChartHit hit in hits) {
+      final ChartSeries? series = hit.series;
+      if (series == null || identical(series, last)) continue;
+      last = series;
+      for (final Object id in <Object>[series.xScale, series.yScale]) {
+        final ChartScaleView? scale = view.scales[id];
+        if (scale == null) continue;
+        scales.add((scale.scale, _precision(scale).index * 2 + (_reach(scale) < 10000 ? 0 : 1)));
+      }
+    }
+    return _Style(scales);
+  }
+
+  // The largest number a scale shows.
+  static double _reach(ChartScaleView scale) => math.max(scale.min.abs(), scale.max.abs());
+
+  static _DatePrecision _precision(ChartScaleView scale) {
+    final double window = scale.max - scale.min;
+    if (window < 10 * 60000) return _DatePrecision.seconds;
+    return window < 2 * 86400000 ? _DatePrecision.minutes : _DatePrecision.days;
+  }
+
+  // Whether the values of a scale are moments, and in which time zone.
+  static ({bool utc})? _clock(ChartScale scale) {
+    final ChartTicks ticks = scale.effectiveTicks;
+    final bool utc = (scale is TimeScale && scale.utc) || (ticks is TimeTicks && ticks.utc);
+    return scale is TimeScale || ticks is TimeTicks ? (utc: utc) : null;
+  }
+
+  static ChartView? _viewOf(BuildContext context) {
+    final ChartScope? scope = ChartScope.maybeOf(context);
+    return scope != null && scope.channel.hasView ? scope.channel.view : null;
+  }
+
+  // The moment [value] as text: its day, and the time of day where the window
+  // is short or the moment is not the start of a day. After [from] on the
+  // same day the time alone is enough.
+  static String _date(
+    ChartScaleView scale,
+    double value,
+    ChartLocaleData locale, {
+    required bool utc,
+    double? from,
+  }) {
+    final DateTime t = TimeScale.dateOf(value, utc: utc);
+    final _DatePrecision precision = _precision(scale);
+    final bool midnight = t.hour == 0 && t.minute == 0 && t.second == 0 && t.millisecond == 0;
+    final String? time = precision == _DatePrecision.days && midnight
+        ? null
+        : locale.date(
+            t,
+            precision == _DatePrecision.seconds
+                ? ChartLocaleData.timeSeconds
+                : ChartLocaleData.time,
+          );
+    if (from != null && time != null) {
+      final DateTime start = TimeScale.dateOf(from, utc: utc);
+      if (start.year == t.year && start.month == t.month && start.day == t.day) return time;
+    }
+    final String day = locale.date(t, ChartLocaleData.fullDate);
+    return time == null ? day : '$day $time';
+  }
+
+  // The name of a band, or null where the scale has none for [value].
+  static String? _band(ChartScale scale, double value) {
+    final ChartTicks ticks = scale.effectiveTicks;
+    final int band = value.round();
+    final List<String>? names = ticks is BandTicks
+        ? ticks.labels
+        : (scale is BandScale ? scale.labels : null);
+    final String? name = names != null && band >= 0 && band < names.length
+        ? names[band]
+        : (ticks is BandTicks ? ticks.format?.call(band.toDouble()) : null);
+    return name == null || name.isEmpty ? null : name;
+  }
+
+  // What stands at [value] on [scale]: a date or a category. A plain number
+  // has no name.
+  static String? _nameOn(ChartScaleView? scale, double value, ChartLocaleData locale) {
+    if (scale == null || !value.isFinite) return null;
+    final ({bool utc})? clock = _clock(scale.scale);
+    return clock != null ? _date(scale, value, locale, utc: clock.utc) : _band(scale.scale, value);
+  }
+
+  /// The date or the category [hit] stands at, as the default content writes
+  /// it above the values, or null when its place is a plain number.
+  ///
+  /// A point on a time scale gives its day, and the time of day as well when
+  /// it is not midnight or the chart shows less than two days. A point on a
+  /// band scale gives the label of its band, and a cell of a heatmap the
+  /// labels of its row and its column. A slice of a pie and a tile of a
+  /// treemap go by a name of their own.
+  static String? defaultTitle(BuildContext context, ChartHit hit) {
+    final ChartView? view = _viewOf(context);
+    final ChartSeries? series = hit.series;
+    if (view == null || series == null) return null;
+    final ChartLocaleData locale = ChartLocale.of(context);
+    if (hit.valueScale != null) {
+      return _nameOn(view.scales[hit.argumentScale], hit.argument, locale);
+    }
+    // A cell stands in a row and in a column. On a time scale the column is
+    // only the week a day is in.
+    final ChartScale? columns = view.scales[series.xScale]?.scale;
+    final ChartScale? rows = view.scales[series.yScale]?.scale;
+    final String? row = rows == null ? null : _band(rows, hit.y);
+    final String? column = columns == null ? null : _band(columns, hit.x);
+    final List<String> names = <String>[if (row != null && row != hit.label) row, ?column];
+    return names.isEmpty ? null : names.join(' · ');
+  }
+
+  // The value of a line of the default content. It is written as the scale it
+  // is read from writes its values.
+  static String _value(BuildContext context, ChartHit hit, List<ChartHit> hits) {
+    final ChartLocaleData locale = ChartLocale.of(context);
+    final ChartScaleView? scale = _viewOf(context)?.scales[hit.valueScale];
+    if (scale == null || !hit.value.isFinite) {
+      return locale.formatNumber(_shown(context, hit, hits));
+    }
+    final ({bool utc})? clock = _clock(scale.scale);
+    if (clock != null) {
+      final double? base = hit.base;
+      final String end = _date(scale, hit.value, locale, utc: clock.utc, from: base);
+      return base == null || base == 0 || !base.isFinite
+          ? end
+          : '${_date(scale, base, locale, utc: clock.utc)} – $end';
+    }
+    final bool whole = hit.value == hit.value.roundToDouble();
+    return (whole ? _band(scale.scale, hit.value) : null) ??
+        locale.formatNumber(_shown(context, hit, hits), among: _reach(scale));
   }
 
   // The number a line of the default content shows for [hit]: its value, or
@@ -171,15 +371,57 @@ class ChartTooltip extends StatelessWidget {
     return marks;
   }
 
-  /// The default tooltip content: one line per series.
+  Widget _content(BuildContext context, List<ChartHit> hits) {
+    // The lines keep the order of the series, as a legend does, while the
+    // pointer is now closer to one of them and then to another.
+    final ChartController controller = ChartScope.of(context).controller;
+    final Map<ChartSeries, int> order = Map<ChartSeries, int>.identity();
+    for (final (int i, ChartSeries series) in controller.series.indexed) {
+      order[series] = i;
+    }
+    int placeOf(ChartHit hit) => order[hit.series] ?? order.length;
+    final List<ChartHit> lines = List<ChartHit>.of(hits);
+    mergeSort<ChartHit>(
+      lines,
+      compare: (ChartHit a, ChartHit b) => placeOf(a).compareTo(placeOf(b)),
+    );
+
+    final String? Function(ChartHit hit)? own = title;
+    if (own != null) return _box(context, lines, title: own(hits.first));
+    final String? place = defaultTitle(context, hits.first);
+    return _box(
+      context,
+      lines,
+      title: place,
+      placeOf: (ChartHit hit) {
+        final String? other = defaultTitle(context, hit);
+        return other == place ? null : other;
+      },
+    );
+  }
+
+  /// The default tooltip content: one line per series, below [title] if there
+  /// is one.
   ///
   /// It shows the value of a hit. The value of a layer in a stack is the
   /// running total up to its top, so for a layer it shows the size,
   /// `hit.value - hit.base!`. A layer is recognized by the visible ones below
-  /// it, which lead down to zero.
-  static Widget defaultBuilder(BuildContext context, List<ChartHit> hits) {
+  /// it, which lead down to zero. On a time scale the value is a date, and on
+  /// a band scale it is the label of the band.
+  ///
+  /// A builder can put this below or above something of its own. It then
+  /// gives the [title] itself, for which there is [defaultTitle].
+  static Widget defaultBuilder(BuildContext context, List<ChartHit> hits, {String? title}) =>
+      _box(context, hits, title: title);
+
+  // [placeOf] tells where a hit stands when that is not where [title] says.
+  static Widget _box(
+    BuildContext context,
+    List<ChartHit> hits, {
+    String? title,
+    String? Function(ChartHit hit)? placeOf,
+  }) {
     final ChartThemeData theme = ChartTheme.of(context);
-    final ChartLocaleData locale = ChartLocale.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.tooltipColor,
@@ -189,47 +431,88 @@ class ChartTooltip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: DefaultTextStyle(
           style: theme.tooltipTextStyle,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              for (final ChartHit hit in hits)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if ((hit.color ?? hit.series?.color) != null)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 6),
-                        child: SizedBox.square(
-                          dimension: 8,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: hit.color ?? hit.series!.color,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                      ),
-                    // A slice of a pie has a name of its own.
-                    // A name wider than the plot is shortened; the value stays whole.
-                    if ((hit.label ?? hit.series?.label) != null)
-                      Flexible(
-                        child: Text(
-                          '${hit.label ?? hit.series!.label}: ',
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    Text(locale.formatNumber(_shown(context, hit, hits))),
-                  ],
-                ),
-            ],
+          // In a plot lower than the lines of the tooltip, the last of them
+          // are cut off.
+          child: SingleChildScrollView(
+            primary: false,
+            physics: const NeverScrollableScrollPhysics(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                if (title != null && title.isNotEmpty)
+                  Text(
+                    title,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                for (final ChartHit hit in hits) _line(context, hit, hits, placeOf?.call(hit)),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  static Widget _line(BuildContext context, ChartHit hit, List<ChartHit> hits, String? place) {
+    final Color? color = hit.color ?? hit.series?.color;
+    // A slice of a pie has a name of its own.
+    final String? name = hit.label ?? hit.series?.label;
+    final String value = _value(context, hit, hits);
+    // In a plot too narrow for a line, the name is shortened and the value
+    // moves below it.
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        if (color != null || name != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (color != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: SizedBox.square(
+                    dimension: 8,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    ),
+                  ),
+                ),
+              if (name != null)
+                Flexible(
+                  child: Text(
+                    '$name: ',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+          ),
+        Text(place == null ? value : '$value ($place)'),
+      ],
+    );
+  }
+}
+
+// How much of a moment a date has to tell.
+enum _DatePrecision { seconds, minutes, days }
+
+// The part of the view that the default content is written by.
+@immutable
+class _Style {
+  const _Style(this.scales);
+
+  final List<(ChartScale, int)> scales;
+
+  @override
+  bool operator ==(Object other) => other is _Style && listEquals(other.scales, scales);
+
+  @override
+  int get hashCode => Object.hashAll(scales);
 }
 
 // Shows [child] in the nearest Overlay, positioned relative to this widget

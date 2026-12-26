@@ -14,9 +14,10 @@ import '../../plot_twist.dart';
 /// shared between linked charts by giving their controllers the same focus
 /// notifier.
 ///
-/// Hovering with a mouse and long-pressing on touch set the focus; with [tap]
-/// a tap sets it until the next tap. Pair it with `ChartTooltip` and
-/// `ChartCrosshairBadge`, which follow the same focus.
+/// With a mouse, hovering sets the focus. On a touch screen a tap sets it
+/// until the next tap, and a long press while the finger is down: see [tap].
+/// Pair it with `ChartTooltip` and `ChartCrosshairBadge`, which follow the
+/// same focus.
 ///
 /// [mode] chooses what the pointer picks: the points at its x (the default),
 /// the single closest point (for scatter plots) or the points at its y (for
@@ -35,12 +36,14 @@ class ChartCrosshair extends StatefulWidget {
     this.showPoints = true,
     this.hover = true,
     this.longPress = true,
-    this.tap = false,
+    bool? tap,
     this.color,
     this.width = 1,
     this.dash,
     this.pointRadius = 4,
-  }) : vertical = vertical ?? mode != ChartHitMode.nearestY,
+  }) : tap = tap ?? false,
+       _freeTap = tap == null,
+       vertical = vertical ?? mode != ChartHitMode.nearestY,
        horizontal = horizontal ?? mode == ChartHitMode.nearestY;
 
   /// Tracks the single data point under the pointer and draws no lines.
@@ -62,10 +65,12 @@ class ChartCrosshair extends StatefulWidget {
     this.showPoints = false,
     this.hover = true,
     this.longPress = true,
-    this.tap = false,
+    bool? tap,
     this.color,
     this.pointRadius = 4,
-  }) : mode = ChartHitMode.nearest,
+  }) : tap = tap ?? false,
+       _freeTap = tap == null,
+       mode = ChartHitMode.nearest,
        snap = true,
        vertical = false,
        horizontal = false,
@@ -115,8 +120,21 @@ class ChartCrosshair extends StatefulWidget {
   /// Whether a long press (and drag) sets the focus on touch screens.
   final bool longPress;
 
-  /// Whether a tap sets a focus that stays until the next tap.
+  /// Whether every tap sets a focus that stays until the next tap, also one
+  /// of a mouse and one that a widget around the chart would like to have.
+  ///
+  /// Left out, the crosshair takes only what nothing else wants: a tap of a
+  /// finger or a stylus that no widget in, on or around the chart handles. A
+  /// button on a marker, a card that opens when it is tapped and a double tap
+  /// that resets the zoom work as they do without a crosshair. Where a page
+  /// handles every tap, to close the keyboard for example, give `true`.
+  ///
+  /// With `false` a tap does nothing. In each case, a tap on the same data
+  /// hides the focus again.
   final bool tap;
+
+  // Whether the crosshair takes the taps that nothing else wants.
+  final bool _freeTap;
 
   /// Line colour. Defaults to the chart theme.
   final Color? color;
@@ -137,12 +155,19 @@ class ChartCrosshair extends StatefulWidget {
 
 class _ChartCrosshairState extends State<ChartCrosshair> {
   late ChartController _controller;
+  late ChartPointerHub _hub;
+
+  // Whether a tap set the focus, and what there was before it.
   bool _sticky = false;
+  bool _wasSticky = false;
+  ChartFocus? _before;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller = ChartScope.of(context).controller;
+    final ChartScope scope = ChartScope.of(context);
+    _controller = scope.controller;
+    _hub = scope.hub;
   }
 
   void _focusAt(Offset plotPosition) {
@@ -190,12 +215,41 @@ class _ChartCrosshairState extends State<ChartCrosshair> {
 
   Offset _toPlot(Offset chartLocal) => _controller.view?.chartToPlot(chartLocal) ?? chartLocal;
 
+  void _handleTap(TapUpDetails details) {
+    final ChartFocus? before = _controller.focus.value;
+    _before = before;
+    _wasSticky = _sticky;
+    _focusAt(_toPlot(details.localPosition));
+    final ChartFocus? now = _controller.focus.value;
+    final bool same = _sticky && before != null && _sameTarget(before, now);
+    setState(() => _sticky = !same);
+    if (same) _controller.focus.value = null;
+  }
+
+  // A tap that nothing else wanted, on a place without data, hides the focus.
+  void _handleFreeTap(TapUpDetails details) {
+    _handleTap(details);
+    final ChartFocus? now = _controller.focus.value;
+    if (now == null || !widget.snap) return;
+    if (_controller.hitsFor(now, xScale: widget.xScale, yScale: widget.yScale).isNotEmpty) return;
+    _sticky = false;
+    _controller.focus.value = null;
+  }
+
+  // The tap was the first half of a double tap, which means something else.
+  void _undoTap() {
+    _controller.focus.value = _before;
+    setState(() => _sticky = _wasSticky);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ChartThemeData theme = ChartTheme.of(context);
     return ChartGestureDetector(
-      onPointerHover: widget.hover && !_sticky
+      onPointerHover: widget.hover && !(_sticky && widget.tap)
           ? (ChartPointerEvent event) {
+              // A mouse that moves takes over from an earlier tap of a finger.
+              _sticky = false;
               if (event.region == ChartRegion.plot) {
                 _focusAt(event.plotPosition);
               } else {
@@ -228,16 +282,23 @@ class _ChartCrosshairState extends State<ChartCrosshair> {
         if (widget.tap)
           TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
             () => TapGestureRecognizer(debugOwner: this),
-            (TapGestureRecognizer recognizer) => recognizer.onTapUp = (TapUpDetails d) {
-              final Offset position = _toPlot(d.localPosition);
-              final ChartFocus? before = _controller.focus.value;
-              _focusAt(position);
-              final bool same =
-                  _sticky && before != null && _sameTarget(before, _controller.focus.value);
-              setState(() => _sticky = !same);
-              if (same) _controller.focus.value = null;
-            },
-          ),
+            (TapGestureRecognizer recognizer) => recognizer.onTapUp = _handleTap,
+          )
+        else if (widget._freeTap)
+          ChartFreeTapGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<ChartFreeTapGestureRecognizer>(
+                () => ChartFreeTapGestureRecognizer(
+                  debugOwner: this,
+                  supportedDevices: const <PointerDeviceKind>{
+                    PointerDeviceKind.touch,
+                    PointerDeviceKind.stylus,
+                  },
+                ),
+                (ChartFreeTapGestureRecognizer recognizer) => recognizer
+                  ..hub = _hub
+                  ..onTapUp = _handleFreeTap
+                  ..onTapUndone = _undoTap,
+              ),
       },
       child: ChartPaint(
         clip: false, // the painter does, and draws a dot on the edge whole

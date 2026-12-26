@@ -66,6 +66,48 @@ void main() {
       }
     });
 
+    test('the default groups the digits of a long number, and leaves a year alone', () {
+      const ChartLocaleData locale = ChartLocaleData();
+      expect(locale.formatNumber(2026), '2026');
+      expect(locale.formatNumber(9999), '9999');
+      expect(locale.formatNumber(10000), '10,000');
+      expect(locale.formatNumber(-1234567.25), '-1,234,567.3');
+      expect(locale.formatNumber(123456, decimals: 2), '123,456.00');
+      expect(locale.number(1e21, 0), '1e+21', reason: 'too long for digits');
+      expect(ChartTicks.formatNumber(250000), '250,000');
+      // Beside longer numbers four digits are grouped as well.
+      expect(locale.formatNumber(5000, among: 20000), '5,000');
+      expect(locale.formatNumber(5000, among: -20000), '5,000');
+      expect(locale.formatNumber(5000, among: 9000), '5000');
+      expect(locale.formatNumber(500, among: 20000), '500');
+      // An app has rules of its own.
+      const ChartLocaleData plain = ChartLocaleData.symbols();
+      expect(plain.formatNumber(5000, among: 20000), '5000');
+      expect(plain.formatNumber(1234567), '1234567');
+      expect(_intl('en').formatNumber(5000), '5,000');
+      expect(
+        ChartLocaleData(
+          number: (double value, int decimals) => '<${value.round()}>',
+        ).formatNumber(5000, among: 20000),
+        '<5000>',
+      );
+    });
+
+    test('a small number is not written as zero', () {
+      const ChartLocaleData locale = ChartLocaleData();
+      expect(locale.formatNumber(0.05), '0.050');
+      expect(locale.formatNumber(0.0123), '0.012');
+      expect(locale.formatNumber(0.004), '0.0040');
+      expect(locale.formatNumber(0.0004), '0.00040');
+      expect(locale.formatNumber(-0.0000025), '-0.0000025');
+      expect(locale.formatNumber(1e-17), '0.000', reason: 'the error of a calculation');
+    });
+
+    test('symbols leave a number that is too long for digits as it is', () {
+      expect(_german.number(1e21, 0), '1e+21');
+      expect(_german.number(double.infinity, 0), 'Infinity');
+    });
+
     test('symbols give a language without the intl package', () {
       expect(_german.number(1234567.891, 2), '1.234.567,89');
       expect(_german.number(-1234.5, 1), '-1.234,5');
@@ -165,6 +207,21 @@ void main() {
       );
     });
 
+    test('all labels of an axis that reaches 10,000 are grouped', () {
+      List<String> labels(
+        double max, {
+        ChartLocaleData locale = const ChartLocaleData(),
+      }) => <String>[
+        for (final ChartTick tick in const LinearTicks(spacing: 80).generate(
+          ChartTickContext(min: 0, max: max, extent: 400, direction: Axis.vertical, locale: locale),
+        ))
+          tick.label,
+      ];
+      expect(labels(20000), <String>['0', '5,000', '10,000', '15,000', '20,000']);
+      expect(labels(8000), <String>['0', '2000', '4000', '6000', '8000']);
+      expect(labels(20000, locale: _german), <String>['0', '5.000', '10.000', '15.000', '20.000']);
+    });
+
     test('a format of the ticks goes before the locale', () {
       String own(double v) => '<$v>';
       expect(
@@ -224,6 +281,76 @@ void main() {
       expect(
         TimeTicks.defaultFormat(DateTime.utc(2026, 1, 1), ChartTimeUnit.day, true),
         'Jan 2026',
+      );
+    });
+  });
+
+  group('Without a ChartLocale the digits of long numbers are grouped', () {
+    testWidgets('in data labels, as on the axis the values are read from', (
+      WidgetTester tester,
+    ) async {
+      // Painted texts cannot be read back, so the pictures are compared.
+      Future<List<int>> picture(double top, {String Function(ChartHit mark)? format}) async {
+        final int Function(int x, int y) pixel = await renderPixels(
+          tester,
+          Chart(
+            x: const ChartScale.band(),
+            y: LinearScale(range: FixedRange(0, top)),
+            children: <Widget>[
+              BarSeries(data: ChartData.fromValues(<double>[5000, 6000])),
+              ChartDataLabels(format: format),
+            ],
+          ),
+        );
+        return <int>[
+          for (int y = 0; y < 300; y++)
+            for (int x = 0; x < 400; x++) pixel(x, y),
+        ];
+      }
+
+      String grouped(ChartHit mark) => '${mark.value ~/ 1000},000';
+      String plain(ChartHit mark) => '${mark.value.round()}';
+      expect(await picture(12000), await picture(12000, format: grouped));
+      expect(await picture(9000), await picture(9000, format: plain));
+      expect(await picture(9000), isNot(await picture(9000, format: grouped)));
+    });
+
+    testWidgets('in the legends of a heatmap and a treemap', (WidgetTester tester) async {
+      Future<List<String>> legend(Widget series) async {
+        await tester.pumpWidget(
+          host(
+            Chart(
+              x: const ChartScale.band(),
+              y: const ChartScale.band(),
+              top: const <Widget>[ChartLegend()],
+              children: <Widget>[series],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return _texts(tester);
+      }
+
+      ChartData cells(double most) => ChartData.fromRows(<List<double>>[
+        <double>[0, most / 4],
+        <double>[most / 2, most],
+      ]);
+      expect(
+        await legend(HeatmapSeries(data: cells(20000))),
+        containsAll(<String>['0', '5,000', '10,000', '15,000', '20,000']),
+      );
+      expect(
+        await legend(HeatmapSeries(data: cells(8000))),
+        containsAll(<String>['0', '2000', '4000', '6000', '8000']),
+      );
+      expect(
+        await legend(
+          TreemapSeries(
+            data: ChartData.fromValues(<double>[4000, 20000]),
+            labels: const <String>['North', 'South'],
+          ),
+        ),
+        containsAll(<String>['4,000', '12,000', '20,000']),
       );
     });
   });

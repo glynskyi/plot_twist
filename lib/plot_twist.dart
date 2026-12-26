@@ -33,6 +33,7 @@ export 'src/core/ticks.dart';
 export 'src/data/chart_data.dart';
 export 'src/interaction/pan_zoom_recognizer.dart';
 export 'src/interaction/pointer_hub.dart';
+export 'src/interaction/tap_recognizers.dart';
 export 'src/layers/chart_data_labels.dart';
 export 'src/layers/chart_grid.dart';
 export 'src/layers/chart_legend.dart';

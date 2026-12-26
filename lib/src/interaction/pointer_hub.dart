@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 
+import 'tap_recognizers.dart';
+
 /// The part of a chart a pointer is over.
 enum ChartRegion {
   /// The plot area.
@@ -76,6 +78,12 @@ class ChartPointerHub {
   final List<ChartPointerHandler> _handlers = <ChartPointerHandler>[];
   final Map<RenderBox, Object> _axes = <RenderBox, Object>{};
   final Set<int> _shielded = <int>{};
+  final Set<int> _tapShielded = <int>{};
+
+  /// Which recognizer waits for a double tap of a pointer that is down.
+  @internal
+  final Map<int, ChartDoubleTapGestureRecognizer> doubleTaps =
+      <int, ChartDoubleTapGestureRecognizer>{};
 
   /// Keeps chart behaviors away from [pointer] until it is lifted.
   ///
@@ -83,6 +91,18 @@ class ChartPointerHub {
   /// that handles the gesture itself, such as a draggable handle. See
   /// `ChartGestureShield`.
   void shield(int pointer) => _shielded.add(pointer);
+
+  /// Keeps a tap of [pointer] from a [ChartFreeTapGestureRecognizer], as the
+  /// one of a `ChartCrosshair` is. Drags and other gestures still reach the
+  /// chart.
+  ///
+  /// Call this from a pointer-down handler when the tap has a meaning
+  /// already: it stops a movement, or lands on something that lies over the
+  /// chart.
+  void shieldTap(int pointer) => _tapShielded.add(pointer);
+
+  /// Whether [shieldTap] was called for [pointer], which is still down.
+  bool isTapShielded(int pointer) => _tapShielded.contains(pointer);
 
   /// Called when handlers are added or removed.
   @internal
@@ -131,6 +151,7 @@ class ChartPointerHub {
     final PointerEvent raw = event.event;
     if (raw is PointerUpEvent || raw is PointerCancelEvent || raw is PointerPanZoomEndEvent) {
       _shielded.remove(raw.pointer);
+      _tapShielded.remove(raw.pointer);
     } else if (_shielded.contains(raw.pointer)) {
       return;
     }

@@ -107,6 +107,7 @@ class ChartPanZoom extends StatefulWidget {
 
 class _ChartPanZoomState extends State<ChartPanZoom> with SingleTickerProviderStateMixin {
   late ChartController _controller;
+  late ChartPointerHub _hub;
   ChartPanZoomGestureRecognizer? _recognizer;
   Ticker? _ticker;
   Simulation? _simX;
@@ -124,7 +125,9 @@ class _ChartPanZoomState extends State<ChartPanZoom> with SingleTickerProviderSt
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller = ChartScope.of(context).controller;
+    final ChartScope scope = ChartScope.of(context);
+    _controller = scope.controller;
+    _hub = scope.hub;
   }
 
   @override
@@ -141,6 +144,8 @@ class _ChartPanZoomState extends State<ChartPanZoom> with SingleTickerProviderSt
       event.region == ChartRegion.plot || (widget.axisDrag && event.axisScale != null);
 
   void _handlePointerDown(ChartPointerEvent event) {
+    // A tap that stops the chart does nothing else.
+    if (_ticker?.isActive ?? false) _hub.shieldTap(event.event.pointer);
     _stopFling();
     if (_gestureActive || !_acceptsPointer(event)) return;
     _region = event.region;
@@ -427,10 +432,12 @@ class _ChartPanZoomState extends State<ChartPanZoom> with SingleTickerProviderSt
             },
           ),
       if (widget.doubleTapToReset)
-        DoubleTapGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<DoubleTapGestureRecognizer>(
-              () => DoubleTapGestureRecognizer(debugOwner: this),
-              (DoubleTapGestureRecognizer recognizer) => recognizer.onDoubleTap = _reset,
+        ChartDoubleTapGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<ChartDoubleTapGestureRecognizer>(
+              () => ChartDoubleTapGestureRecognizer(debugOwner: this),
+              (ChartDoubleTapGestureRecognizer recognizer) => recognizer
+                ..hub = _hub
+                ..onDoubleTap = _reset,
             ),
     },
   );

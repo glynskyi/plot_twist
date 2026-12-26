@@ -13,9 +13,9 @@ typedef ChartDateFormatter = String Function(DateTime time, String pattern);
 /// a tooltip, data labels and the entries of a legend.
 ///
 /// plot_twist has no locale data of its own. The default writes numbers with
-/// a decimal point and dates in English, and a `ChartLocale` above the
-/// charts replaces it with the formatters of the app. With the `intl`
-/// package that is two lines:
+/// a decimal point and commas between the thousands, and dates in English. A
+/// `ChartLocale` above the charts replaces it with the formatters of the app.
+/// With the `intl` package that is two lines:
 ///
 /// ```dart
 /// ChartLocale(
@@ -117,11 +117,33 @@ class ChartLocaleData {
   String date(DateTime time, String pattern) =>
       _date?.call(time, pattern) ?? defaultDate(time, pattern);
 
-  /// The default of [number]: digits with a decimal point and no groups.
-  static String defaultNumber(double value, int decimals) {
-    final String text = value.toStringAsFixed(decimals);
+  /// The default of [number]: digits with a decimal point, and from 10,000 on
+  /// with commas between groups of three.
+  ///
+  /// Four digits stay together, so that a year on a scale of numbers is
+  /// "2026". Where they stand beside longer numbers [formatNumber] groups
+  /// them too. `ChartLocaleData.symbols()` writes numbers without groups.
+  static String defaultNumber(double value, int decimals) => _digits(value, decimals, '.', ',', 5);
+
+  // [value] with [decimal] before its decimals, and with [group] between
+  // groups of three digits where it has [from] digits or more before them.
+  static String _digits(double value, int decimals, String decimal, String group, int from) {
+    final String plain = value.abs().toStringAsFixed(decimals);
+    final int point = plain.indexOf('.');
+    String whole = point < 0 ? plain : plain.substring(0, point);
+    // A number too large for digits is written with an exponent, and one that
+    // is not finite as a word: both are left as they are.
+    if (group.isNotEmpty && whole.length >= from && value.isFinite && !whole.contains('e')) {
+      final StringBuffer grouped = StringBuffer();
+      for (int i = 0; i < whole.length; i++) {
+        if (i > 0 && (whole.length - i) % 3 == 0) grouped.write(group);
+        grouped.write(whole[i]);
+      }
+      whole = grouped.toString();
+    }
     // A value that rounds to zero has no sign.
-    return text.startsWith('-') && double.parse(text) == 0 ? text.substring(1) : text;
+    final String sign = value < 0 && double.parse(plain) != 0 ? '-' : '';
+    return point < 0 ? '$sign$whole' : '$sign$whole$decimal${plain.substring(point + 1)}';
   }
 
   /// The default of [date]: English, with a 24-hour clock.
@@ -160,7 +182,8 @@ class ChartLocaleData {
 
   /// How many decimals tell values a [step] apart: 2.5 needs one and 0.25
   /// two. Without a [step] it goes by the size of [value]: none for a whole
-  /// number, and otherwise more the smaller the value is.
+  /// number, and otherwise more the smaller the value is, so that 0.0004 is
+  /// not written as zero.
   static int decimalsFor(double value, {double? step}) {
     int decimals = 0;
     if (step != null && step > 0) {
@@ -173,18 +196,31 @@ class ChartLocaleData {
     } else {
       final double abs = value.abs();
       if (abs != abs.roundToDouble()) decimals = abs < 1 ? 3 : (abs < 100 ? 2 : 1);
+      // Two digits of a small value. What is smaller still is more likely the
+      // error of a calculation than a value.
+      if (decimals == 3 && abs >= 1e-9) {
+        decimals = math.max(3, 1 - (math.log(abs) / math.ln10).floor());
+      }
     }
     return decimals;
   }
 
   /// Writes [value] with the decimals [decimalsFor] gives it, or with
   /// [decimals] of your own. A value that is not finite gives an empty text.
-  String formatNumber(double value, {double? step, int? decimals}) {
+  ///
+  /// [among] is the largest of the numbers that are read together with
+  /// [value]: the end of an axis for its labels. From 10,000 on the default
+  /// groups the digits of all of them, so "5,000" stands beside "10,000".
+  String formatNumber(double value, {double? step, int? decimals, double? among}) {
     if (!value.isFinite) return '';
     final int digits = decimals ?? decimalsFor(value, step: step);
     // A value that rounds to zero is written as zero, not as "-0".
     final double shown = value.abs() < 0.5 / math.pow(10, digits) ? 0 : value;
-    return number(shown, digits);
+    final bool long = among != null && among.abs() >= 10000;
+    // The formatter of an app has rules of its own.
+    return long && _number == null && runtimeType == ChartLocaleData
+        ? _digits(shown, digits, '.', ',', 4)
+        : number(shown, digits);
   }
 
   @override
@@ -215,23 +251,8 @@ class _SymbolsLocale extends ChartLocaleData {
   final bool dayFirst;
 
   @override
-  String number(double value, int decimals) {
-    final String plain = value.abs().toStringAsFixed(decimals);
-    final int point = plain.indexOf('.');
-    String whole = point < 0 ? plain : plain.substring(0, point);
-    // A number too large for digits is written with an exponent: left as it is.
-    if (group.isNotEmpty && !whole.contains('e')) {
-      final StringBuffer grouped = StringBuffer();
-      for (int i = 0; i < whole.length; i++) {
-        if (i > 0 && (whole.length - i) % 3 == 0) grouped.write(group);
-        grouped.write(whole[i]);
-      }
-      whole = grouped.toString();
-    }
-    // A value that rounds to zero has no sign.
-    final String sign = value < 0 && double.parse(plain) != 0 ? '-' : '';
-    return point < 0 ? '$sign$whole' : '$sign$whole$decimal${plain.substring(point + 1)}';
-  }
+  String number(double value, int decimals) =>
+      ChartLocaleData._digits(value, decimals, decimal, group, 4);
 
   @override
   String date(DateTime time, String pattern) => ChartLocaleData._write(

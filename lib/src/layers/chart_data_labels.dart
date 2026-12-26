@@ -357,6 +357,15 @@ class _DataLabelsPainter extends ChartPainter {
   // Whether a label inside a bar picks its colour by the colour of the bar.
   final bool contrast;
 
+  // The value of [mark], written as the axis it is read from writes numbers.
+  String _number(ChartHit mark, ChartView view) {
+    final ChartScaleView? scale = view.scales[mark.valueScale];
+    return locale.formatNumber(
+      mark.value,
+      among: scale == null ? null : math.max(scale.min.abs(), scale.max.abs()),
+    );
+  }
+
   @override
   void paint(ChartPaintContext context) {
     final ChartView view = context.view;
@@ -377,7 +386,7 @@ class _DataLabelsPainter extends ChartPainter {
     final List<Rect> drawn = <Rect>[];
     final List<(ChartHit, String)> labels = <(ChartHit, String)>[];
     for (final ChartHit mark in marks) {
-      final String? text = format == null ? locale.formatNumber(mark.value) : format!(mark);
+      final String? text = format == null ? _number(mark, view) : format!(mark);
       if (text != null && text.isNotEmpty) labels.add((mark, text));
     }
     // The labels beside the circle come first: they are placed together, and

@@ -110,6 +110,32 @@ void main() {
     expect(find.text(r'$15m'), findsWidgets);
   });
 
+  testWidgets('a tooltip says where the value of a series without a point there is from', (
+    WidgetTester tester,
+  ) async {
+    final ChartController controller = ChartController();
+    addTearDown(controller.dispose);
+    await pumpChart(
+      tester,
+      '{"x": {"type": "time"}, "series": ['
+      '{"type": "line", "name": "A", "data": [["2026-01-01", 1], ["2026-01-02", 2]]}, '
+      '{"type": "line", "name": "B", "data": '
+      '[["2026-01-01", 5], ["2026-01-02", 6], ["2026-01-03", 7], ["2026-01-04", 12500]]}]}',
+      controller: controller,
+    );
+    final Offset plot = tester.getTopLeft(find.byType(ChartGrid));
+    final ChartView view = controller.view!;
+    await tester.tapAt(plot + Offset(view.size.width - 4, view.size.height / 2));
+    await tester.pump();
+    final Iterable<String?> texts = tester
+        .widgetList<Text>(
+          find.descendant(of: find.byType(ChartTooltip), matching: find.byType(Text)),
+        )
+        .map((Text text) => text.data);
+    // The title is the place of the closest point; the series keep their order.
+    expect(texts, <String>['2026-01-04', 'A: ', '2 (2026-01-02)', 'B: ', '12,500']);
+  });
+
   testWidgets('stacked bars that lie: values along x, the first category on top', (
     WidgetTester tester,
   ) async {

@@ -35,7 +35,7 @@ and Linux with Flutter 3.41+ and Dart 3.11+.
 
 ```yaml
 dependencies:
-  plot_twist: ^1.0.0
+  plot_twist: ^1.1.0
 ```
 
 Paste this [complete example](https://github.com/glynskyi/plot_twist/blob/main/example/quick_start.dart) into `lib/main.dart`
@@ -81,18 +81,21 @@ Widget priceChart(ChartData prices) => Chart(
 );
 ```
 
-Pinch or scroll to zoom, drag to pan and double-tap to reset. To read a
-price, hover with a mouse or press and hold on a touch screen. With
-`ChartCrosshair(tap: true)` a tap shows it too. The Y axis fits the visible
-prices. For irregular intervals, use `ChartData.fromXY` with each timestamp
-converted to milliseconds by `DateTime.chartValue`. In a `ListView`, give the
-chart a height with `SizedBox`.
+Pinch or scroll to zoom, drag to pan and double-tap to reset. Tap a price or
+hover over it with a mouse, and the tooltip shows its date and value. The Y
+axis fits the visible prices. For irregular intervals, use `ChartData.fromXY`
+with each timestamp converted to milliseconds by `DateTime.chartValue`. In a
+`ListView`, give the chart a height with `SizedBox`.
+
+A tap that something else handles stays with it: a button on a marker, or a
+card around the chart that opens when it is tapped. There, or to pin a value
+with a mouse click, use `ChartCrosshair(tap: true)`.
 
 A pan stops with half of the plot still filled, and zooming out stops at ten
 times the data. Set `limits` on a scale to change that: `ChartLimits.data()`
 keeps the window inside the data, and `ChartLimits()` lets it go anywhere.
 
-**Upgrading from 0.7.0?** Change the dependency to `^1.0.0`. Your existing
+**Upgrading from 0.7.0?** Change the dependency to `^1.1.0`. Your existing
 Dart code works as is. The public API in `package:plot_twist/plot_twist.dart`
 follows [semantic versioning](https://dart.dev/tools/pub/versioning).
 See the [changelog](https://pub.dev/packages/plot_twist/changelog) for earlier releases.
@@ -345,9 +348,35 @@ Chart(
 )
 ```
 
+Put series side by side in a `BarGroup`. It shares the width of each row out
+and gives the place of a hidden series to the others:
+
+```dart
+Chart(
+  x: const BandScale(labels: <String>['Q1', 'Q2', 'Q3', 'Q4']),
+  y: const LinearScale(range: FitDataRange(includeZero: true, padding: 0.1)),
+  left: const <Widget>[ChartAxis()],
+  bottom: const <Widget>[ChartAxis()],
+  children: <Widget>[
+    BarGroup(
+      children: <Widget>[
+        BarSeries(data: online, label: 'Online'),
+        BarSeries(data: retail, label: 'Retail'),
+      ],
+    ),
+    const ChartCrosshair(),
+    const ChartTooltip(), // Q2, and the value of each series
+  ],
+)
+```
+
 - A series without a `color` takes the next colour of the theme's palette.
 - `ChartData.stacked` returns a store per layer with its top and its base.
   A `LineSeries` takes the same `baseColumn`, which makes a stacked area.
+- For stacks beside each other, put the layers of each stack in a
+  `ChartStack` and the stacks in a `BarGroup`.
+- The tooltip begins with the date or the category. `ChartTooltip(title:)`
+  writes a line of your own.
 - The tooltip shows the size of each layer. In a `builder` of your own that
   is `hit.value - hit.base!`, because `hit.value` is the running total.
 - `ChartLegend` lists the series that have a `label`. It reports taps and
@@ -855,6 +884,10 @@ understands once `initializeDateFormatting` has loaded the language. Without
 the `intl` package, `ChartLocaleData.symbols` sets the separators and the
 names of the months and weekdays. A `format` given to an axis or a series
 still wins.
+
+Without a `ChartLocale`, dates are in English and numbers have commas from
+10,000 on: `2026` stays as it is, and `12500` is written `12,500`.
+`ChartLocaleData.symbols()` writes numbers without separators.
 
 Under a right-to-left `Directionality`, as in an app in Arabic or Hebrew, a
 `Chart` mirrors: horizontal scales run from the right, the docks on the left

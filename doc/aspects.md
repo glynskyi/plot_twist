@@ -189,8 +189,9 @@ can leave the chart.
 **In plot_twist.** `ChartTooltip(builder: (context, hits) => …)` returns a
 widget. `interactive: true` lets it receive pointer events. `overlay: true`
 shows it in the app's `Overlay`, where it is never clipped by the chart and
-still tracks its anchor in the same frame. `ChartCrosshair(tap: true)` pins
-the focus on tap.
+still tracks its anchor in the same frame. A tap pins the focus.
+`ChartCrosshair(tap: true)` also takes the click of a mouse and a tap that a
+widget around the chart would handle.
 
 **Demo.** A card with an avatar, a small chart and a button that opens a
 snackbar, plus a switch for overlay mode.

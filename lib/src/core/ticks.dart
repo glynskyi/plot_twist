@@ -82,8 +82,10 @@ class ChartTickContext {
   final ChartLocaleData locale;
 
   /// The default label of a tick at [value]: written by [locale], with the
-  /// decimals that tell ticks a [step] apart.
-  String formatNumber(double value, {double? step}) => locale.formatNumber(value, step: step);
+  /// decimals that tell ticks a [step] apart. All labels of an axis that
+  /// reaches 10,000 have their thousands apart.
+  String formatNumber(double value, {double? step}) =>
+      locale.formatNumber(value, step: step, among: math.max(min.abs(), max.abs()));
 
   /// A sensible number of ticks for [spacing] logical pixels between ticks.
   int targetCount(double? spacing) {
@@ -159,8 +161,9 @@ abstract class ChartTicks {
 
   /// Formats [value] with just enough decimals to distinguish steps of [step].
   ///
-  /// This is the default writing, with a decimal point. A label that should
-  /// follow the `ChartLocale` of the app is written by
+  /// This is the default writing, with a decimal point and, from 10,000 on,
+  /// commas between the thousands. A label that should follow the
+  /// `ChartLocale` of the app is written by
   /// `ChartLocaleData.formatNumber`, or in a tick provider by
   /// [ChartTickContext.formatNumber].
   static String formatNumber(double value, {double? step}) =>

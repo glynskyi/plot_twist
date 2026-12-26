@@ -355,7 +355,11 @@ class HeatmapSeriesPainter extends ChartSeriesPainter {
     final int parts = bands ?? _legendCount - 1;
     if (!(high > low)) {
       return <ChartSeriesEntry>[
-        ChartSeriesEntry(index: 0, color: _shades[_shadeOf(low, low, high)], label: _write(low, 0)),
+        ChartSeriesEntry(
+          index: 0,
+          color: _shades[_shadeOf(low, low, high)],
+          label: _write(low, 0, high),
+        ),
       ];
     }
     final double width = (high - low) / parts;
@@ -371,26 +375,28 @@ class HeatmapSeriesPainter extends ChartSeriesPainter {
     final int decimals = whole || width >= 5
         ? 0
         : (1 - (math.log(width) / math.ln10).floor()).clamp(1, 6);
+    final double most = math.max(low.abs(), high.abs());
     return <ChartSeriesEntry>[
       if (bands != null)
         for (int k = 0; k < bands; k++)
           ChartSeriesEntry(
             index: k,
             color: _shades[k],
-            label: '${_write(edge(k), decimals)} – ${_write(edge(k + 1), decimals)}',
+            label: '${_write(edge(k), decimals, most)} – ${_write(edge(k + 1), decimals, most)}',
           )
       else
         for (int k = 0; k <= parts; k++)
           ChartSeriesEntry(
             index: k,
             color: _shades[_shadeOf(edge(k), low, high)],
-            label: _write(edge(k), decimals),
+            label: _write(edge(k), decimals, most),
           ),
     ];
   }
 
-  String _write(double value, int decimals) =>
-      format?.call(value) ?? locale.number(value, decimals);
+  // A value of the legend, whose largest value is [most].
+  String _write(double value, int decimals, double most) =>
+      format?.call(value) ?? locale.formatNumber(value, decimals: decimals, among: most);
 
   @override
   bool shouldRepaint(HeatmapSeriesPainter oldDelegate) =>

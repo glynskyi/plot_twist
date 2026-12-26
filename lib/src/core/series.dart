@@ -123,6 +123,16 @@ class ChartHit {
   /// horizontal bar.
   double get argument => valueAxis == Axis.vertical ? x : y;
 
+  /// Id of the scale the [value] is on, or null when it is on none: the
+  /// value of a cell of a heatmap is a number of its own. Null also for a
+  /// hit without a [series].
+  Object? get valueScale =>
+      _value != null ? null : (valueAxis == Axis.vertical ? series?.yScale : series?.xScale);
+
+  /// Id of the scale the [argument] is on, or null for a hit without a
+  /// [series].
+  Object? get argumentScale => valueAxis == Axis.vertical ? series?.xScale : series?.yScale;
+
   /// A copy of this hit attributed to [series].
   ChartHit withSeries(ChartSeries series) => ChartHit(
     x: x,

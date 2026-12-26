@@ -1,6 +1,6 @@
 # Coming from fl_chart
 
-Use `plot_twist: ^1.0.0` with Flutter 3.41 or later. The [quick start](../README.md#quick-start)
+Use `plot_twist: ^1.1.0` with Flutter 3.41 or later. The [quick start](../README.md#quick-start)
 shows a complete app using only Flutter widgets and plot_twist.
 
 This page maps the concepts of fl_chart onto plot_twist and shows three
@@ -39,7 +39,7 @@ compiled and run by `test/guides_test.dart`.
 
 ### Charts and data
 
-| fl_chart 1.3.1 | plot_twist 1.0.0 | Notes |
+| fl_chart 1.3.1 | plot_twist 1.1.0 | Notes |
 |---|---|---|
 | `LineChart`, `BarChart`, `ScatterChart`, `CandlestickChart` | `Chart` with `LineSeries`, `BarSeries`, `ScatterSeries` or `CandlestickSeries` children | Series of different kinds can share one chart. |
 | `LineChartData`, `BarChartData`, `ScatterChartData`, `CandlestickChartData` | the arguments of `Chart`: scales, side slots and children | |
@@ -62,7 +62,7 @@ compiled and run by `test/guides_test.dart`.
 
 ### Scales and ranges
 
-| fl_chart 1.3.1 | plot_twist 1.0.0 | Notes |
+| fl_chart 1.3.1 | plot_twist 1.1.0 | Notes |
 |---|---|---|
 | `minX`, `maxX`, `minY`, `maxY` | the scale's `range`: `.fixed(min, max)`, `.fit()`, `.fitVisible()` or `.follow(span:)` | `.fitVisible()` fits Y to the data inside the visible X window. |
 | x values in `millisecondsSinceEpoch` | `ChartScale.time()` and `DateTime.chartValue` | Ticks follow the calendar and change unit with the zoom. |
@@ -72,7 +72,7 @@ compiled and run by `test/guides_test.dart`.
 
 ### Series styling
 
-| fl_chart 1.3.1 | plot_twist 1.0.0 |
+| fl_chart 1.3.1 | plot_twist 1.1.0 |
 |---|---|
 | `LineChartBarData.color`, `barWidth` | `LineSeries.color`, `width` |
 | `isCurved` | `curve: LineCurve.smooth` (monotone: it never overshoots the data) |
@@ -87,12 +87,12 @@ compiled and run by `test/guides_test.dart`.
 | `BarChartRodData.width`, `borderRadius` | `widthFactor` (a fraction of `step`), `cornerRadius` |
 | `rodStackItems` (`BarChartRodStackItem`) | `ChartData.stacked(layers)` and `BarSeries(baseColumn: 1)` |
 | `BarChartRodData.label` (`BarChartRodLabel`), `BarChartRodStackItem.label` | a `ChartDataLabels` layer: `format`, `position` (outside, inside or centred) |
-| several rods per `BarChartGroupData`, `barsSpace` | one `BarSeries` per series, with the same `step` and a different `offset` |
+| several rods per `BarChartGroupData`, `barsSpace` | a `BarGroup` with one `BarSeries` per series; `gap` is the room between two bars |
 | a colour per rod | `BarSeries.colorOf: (index, x, y) => …` |
 
 ### Titles, grid and decorations
 
-| fl_chart 1.3.1 | plot_twist 1.0.0 | Notes |
+| fl_chart 1.3.1 | plot_twist 1.1.0 | Notes |
 |---|---|---|
 | `FlTitlesData`, `AxisTitles`, `SideTitles` | a `ChartAxis` in `left`, `top`, `right` or `bottom` | Only the sides you fill have an axis. |
 | `SideTitles.getTitlesWidget` and `SideTitleWidget` | `ChartAxis(labelBuilder: (context, tick) => …)`, or `format: (tick) => …` for text | The axis places each label. Labels are built when their tick appears, not on every frame of a pan. |
@@ -110,9 +110,9 @@ compiled and run by `test/guides_test.dart`.
 
 ### Touch and tooltips
 
-| fl_chart 1.3.1 | plot_twist 1.0.0 | Notes |
+| fl_chart 1.3.1 | plot_twist 1.1.0 | Notes |
 |---|---|---|
-| `LineTouchData`, `BarTouchData`, … with `handleBuiltInTouches` | `ChartCrosshair` and `ChartTooltip` children | Leave them out for a chart without touch handling. |
+| `LineTouchData`, `BarTouchData`, … with `handleBuiltInTouches` | `ChartCrosshair` and `ChartTooltip` children | A tap, a long press or a hovering mouse shows the values. Leave them out for a chart without touch handling. |
 | `touchTooltipData`, `getTooltipItems`, `LineTooltipItem`, `getTooltipColor` | `ChartTooltip(builder: (context, hits) => …)` | The builder returns any widget. `interactive: true` lets buttons inside it work; `overlay: true` lets it leave the chart. |
 | `getTouchedSpotIndicator` (`TouchedSpotIndicatorData`) | `ChartCrosshair(vertical:, horizontal:, showPoints:, color:, width:, dash:, pointRadius:)` | |
 | `ScatterTouchData` (the spot under the pointer) | `ChartCrosshair(mode: ChartHitMode.nearest, snapDistance: …)` | The focus snaps to the nearest point in both dimensions, and the tooltip shows that point alone. |
@@ -121,7 +121,7 @@ compiled and run by `test/guides_test.dart`.
 
 ### Zoom and pan
 
-| fl_chart 1.3.1 | plot_twist 1.0.0 | Notes |
+| fl_chart 1.3.1 | plot_twist 1.1.0 | Notes |
 |---|---|---|
 | `FlTransformationConfig` | a `ChartPanZoom` child | |
 | `scaleAxis` (`FlScaleAxis.horizontal`, `vertical`, `free`, `none`) | `ChartPanZoom(panX:, panY:, zoomX:, zoomY:)` | |
@@ -199,8 +199,9 @@ Widget lineWithTooltip(ChartData readings) {
   chart has axes only where you put a `ChartAxis`.
 - The tooltip builder returns a widget, so it can hold icons, images or
   buttons. `ChartTooltip(interactive: true)` lets those buttons receive taps.
-- `ChartCrosshair` sets the focus on hover and on a long press. Add
-  `tap: true` to pin it with a tap.
+- `ChartCrosshair` sets the focus on hover, on a tap and on a long press. A
+  tap that a widget in or around the chart handles stays with that widget;
+  `tap: true` takes every tap, also the click of a mouse.
 
 ## Example 2: bars and a line on two Y axes
 

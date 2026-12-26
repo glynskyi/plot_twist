@@ -403,6 +403,7 @@ class _TipBox extends StatelessWidget {
           style: theme.tooltipTextStyle,
           // In a plot lower than the lines of the tooltip, the last of them are cut off.
           child: SingleChildScrollView(
+            primary: false,
             physics: const NeverScrollableScrollPhysics(),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -715,10 +716,19 @@ class _Builder {
 
   Widget _cartesianTip(BuildContext context, List<ChartHit> hits) {
     final List<_TipRow> rows = <_TipRow>[];
+    // The place of the point closest to the pointer, and below it a row for
+    // each series in the order of the description.
     String? title;
+    final Map<int, ChartHit> bySeries = <int, ChartHit>{};
     for (final ChartHit hit in hits) {
       final Object? id = hit.series?.id;
       if (id is! int || id < 0 || id >= series.length) continue;
+      if (series[id].type != SpecSeriesType.scatter) title ??= _positionText(hit.argument);
+      bySeries[id] ??= hit;
+    }
+    for (int id = 0; id < series.length; id++) {
+      final ChartHit? hit = bySeries[id];
+      if (hit == null) continue;
       final SpecSeries s = series[id];
       final SpecAxis axis = s.onY2 ? chart.y2 ?? chart.y : chart.y;
       String text(double value) => axis.decorate(number(value));
@@ -726,7 +736,7 @@ class _Builder {
       final Object? datum = hit.datum;
       final int? row = hit.index;
       final ChartData? data = plan.data[id];
-      final String value;
+      String value;
       if (datum is ChartCandle) {
         value =
             'O ${text(datum.open)}  H ${text(datum.high)}  L ${text(datum.low)}  '
@@ -738,7 +748,11 @@ class _Builder {
       } else {
         value = text(_own(id, hit));
       }
-      if (s.type != SpecSeriesType.scatter) title ??= _positionText(hit.argument);
+      if (s.type != SpecSeriesType.scatter) {
+        // A series without a point at that place shows its closest one.
+        final String place = _positionText(hit.argument);
+        if (place != title) value = '$value ($place)';
+      }
       rows.add((color: color, label: s.name, value: value));
     }
     return rows.isEmpty ? const SizedBox.shrink() : _TipBox(title: title, rows: rows);

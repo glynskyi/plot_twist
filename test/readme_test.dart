@@ -197,6 +197,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('quick start: a tap shows the date and the value of a price', (
+    WidgetTester tester,
+  ) async {
+    quick_start.main();
+    await tester.pumpAndSettle();
+    final ChartController chart = ChartScope.of(tester.element(find.byType(ChartGrid))).controller;
+    final Offset plot = tester.getTopLeft(find.byType(ChartGrid));
+    final double x = chart.view!.x.toPixel(DateTime.utc(2026, 1, 4).chartValue);
+    await tester.tapAt(plot + Offset(x, 40));
+    await tester.pump();
+    expect(
+      tester
+          .widgetList<Text>(
+            find.descendant(of: find.byType(ChartTooltip), matching: find.byType(Text)),
+          )
+          .map((Text text) => text.data),
+      <String>['Jan 4, 2026', 'Price: ', '48'],
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+  });
+
   testWidgets('the crossing dot stays on the Y axis while the chart scrolls', (
     WidgetTester tester,
   ) async {
@@ -317,6 +338,43 @@ void main() {
     expect(last.datum, const ChartCandle(open: 135, high: 136, low: 134, close: 134.5));
     expect(chart.hitsAt(candles.x(29)).single.y, 135);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bars: side by side in a group', (WidgetTester tester) async {
+    final ChartData online = ChartData.fromValues(<double>[30, 45, 40, 60]);
+    final ChartData retail = ChartData.fromValues(<double>[50, 40, 55, 45]);
+    await tester.pumpWidget(
+      host(
+        Chart(
+          x: const BandScale(labels: <String>['Q1', 'Q2', 'Q3', 'Q4']),
+          y: const LinearScale(range: FitDataRange(includeZero: true, padding: 0.1)),
+          left: const <Widget>[ChartAxis()],
+          bottom: const <Widget>[ChartAxis()],
+          children: <Widget>[
+            BarGroup(
+              children: <Widget>[
+                BarSeries(data: online, label: 'Online'),
+                BarSeries(data: retail, label: 'Retail'),
+              ],
+            ),
+            const ChartCrosshair(),
+            const ChartTooltip(), // Q2, and the value of each series
+          ],
+        ),
+      ),
+    );
+    final ChartController chart = ChartScope.of(tester.element(find.byType(BarGroup))).controller;
+    final Offset plot = tester.getTopLeft(find.byType(BarGroup));
+    await tester.tapAt(plot + Offset(chart.view!.x.toPixel(1.2), 100));
+    await tester.pump();
+    expect(
+      tester
+          .widgetList<Text>(
+            find.descendant(of: find.byType(ChartTooltip), matching: find.byType(Text)),
+          )
+          .map((Text text) => text.data),
+      <String>['Q2', 'Online: ', '45', 'Retail: ', '40'],
+    );
   });
 
   testWidgets('bars: lying, stacked, labelled, with a legend', (WidgetTester tester) async {
@@ -1193,7 +1251,7 @@ void main() {
       r'```dart\n(.*?)```',
       dotAll: true,
     ).allMatches(File('README.md').readAsStringSync());
-    expect(samples.length, 20);
+    expect(samples.length, 21);
     final String source = File('example/quick_start.dart').readAsStringSync().trim();
     expect(samples.first[1]!.trim(), source);
     expect(File('example/example.md').readAsStringSync(), contains('```dart\n$source\n```'));
