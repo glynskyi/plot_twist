@@ -170,6 +170,33 @@ void main() {
     expect(all<ChartDataLabels>(tester)[2].format!(mark), '3');
   });
 
+  testWidgets('only series of the same type and axis share a stack and its rows', (
+    WidgetTester tester,
+  ) async {
+    await pumpChart(tester, '''
+      {"stacked": true, "series": [
+        {"type": "bar", "axis": "y2", "data": [[1, 50]]},
+        {"type": "bar", "data": [[2, 4], [1, 3]]},
+        {"type": "area", "data": [[3, 10]]},
+        {"type": "bar", "data": [[2, 5]]},
+        {"type": "area", "data": [[3, 6]]}
+      ]}
+    ''');
+    final List<BarSeries> bars = all<BarSeries>(tester);
+    expect(bars.map((BarSeries b) => b.offset), <double>[-0.2, 0.2, 0.2]);
+    expect(bars[0].baseColumn, isNull);
+    expect(bars[0].data.length, 1);
+    expect(bars[2].data.length, 2);
+    expect(bars[2].data.value(0), 3);
+    expect(bars[2].data.value(1), 9);
+    expect(bars[2].data.value(1, 1), 4);
+    final LineSeries top = all<LineSeries>(tester).last;
+    expect(top.data.length, 1);
+    expect(top.data.x(0), 3);
+    expect(top.data.value(0), 16);
+    expect(top.data.value(0, 1), 10);
+  });
+
   testWidgets('a second value axis, and a bar from a low to a high value', (
     WidgetTester tester,
   ) async {

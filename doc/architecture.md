@@ -337,5 +337,8 @@ lib/src/behaviors/       pan and zoom, crosshair, tooltip, loader, animated data
 lib/src/spec/            charts from JSON: the format's tables, its schema, the parser and JsonChart  (public API only)
 ```
 
-The package is about 25,100 lines of Dart and has no dependencies besides
-Flutter.
+The package depends on Flutter and [ktx](https://pub.dev/packages/ktx).
+Only `lib/src/spec` imports ktx. `ChartSpec` groups series by type and value
+axis once, so `JsonChart` draws the same stacks the parser aligned. A stable
+sort keeps points at the same x and bars in the same timeline lane in their
+original order.

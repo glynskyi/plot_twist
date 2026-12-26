@@ -1,3 +1,11 @@
+## 1.1.1
+
+- `ChartSpec` now uses [ktx](https://pub.dev/packages/ktx) to group series
+  into stacks and sort rows. `JsonChart` reuses those groups. Rows already
+  in x order keep their value columns without an extra copy.
+- Flutter and Dart requirements, the public API and the JSON format are
+  unchanged. Pub installs `ktx` automatically.
+
 ## 1.1.0
 
 The first chart needs less code: a tap shows a value, the tooltip says where

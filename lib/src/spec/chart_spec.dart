@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
+import 'package:ktx/collections.dart';
 
 import '../series/candlestick_series.dart' show CandleStyle;
 import '../series/line_series.dart' show LineCurve;
@@ -446,14 +447,10 @@ class _Obj {
   }
 }
 
-/// The first item of [list] that is not null. Not `firstWhere`, whose
-/// `orElse` cannot return null for a list built in Dart as `<double>[...]`.
-Object? _firstPresent(List<Object?> list) {
-  for (final Object? item in list) {
-    if (item != null) return item;
-  }
-  return null;
-}
+// Sort indices once for all columns. The stable sort keeps rows at the
+// same position in the order they were written.
+List<int> _rowOrder(List<num> positions) =>
+    positions.asMap().keys.sortedWith((int a, int b) => positions[a].compareTo(positions[b]));
 
 String _plain(double value) => value == value.roundToDouble() ? '${value.round()}' : '$value';
 
@@ -762,7 +759,7 @@ class _Parser {
   void _tiles(_Raw raw, List<Object?> data) {
     final String path = raw.obj.at('data');
     final String shape = _rowShapes[raw.type]!;
-    final Object? first = _firstPresent(data);
+    final Object? first = data.nonNulls.firstOrNull;
     final List<double> values = <double>[];
     raw
       ..columns = <List<double>>[values]
@@ -849,7 +846,7 @@ class _Parser {
     final String path = raw.obj.at('data');
     final String shape = _rowShapes[raw.type]!;
     raw.columns = <List<double>>[<double>[], <double>[]];
-    final Object? first = _firstPresent(data);
+    final Object? first = data.nonNulls.firstOrNull;
     if (first is! List<Object?>) {
       if (data.isNotEmpty) fail(path, 'expected ${_dataHint(raw.type)}');
       return;
@@ -900,7 +897,7 @@ class _Parser {
   void _rows(_Raw raw, List<Object?> data) {
     final String path = raw.obj.at('data');
     final SpecSeriesType type = raw.type;
-    final Object? first = _firstPresent(data);
+    final Object? first = data.nonNulls.firstOrNull;
     final bool needsRows = type == SpecSeriesType.candlestick || type == SpecSeriesType.calendar;
     if (first is! List<Object?>) {
       if (needsRows && data.isNotEmpty) {
@@ -1090,7 +1087,7 @@ class _Parser {
     } else if (kind == SpecKind.treemap) {
       _treemap(raws.first, given);
     }
-    if (stacked) _alignStacks(raws);
+    final List<List<int>> stacks = stacked ? _alignStacks(raws) : const <List<int>>[];
 
     final bool heatmap = kind == SpecKind.heatmap;
     final SpecAxis x;
@@ -1167,6 +1164,7 @@ class _Parser {
       grid: root.boolean('grid') ?? true,
       horizontal: horizontal,
       stacked: stacked,
+      stacks: stacks,
       animate: root.boolean('animate') ?? true,
       colors: root.colors('colors'),
     );
@@ -1363,19 +1361,11 @@ class _Parser {
       if (raw.failed) continue;
       // The rows in the order of their lanes, and in the order they were
       // written within a lane: the later on top.
-      final List<int> order = List<int>.generate(rows.length, (int i) => i)
-        ..sort((int a, int b) {
-          final int byLane = rows[a].compareTo(rows[b]);
-          return byLane != 0 ? byLane : a.compareTo(b);
-        });
-      final List<String?>? texts = raw.texts;
+      final List<int> order = _rowOrder(rows);
       raw
         ..xs = <double>[for (final int i in order) rows[i].toDouble()]
-        ..columns = <List<double>>[
-          <double>[for (final int i in order) ends[i]],
-          <double>[for (final int i in order) starts[i]],
-        ]
-        ..texts = texts == null ? null : <String?>[for (final int i in order) texts[i]];
+        ..columns = <List<double>>[ends.slice(order), starts.slice(order)]
+        ..texts = raw.texts?.slice(order);
     }
     return (along, lanes);
   }
@@ -1399,24 +1389,26 @@ class _Parser {
 
   // Stacked series stand on each other row by row, so the series of a stack
   // get the same rows: a position one of them lacks becomes a gap.
-  void _alignStacks(List<_Raw> raws) {
-    final Map<(SpecSeriesType, bool), List<_Raw>> stacks = <(SpecSeriesType, bool), List<_Raw>>{};
+  List<List<int>> _alignStacks(List<_Raw> raws) {
+    const Set<SpecSeriesType> stackable = <SpecSeriesType>{
+      SpecSeriesType.bar,
+      SpecSeriesType.area,
+      SpecSeriesType.rose,
+    };
+    final List<_Raw> layers = <_Raw>[];
     for (final _Raw raw in raws) {
-      if (raw.failed) continue;
-      const Set<SpecSeriesType> stackable = <SpecSeriesType>{
-        SpecSeriesType.bar,
-        SpecSeriesType.area,
-        SpecSeriesType.rose,
-      };
-      if (!stackable.contains(raw.type)) continue;
+      if (raw.failed || !stackable.contains(raw.type)) continue;
       if (raw.isRange) {
         fail(raw.obj.at('data'), 'a stacked series has one value for each position, not a range');
         continue;
       }
-      stacks.putIfAbsent((raw.type, raw.onY2), () => <_Raw>[]).add(raw);
+      layers.add(raw);
     }
-    for (final List<_Raw> stack in stacks.values) {
+    final List<List<int>> stacks = <List<int>>[];
+    final Iterable<List<_Raw>> groups = layers.groupBy((_Raw s) => (s.type, s.onY2)).values;
+    for (final List<_Raw> stack in groups) {
       if (stack.length < 2) continue;
+      stacks.add(<int>[for (final _Raw raw in stack) raw.index]);
       final List<double> all = <double>{for (final _Raw raw in stack) ...raw.xs}.toList()..sort();
       for (final _Raw raw in stack) {
         if (listEquals(raw.xs, all)) continue;
@@ -1430,6 +1422,7 @@ class _Parser {
           ];
       }
     }
+    return stacks;
   }
 
   List<SpecLine> _lines(_Obj root, _Positions positions, {required bool hasY2}) {
@@ -1707,12 +1700,14 @@ class _Positions {
       return;
     }
     final List<double> xs = <double>[];
+    bool sorted = true;
     for (final (int i, Object x) in rawXs.indexed) {
       final double? value = position(x, '$path[$i][0]');
       if (value == null) {
         raw.failed = true;
         return;
       }
+      if (xs.isNotEmpty && value < xs.last) sorted = false;
       xs.add(value);
     }
     if (type == SpecAxisType.category) {
@@ -1724,23 +1719,16 @@ class _Positions {
         return;
       }
     }
-    // Rows in the order of x, which is what the series are fastest with.
-    final List<int> order = List<int>.generate(xs.length, (int i) => i);
-    bool sorted = true;
-    for (int i = 1; i < xs.length && sorted; i++) {
-      sorted = xs[i] >= xs[i - 1];
+    // Keep the original value columns when rows already run in x order.
+    if (sorted) {
+      raw.xs = xs;
+      return;
     }
-    if (!sorted) {
-      order.sort((int a, int b) {
-        final int byX = xs[a].compareTo(xs[b]);
-        return byX != 0 ? byX : a.compareTo(b);
-      });
-    }
+    final List<int> order = _rowOrder(xs);
     raw
-      ..xs = <double>[for (final int i in order) xs[i]]
+      ..xs = xs.slice(order)
       ..columns = <List<double>>[
-        for (final List<double> column in raw.columns)
-          <double>[for (final int i in order) column[i]],
+        for (final List<double> column in raw.columns) column.slice(order),
       ];
   }
 
