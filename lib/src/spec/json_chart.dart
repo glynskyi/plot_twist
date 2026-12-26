@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import 'package:ktx/collections.dart';
 
 import '../../plot_twist.dart';
 import 'chart_spec.dart' show specChartOf;
@@ -230,56 +231,33 @@ class _Plan {
 
   void _columns() {
     final List<SpecSeries> series = chart.series;
-    // Series that stand on each other: bars with bars, areas with areas, each
-    // on its own value axis.
-    final Map<(SpecSeriesType, bool), List<int>> stacks = <(SpecSeriesType, bool), List<int>>{};
-    if (chart.stacked) {
-      for (final (int i, SpecSeries s) in series.indexed) {
-        const Set<SpecSeriesType> stackable = <SpecSeriesType>{
-          SpecSeriesType.bar,
-          SpecSeriesType.area,
-          SpecSeriesType.rose,
-        };
-        if (stackable.contains(s.type)) {
-          stacks.putIfAbsent((s.type, s.onY2), () => <int>[]).add(i);
-        }
-      }
-      stacks.removeWhere(((SpecSeriesType, bool) key, List<int> members) => members.length < 2);
-    }
-    final Set<int> stacked = <int>{for (final List<int> members in stacks.values) ...members};
-    for (final MapEntry<(SpecSeriesType, bool), List<int>> stack in stacks.entries) {
+    // Each stack of bars takes one place beside the other bars.
+    final List<List<int>> places = <List<int>>[];
+    for (final List<int> stack in chart.stacks) {
+      final bool bars = series[stack.first].type == SpecSeriesType.bar;
+      if (bars) places.add(stack);
       final List<ChartData> layers = <ChartData>[
-        for (final int i in stack.value) _store(series[i].xs, series[i].columns),
+        for (final int i in stack) _store(series[i].xs, series[i].columns),
       ];
       // Bars with gains and losses stack away from zero on both sides.
-      final List<ChartData> tops = ChartData.stacked(
-        layers,
-        diverging: stack.key.$1 == SpecSeriesType.bar,
-      );
+      final List<ChartData> tops = ChartData.stacked(layers, diverging: bars);
       for (final ChartData layer in layers) {
         layer.dispose();
       }
-      for (final (int n, int i) in stack.value.indexed) {
+      for (final (int n, int i) in stack.indexed) {
         data[i] = _keep(tops[n]);
         hasBase[i] = true;
       }
     }
     for (final (int i, SpecSeries s) in series.indexed) {
-      if (stacked.contains(i)) continue;
+      if (data[i] != null) continue;
+      if (s.type == SpecSeriesType.bar) places.add(<int>[i]);
       hasBase[i] = s.isRange;
       data[i] = _keep(
         _store(s.xs, s.isSized ? <List<double>>[s.columns[0], _radii(s)] : s.columns),
       );
     }
 
-    // Bars of different series stand side by side: one place for each series,
-    // or for each stack.
-    final List<List<int>> places = <List<int>>[
-      for (final MapEntry<(SpecSeriesType, bool), List<int>> stack in stacks.entries)
-        if (stack.key.$1 == SpecSeriesType.bar) stack.value,
-      for (final (int i, SpecSeries s) in series.indexed)
-        if (s.type == SpecSeriesType.bar && !stacked.contains(i)) <int>[i],
-    ]..sort((List<int> a, List<int> b) => a.first.compareTo(b.first));
     if (places.isEmpty) return;
     double step = double.infinity;
     if (chart.x.type == SpecAxisType.category) {
@@ -295,6 +273,8 @@ class _Plan {
     }
     if (step.isFinite) barStep = step;
     if (places.length < 2) return;
+    // Keep stacks and single bars in the order of their first series.
+    if (chart.stacks.isNotEmpty) places.sortBy((List<int> place) => place.first);
     widthFactor = 0.8 / places.length;
     for (final (int n, List<int> place) in places.indexed) {
       for (final int i in place) {

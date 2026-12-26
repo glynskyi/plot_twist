@@ -8,7 +8,7 @@
 **plot_twist** is a Flutter chart library for interactive dashboards.
 Build a zoomable line chart, combine bars and lines in a multi-axis chart,
 or track a real-time data stream. Use any Flutter widget as a tooltip,
-marker or axis label. Flutter is the only runtime dependency.
+marker or axis label.
 
 **[Try 34 live demos](https://glynskyi.github.io/plot_twist/)** ·
 [Quick start](#quick-start) · [Chart recipes](https://github.com/glynskyi/plot_twist/blob/main/doc/README.md) ·
@@ -31,11 +31,13 @@ and paste the [complete app](https://github.com/glynskyi/plot_twist/blob/main/ex
 
 Run `flutter pub add plot_twist` in a Flutter project, or add this dependency
 to `pubspec.yaml`. The package runs on Android, iOS, web, Windows, macOS
-and Linux with Flutter 3.41+ and Dart 3.11+.
+and Linux with Flutter 3.41+ and Dart 3.11+. Its only dependency besides
+Flutter is [ktx](https://pub.dev/packages/ktx), used internally to group
+series and sort rows in JSON charts.
 
 ```yaml
 dependencies:
-  plot_twist: ^1.1.0
+  plot_twist: ^1.1.1
 ```
 
 Paste this [complete example](https://github.com/glynskyi/plot_twist/blob/main/example/quick_start.dart) into `lib/main.dart`
@@ -95,7 +97,7 @@ A pan stops with half of the plot still filled, and zooming out stops at ten
 times the data. Set `limits` on a scale to change that: `ChartLimits.data()`
 keeps the window inside the data, and `ChartLimits()` lets it go anywhere.
 
-**Upgrading from 0.7.0?** Change the dependency to `^1.1.0`. Your existing
+**Upgrading from 0.7.0?** Change the dependency to `^1.1.1`. Your existing
 Dart code works as is. The public API in `package:plot_twist/plot_twist.dart`
 follows [semantic versioning](https://dart.dev/tools/pub/versioning).
 See the [changelog](https://pub.dev/packages/plot_twist/changelog) for earlier releases.

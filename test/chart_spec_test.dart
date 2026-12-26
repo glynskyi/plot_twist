@@ -402,6 +402,24 @@ void main() {
       expect(read(spec(null)).series.first.xs, <double>[1, 10]);
     });
 
+    test('sorting bubbles keeps the order at equal x and the size of each point', () {
+      final SpecSeries bubbles = read(
+        one(<String, Object?>{
+          'type': 'scatter',
+          'data': <List<int>>[
+            for (int i = 0; i < 60; i++) <int>[i % 3, i, 100 - i],
+          ],
+        }),
+      ).series.single;
+      for (int i = 0; i < 60; i++) {
+        final int x = i ~/ 20;
+        final int row = x + 3 * (i % 20);
+        expect(bubbles.xs[i], x);
+        expect(bubbles.columns[0][i], row);
+        expect(bubbles.columns[1][i], 100 - row);
+      }
+    });
+
     test('a range is read low before high, and a bubble with its size', () {
       final SpecChart chart = read(<String, Object?>{
         'series': <Object?>[

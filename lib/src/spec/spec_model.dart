@@ -254,6 +254,7 @@ class SpecChart {
     this.grid = true,
     this.horizontal = false,
     this.stacked = false,
+    this.stacks = const <List<int>>[],
     this.animate = true,
     this.colors,
   });
@@ -277,6 +278,11 @@ class SpecChart {
   final bool grid;
   final bool horizontal;
   final bool stacked;
+
+  /// Indices in [series] of the layers of each stack, from bottom to top.
+  /// A series with no partner on its axis stands alone.
+  final List<List<int>> stacks;
+
   final bool animate;
   final List<Color>? colors;
 }

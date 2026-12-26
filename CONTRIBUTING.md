@@ -15,8 +15,9 @@ These are checked by tests, so a pull request that breaks them fails CI.
 
 - Built-in series, layers and behaviors use only the public API, the same one
   an app uses (`test/core_test.dart`).
-- The package depends on Flutter's widgets layer only: no Material, no
-  Cupertino, no other packages.
+- Charts use Flutter's widgets layer without Material or Cupertino.
+  Only the JSON code in `lib/src/spec` uses [ktx](https://pub.dev/packages/ktx)
+  to group series and order rows.
 - Panning and zooming lay out and paint; they do not rebuild widgets
   (`test/skeleton_test.dart`).
 - `test/readme_test.dart` runs the Dart samples in the README. Keep the first
