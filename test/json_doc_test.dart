@@ -85,7 +85,7 @@ void main() {
       expect(find.byType(Chart), findsOneWidget, reason: text);
       drawn++;
     }
-    expect((drawn, wrong), (17, 1));
+    expect((drawn, wrong), (18, 1));
     // The README's descriptions too.
     final List<(String, String)> readme = blocksOf(File('README.md').readAsStringSync());
     final Iterable<String> descriptions = readme

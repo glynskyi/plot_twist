@@ -195,7 +195,7 @@ default.
 | `x` | axis | The axis the positions lie along. |
 | `y` | axis | The value axis. |
 | `y2` | axis | A second value axis on the right, for the series whose `axis` is `"y2"`. |
-| `stacked` | boolean | Bars stand on each other instead of side by side, and areas and rose series too. Default false. |
+| `stacked` | boolean or `"percent"` | Use `true` for ordinary stacks or `"percent"` for 100% stacked bars, areas and rose series. Default `false`. |
 | `horizontal` | boolean | The bars lie. For a chart of bars only. Default false. |
 | `legend` | `"top"`, `"bottom"`, `"left"`, `"right"`, `"none"` | Left out, the legend is below the chart when there are several named series, slices, groups of a treemap or bands of colour. |
 | `tooltip` | boolean | The values under the pointer are shown. Default true. |
@@ -415,6 +415,40 @@ Stacked bars that lie, with their values written in them:
   ]
 }
 ```
+
+### 100% stacked charts
+
+Since plot_twist 1.3.0, `"stacked": "percent"` shows each layer's
+percentage at each position. The example below doubles the orders from
+January to February while keeping the same 60/40 split.
+
+```json
+{
+  "title": "Share of orders",
+  "categories": ["Jan", "Feb", "Mar"],
+  "stacked": "percent",
+  "horizontal": true,
+  "y": {"suffix": " orders"},
+  "series": [
+    {"type": "bar", "name": "Online", "data": [30, 60, 10], "labels": true},
+    {"type": "bar", "name": "Retail", "data": [20, 40, 30], "labels": true}
+  ]
+}
+```
+
+Labels show each layer's percentage. The tooltip for January shows
+`30 orders (60%)` and `20 orders (40%)`. On an axis with only percentage
+stacks, the default range is 0–100 and ticks include a percent sign.
+The axis prefix and suffix apply to the original counts in the tooltip.
+Explicit axis limits and reference lines are in percentage points.
+
+Bars, areas and roses are grouped by type and value axis. Each group
+has its own totals, including a group of one. A positive value on its
+own takes 100%. A missing position, `null` or zero contributes nothing.
+A zero total leaves the stack empty. Use non-negative values and a linear
+value axis. For signed bars, keep `"stacked": true`.
+
+### More examples
 
 A scatter plot whose third value is the size of each bubble:
 

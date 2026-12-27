@@ -402,6 +402,41 @@ void main() {
     );
   });
 
+  testWidgets('100% stacked bars retain orders and show the share at each month', (
+    WidgetTester tester,
+  ) async {
+    final ChartController chart = ChartController();
+    addTearDown(chart.dispose);
+    final ChartData online = ChartData.fromValues(<double>[30, 60, 10]);
+    final ChartData retail = ChartData.fromValues(<double>[20, 40, 30]);
+    final List<ChartData> shares = ChartData.stacked(<ChartData>[online, retail], percent: true);
+
+    await tester.pumpWidget(
+      host(
+        Chart(
+          controller: chart,
+          x: const BandScale(labels: <String>['Jan', 'Feb', 'Mar']),
+          y: const LinearScale(range: FixedRange(0, 100)),
+          left: <Widget>[ChartAxis(format: (ChartTick tick) => '${tick.label}%')],
+          bottom: const <Widget>[ChartAxis()],
+          children: <Widget>[
+            BarSeries(data: shares[0], baseColumn: 1, label: 'Web'),
+            BarSeries(data: shares[1], baseColumn: 1, label: 'Store'),
+            const ChartDataLabels(position: ChartDataLabelPosition.center),
+            const ChartCrosshair(),
+            const ChartTooltip(),
+          ],
+        ),
+      ),
+    );
+    expect(shares[0].shareAt(0), (value: 30.0, percent: 60.0));
+    expect(shares[0].shareAt(1), (value: 60.0, percent: 60.0));
+    chart.focus.value = const ChartFocus(x: 0);
+    await tester.pump();
+    expect(find.text('30 (60%)'), findsOneWidget);
+    expect(find.text('20 (40%)'), findsOneWidget);
+  });
+
   testWidgets('bars: lying, stacked, labelled, with a legend', (WidgetTester tester) async {
     final ChartController chart = ChartController();
     addTearDown(chart.dispose);
@@ -1276,7 +1311,7 @@ void main() {
       r'```dart\n(.*?)```',
       dotAll: true,
     ).allMatches(File('README.md').readAsStringSync());
-    expect(samples.length, 22);
+    expect(samples.length, 23);
     final String source = File('example/quick_start.dart').readAsStringSync().trim();
     expect(samples.first[1]!.trim(), source);
     expect(File('example/example.md').readAsStringSync(), contains('```dart\n$source\n```'));

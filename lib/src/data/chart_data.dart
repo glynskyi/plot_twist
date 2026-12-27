@@ -5,6 +5,10 @@ import 'package:flutter/foundation.dart';
 import '../core/range.dart';
 
 part 'moving_average.dart';
+part 'percent_stack.dart';
+
+/// One layer's original value and its share of a stack, from 0 to 100.
+typedef ChartShare = ({double value, double percent});
 
 /// Column-oriented storage for the data of one series: an x column plus one
 /// or more value columns, held in typed arrays.
@@ -199,15 +203,37 @@ class ChartData extends ChangeNotifier {
 
   /// Stacks [layers], which must share their x values, on top of each other.
   ///
-  /// Returns one store per layer with two value columns: column 0 is the top
-  /// of the layer and column 1 its bottom — ready for a bar series or a line
-  /// series with `baseColumn: 1`. A missing value (NaN) counts as 0. The
+  /// Returns one store per layer. Column 0 is the top of the layer and
+  /// column 1 its bottom, ready for a bar series or a line series with
+  /// `baseColumn: 1`. A missing value (NaN) counts as 0. The
   /// result is a copy: it does not follow later changes to [layers].
   ///
   /// Negative values are added to the same running total as positive ones.
   /// With [diverging] they stack downwards from zero instead, each sign on
   /// its own total, which is what stacked bars with gains and losses need.
-  static List<ChartData> stacked(List<ChartData> layers, {bool diverging = false}) {
+  ///
+  /// With [percent], each row with a positive total runs from 0 to 100.
+  /// For example, 30 and 20 give layers from 0 to 60 and from 60 to 100.
+  /// A row of zeros stays at zero. Values must be non-negative and finite
+  /// apart from gaps. [diverging] has no effect in this mode. Column 2
+  /// holds the original value. [shareAt] gives both that value and its
+  /// percentage, also available as `ChartHit.share` in a tooltip.
+  ///
+  /// ```dart
+  /// final layers = ChartData.stacked([online, retail], percent: true);
+  /// Chart(
+  ///   y: const LinearScale(range: FixedRange(0, 100)),
+  ///   children: [
+  ///     for (final layer in layers) BarSeries(data: layer, baseColumn: 1),
+  ///   ],
+  /// )
+  /// ```
+  static List<ChartData> stacked(
+    List<ChartData> layers, {
+    bool diverging = false,
+    bool percent = false,
+  }) {
+    if (percent) return _percentStack(layers);
     final List<ChartData> result = <ChartData>[];
     List<double>? above;
     List<double>? below;
@@ -232,6 +258,12 @@ class ChartData extends ChangeNotifier {
     }
     return result;
   }
+
+  /// The original value and the percentage of row [index] in a 100% stack.
+  ///
+  /// Only the top column of a layer made by `stacked(percent: true)` has
+  /// a share. For other stores and columns this returns null.
+  ChartShare? shareAt(int index, {int column = 0}) => null;
 
   final List<Float64List> _columns;
   final List<_MinMaxIndex?> _indexes;

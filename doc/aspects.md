@@ -1,4 +1,4 @@
-# The 34 aspects
+# The 35 aspects
 
 This is the list of things a Flutter chart library is judged on, why each one
 matters, and how plot_twist meets it. Each aspect has one demo in
@@ -22,7 +22,8 @@ A26 through A33 cover candlesticks, circular charts, label layout, heatmaps,
 JSON, treemaps, project timelines and localization. These demos draw on
 use cases from Flutter chart packages, requests for better axis labels and
 the way Flutter handles numbers, dates and text direction. A34 covers
-selecting a sample by distance on screen.
+selecting a sample by distance on screen. A35 compares proportions across
+groups of different sizes.
 
 ## What "easy" means here
 
@@ -37,7 +38,7 @@ A demo counts as proof only if it follows three rules, which a test in
 3. It has at most 120 lines that are neither blank nor comments, after
    `dart format` at 100 columns.
 
-The 34 demos have 3,120 such lines in total, 92 on average.
+The 35 demos have 3,222 such lines in total, 92 on average.
 
 ## Summary
 
@@ -77,6 +78,7 @@ The 34 demos have 3,120 such lines in total, 92 on average.
 | A32 | Timeline | nice | `a32_timeline.dart` | 116 | `BarSeries(baseColumn:, roundBase:)`, `ChartDataLabelPosition.insideBase`, `ChartLabelOverflow` |
 | A33 | Locale, right to left and theme | should | `a33_locale.dart` | 118 | `ChartLocale`, `Chart.textDirection`, `ChartThemeData.fromColors` |
 | A34 | Nearest point on an area chart | should | `a34_nearest_point.dart` | 118 | `LineSeries`, `ChartHitMode.nearest`, `ChartTooltip` |
+| A35 | 100% stacked bars and areas | should | `a35_percent_stack.dart` | 102 | `ChartData.stacked`, `BarSeries`, `LineSeries`, `ChartHit.share` |
 
 ---
 
@@ -1110,6 +1112,22 @@ in full. Set `snapDistance` to limit how far a tap can reach.
 and number of visits. Choose **Source → Copy main.dart** to use it in a
 Flutter project with `plot_twist`.
 
+## A35. 100% stacked bars and areas
+
+**What it is.** Each stack shows how the layers divide a whole. Each
+positive total fills the scale from 0 to 100.
+
+**Why it matters.** February's orders doubled across all three channels.
+Their shares stayed the same. Counts reveal the growth, and percentages
+make the stable mix easy to see.
+
+**In plot_twist.** `ChartData.stacked(layers, percent: true)` calculates
+each position independently. `ChartDataLabels` shows the shares and
+`ChartTooltip` shows both numbers, available together as `hit.share`.
+
+**Demo.** [Monthly orders](https://glynskyi.github.io/plot_twist/#/a35).
+Switch between bars and areas, then toggle **100%** to see the counts.
+
 ---
 
 ## How the demos were checked
@@ -1117,7 +1135,7 @@ Flutter project with `plot_twist`.
 - **Automated.** `example/test/demos_test.dart` runs every demo with a real
   font: it builds it, hovers, drags, scrolls the wheel, disposes it, and fails
   on any exception. It also writes a screenshot of each demo to
-  `example/build/screenshots/`. A18, A19, A21, A24 and A26 to A34 have a
+  `example/build/screenshots/`. A18, A19, A21, A24 and A26 to A35 have a
   test of their own for what their descriptions claim.
 - **In Chrome.** The web build was used to check gestures and interaction
   in demos A1 through A33.

@@ -1,6 +1,6 @@
 # plot_twist gallery
 
-One small demo for each of the 34 aspects that plot_twist was designed
+One small demo for each of the 35 aspects that plot_twist was designed
 against. Each demo is one file in `lib/demos/`, written with the package's
 public API only. Select **Source** to view and copy a demo. To start a new
 app, run `flutter pub add plot_twist` and replace `lib/main.dart` with the

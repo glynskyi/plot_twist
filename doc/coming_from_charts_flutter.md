@@ -1,6 +1,6 @@
 # Coming from charts_flutter
 
-Use `plot_twist: ^1.2.0` with Flutter 3.41 or later. The [quick start](../README.md#quick-start)
+Use `plot_twist: ^1.3.0` with Flutter 3.41 or later. The [quick start](../README.md#quick-start)
 shows a complete app using only Flutter widgets and plot_twist.
 
 This page maps the concepts of `charts_flutter` onto plot_twist and shows
@@ -46,7 +46,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Charts and data
 
-| charts_flutter | plot_twist 1.2.0 | Notes |
+| charts_flutter | plot_twist 1.3.0 | Notes |
 |---|---|---|
 | `LineChart`, `BarChart`, `TimeSeriesChart`, `ScatterPlotChart` | `Chart` with `LineSeries`, `BarSeries` or `ScatterSeries` children | |
 | `OrdinalComboChart`, `NumericComboChart`, `customSeriesRenderers` with `rendererIdKey` | several series in one `Chart` | There are no renderer ids: each series is a widget with its own parameters. |
@@ -62,7 +62,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Renderers
 
-| charts_flutter | plot_twist 1.2.0 | Notes |
+| charts_flutter | plot_twist 1.3.0 | Notes |
 |---|---|---|
 | `LineRendererConfig(includeArea: true)` | `LineSeries(fillColor:)` or `fillGradient:` | |
 | `LineRendererConfig(stacked: true)` | `ChartData.stacked(layers)` and `LineSeries(baseColumn: 1)` | `stacked` returns a store per layer with its top and its base. |
@@ -71,6 +71,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 | `BarChart(vertical: false)` | `BarSeries(direction: Axis.horizontal)` | The rows then run along the y scale. Use `ChartCrosshair(mode: ChartHitMode.nearestY)` with it. |
 | `BarGroupingType.grouped` | `BarGroup(children: [BarSeries(…), BarSeries(…)])` | A hidden series gives its place to the others. |
 | `BarGroupingType.stacked` | `ChartData.stacked(layers)` and `BarSeries(baseColumn: 1)` | |
+| `PercentInjector` with a domain total | `ChartData.stacked(layers, percent: true)` | Each position runs from 0 to 100. Read the original value and the percentage from `hit.share`. |
 | `BarGroupingType.groupedStacked` with `seriesCategory` | a `BarGroup` with a `ChartStack` for each category, holding the layers of its stack | |
 | `BarRendererConfig(cornerStrategy: ConstCornerStrategy(4))` | `BarSeries(cornerRadius: 4)` | |
 | `BarLabelDecorator` with `labelAccessorFn` | `ChartDataLabels(format:, position:)` | One layer labels every series, whichever way its bars point. |
@@ -80,7 +81,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Axes
 
-| charts_flutter | plot_twist 1.2.0 | Notes |
+| charts_flutter | plot_twist 1.3.0 | Notes |
 |---|---|---|
 | `domainAxis`, `primaryMeasureAxis` | `Chart(x:, y:)` and a `ChartAxis` in a side slot | An axis measures its labels and sizes its gutter. Without a `ChartAxis` there is no axis. |
 | `secondaryMeasureAxis`, `disjointMeasureAxes`, `measureAxisIdKey` | `Chart(yScales: {'id': …})`, `ChartAxis(scale: 'id')`, `yScale: 'id'` on the series | |
@@ -101,7 +102,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Behaviors and selection
 
-| charts_flutter | plot_twist 1.2.0 | Notes |
+| charts_flutter | plot_twist 1.3.0 | Notes |
 |---|---|---|
 | `PanAndZoomBehavior`, `PanBehavior` | `ChartPanZoom()` | `zoomX: false` pans only; `panY` and `zoomY` add the other axis. |
 | `SelectNearest`, `LinePointHighlighter`, `DomainHighlighter` | `ChartCrosshair()` | A hovering mouse, a tap or a long press sets the focus. `mode` picks the points at an x, at a y, or the single nearest point. |
@@ -381,14 +382,15 @@ What changes:
 - **Sparklines.** `Sparkline` and `Sparkline.bars` draw a list of values in a
   cell of a table or a row of a list. [A24](https://glynskyi.github.io/plot_twist/#/a24)
 
-[aspects.md](aspects.md) describes all 34 aspects, and
+[aspects.md](aspects.md) describes all 35 aspects, and
 [architecture.md](architecture.md) explains the design.
 
 ## Custom renderers and values
 
 - Use `ChartSeriesPainter` for bar targets, symbol annotations and
   comparison points. [Draw a custom series](https://glynskyi.github.io/plot_twist/#/a8).
-- For `PercentInjector`, compute each share in your data before creating
-  the series.
+- For the share of each category, [stack the layers as percentages](https://glynskyi.github.io/plot_twist/#/a35).
+  To divide by a whole series total across categories, calculate the shares
+  before creating the series.
 - For `showMeasures`, read `ChartController.focus` from a legend
   `itemBuilder` to show values at the crosshair.

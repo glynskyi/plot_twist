@@ -318,10 +318,17 @@ final SpecProperties specRootProperties = <String, Map<String, Object?>>{
     'description': 'What the chart draws, from back to front. At least one series.',
   },
   'stacked': <String, Object?>{
-    'type': 'boolean',
+    'anyOf': <Object?>[
+      <String, Object?>{'type': 'boolean'},
+      <String, Object?>{
+        'type': 'string',
+        'enum': <String>['percent'],
+      },
+    ],
     'description':
-        'Whether bars stand on each other instead of side by side, and areas and rose '
-        'series too. Default false.',
+        'Use true to stack bars, areas or rose series of the same type and axis. '
+        'Use "percent" for a 100% stack of non-negative values at each position. '
+        'Missing values and rows with zero total contribute 0%. Default false.',
   },
   'horizontal': <String, Object?>{
     'type': 'boolean',

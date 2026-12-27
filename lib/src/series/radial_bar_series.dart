@@ -382,6 +382,7 @@ class RadialBarSeriesPainter extends ChartSeriesPainter {
       index: i,
       sector: sector,
       base: _base(i),
+      share: data.shareAt(i, column: column),
       valueAxis: Axis.horizontal,
       color: colorOf?.call(i, data.x(i), value),
     );

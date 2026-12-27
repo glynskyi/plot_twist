@@ -13,6 +13,7 @@ circular layouts and `Sparkline` for a single trend without axes.
 | Live example | What to use | Source |
 |---|---|---|
 | [Pick the closest point on a gradient area chart](https://glynskyi.github.io/plot_twist/#/a34) | `LineSeries`, `ChartHitMode.nearest` and `ChartTooltip` | [Dart](../example/lib/demos/a34_nearest_point.dart) |
+| [Compare counts and shares in 100% stacked bars and areas](https://glynskyi.github.io/plot_twist/#/a35) | `ChartData.stacked(layers, percent: true)`, `BarSeries` and `LineSeries` | [Dart](../example/lib/demos/a35_percent_stack.dart) |
 | [Plot rain and temperature together](https://glynskyi.github.io/plot_twist/#/a11) | `BarSeries` and `LineSeries` with separate Y scales | [Dart](../example/lib/demos/a11_weather_combo.dart) |
 | [Plot a 20-day moving average over live candles](https://glynskyi.github.io/plot_twist/#/a26) | `CandlestickSeries` and `LineSeries` with `column: 3, movingAverage: 20` | [Dart](../example/lib/demos/a26_candlesticks.dart) |
 | [Explore a scatter plot in two dimensions](https://glynskyi.github.io/plot_twist/#/a2) | `ScatterSeries` and `ChartPanZoom` with `panY` and `zoomY` | [Dart](../example/lib/demos/a02_star_map.dart) |
@@ -78,4 +79,4 @@ format numbers and dates across a dashboard.
 - Port an existing chart from [fl_chart](coming_from_fl_chart.md) or
   [charts_flutter](coming_from_charts_flutter.md).
 - Read about the [rendering architecture](architecture.md) and
-  [design of the 34 demos](aspects.md).
+  [design of the 35 demos](aspects.md).

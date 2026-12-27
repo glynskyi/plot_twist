@@ -10,7 +10,7 @@ Build a zoomable line chart, combine bars and lines in a multi-axis chart,
 or track a real-time data stream. Use any Flutter widget as a tooltip,
 marker or axis label.
 
-**[Try 34 live demos](https://glynskyi.github.io/plot_twist/)** ·
+**[Try 35 live demos](https://glynskyi.github.io/plot_twist/)** ·
 [Quick start](#quick-start) · [Chart recipes](https://github.com/glynskyi/plot_twist/blob/main/doc/README.md) ·
 [API reference](https://pub.dev/documentation/plot_twist/latest/plot_twist/) ·
 [Performance](#performance)
@@ -37,7 +37,7 @@ series and sort rows in JSON charts.
 
 ```yaml
 dependencies:
-  plot_twist: ^1.2.0
+  plot_twist: ^1.3.0
 ```
 
 Paste this [complete example](https://github.com/glynskyi/plot_twist/blob/main/example/quick_start.dart) into `lib/main.dart`
@@ -97,7 +97,7 @@ A pan stops with half of the plot still filled, and zooming out stops at ten
 times the data. Set `limits` on a scale to change that: `ChartLimits.data()`
 keeps the window inside the data, and `ChartLimits()` lets it go anywhere.
 
-**Upgrading from 0.7.0?** Change the dependency to `^1.2.0`. Your existing
+**Upgrading from 0.7.0?** Change the dependency to `^1.3.0`. Your existing
 Dart code works as is. The public API in `package:plot_twist/plot_twist.dart`
 follows [semantic versioning](https://dart.dev/tools/pub/versioning).
 See the [changelog](https://pub.dev/packages/plot_twist/changelog) for earlier releases.
@@ -113,6 +113,7 @@ points on macOS and Android.
 | An area chart with gradient fills and a tooltip | [Nearest point](#select-the-nearest-point) | [Hourly traffic](https://glynskyi.github.io/plot_twist/#/a34) |
 | A line graph or area chart with a million samples | [LineSeries](https://pub.dev/documentation/plot_twist/latest/plot_twist/LineSeries-class.html) | [Pan and zoom](https://glynskyi.github.io/plot_twist/#/a10) |
 | A bar chart, stacked bars or a mixed chart with two Y axes | [BarSeries](#bars-stacks-and-labels) | [Dual-axis chart of rain and temperature](https://glynskyi.github.io/plot_twist/#/a11) |
+| A 100% stacked bar or area chart | [ChartData.stacked](#100-stacked-bars-and-areas) | [Compare counts and shares](https://glynskyi.github.io/plot_twist/#/a35) |
 | A scatter plot or bubble chart | [ScatterSeries](https://pub.dev/documentation/plot_twist/latest/plot_twist/ScatterSeries-class.html) | [Star map](https://glynskyi.github.io/plot_twist/#/a2) |
 | A streaming chart with a scrolling time series | [ChartData](#data) | [Realtime ECG](https://glynskyi.github.io/plot_twist/#/a15) |
 | A stock chart with OHLC candles, volume and a moving average | [Candlesticks](#candlesticks) | [Financial chart with simulated trades](https://glynskyi.github.io/plot_twist/#/a26) |
@@ -417,6 +418,49 @@ Chart(
   they are first shown, under axes that stand still.
 - `ChartReferenceLine.y(value)` draws a threshold or a target, with an
   optional label.
+
+### 100% stacked bars and areas
+
+Use `percent: true` to compare the mix of orders across months. The web
+channel has 30 of 50 orders in January and 60 of 100 in February. Both
+bars show 60%. Tap a month to see the counts alongside the percentages.
+
+```dart
+final ChartData online = ChartData.fromValues(<double>[30, 60, 10]);
+final ChartData retail = ChartData.fromValues(<double>[20, 40, 30]);
+final List<ChartData> shares = ChartData.stacked(<ChartData>[online, retail], percent: true);
+
+Chart(
+  x: const BandScale(labels: <String>['Jan', 'Feb', 'Mar']),
+  y: const LinearScale(range: FixedRange(0, 100)),
+  left: <Widget>[ChartAxis(format: (ChartTick tick) => '${tick.label}%')],
+  bottom: const <Widget>[ChartAxis()],
+  children: <Widget>[
+    BarSeries(data: shares[0], baseColumn: 1, label: 'Web'),
+    BarSeries(data: shares[1], baseColumn: 1, label: 'Store'),
+    const ChartDataLabels(position: ChartDataLabelPosition.center),
+    const ChartCrosshair(),
+    const ChartTooltip(),
+  ],
+)
+```
+
+For **stacked areas**, replace each `BarSeries` with `LineSeries` and keep
+`baseColumn: 1`. For horizontal bars, put the 0–100 scale along x as in the
+[horizontal example](#bars-stacks-and-labels). In [JSON](#charts-from-json)
+set `"stacked": "percent"`.
+
+The inputs must have matching x values and non-negative, finite counts.
+A gap (`double.nan`) contributes zero. A zero total leaves all layers at
+zero. The result is a snapshot, so recalculate it when the inputs change.
+`shares[0].shareAt(0)` and `hit.share` give the original `value` and the
+layer's `percent`. The top and base remain in columns 0 and 1, and column 2
+keeps the original count.
+
+[Switch between bars and areas](https://glynskyi.github.io/plot_twist/#/a35)
+and turn off **100%** to see how the totals changed.
+
+<a href="https://glynskyi.github.io/plot_twist/#/a35"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/doc/screenshots/a35.png" width="720" alt="Six 100% stacked bars show the web, app and store shares of each month’s orders. A tooltip shows counts and percentages."></a>
 
 ## Axis labels that fit
 
@@ -1018,6 +1062,7 @@ and a test fails if any demo goes over 120 lines.
 | A15 | Live data | 85 | A32 | Timeline | 116 |
 | A16 | Linked charts | 82 | A33 | Locale and right to left | 118 |
 | A17 | Editable annotations | 106 | A34 | Nearest point | 118 |
+| | | | A35 | 100% stacked bars and areas | 102 |
 
 ```sh
 cd example

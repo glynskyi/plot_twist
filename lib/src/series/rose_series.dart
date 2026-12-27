@@ -278,6 +278,7 @@ class RoseSeriesPainter extends ChartSeriesPainter {
       index: i,
       sector: sector,
       base: base,
+      share: data.shareAt(i, column: column),
       color: colorOf?.call(i, data.x(i), value),
     );
   }

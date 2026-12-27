@@ -470,6 +470,48 @@ void main() {
       ]);
     });
 
+    test('percent is a stacking mode and only applies to stackable series', () {
+      final SpecChart spec = read(bars({'stacked': 'percent'}));
+      expect(spec.stacked, isTrue);
+      expect(spec.percent, isTrue);
+      expect(spec.stacks, [
+        [0],
+      ]);
+      expect(read(bars({'stacked': true})).percent, isFalse);
+      expect(read(bars({'stacked': false})).stacked, isFalse);
+      expect(problems('{"stacked":"percent","series":[{"type":"line","data":[1]}]}'), [
+        'stacked: "percent" needs a bar, area or rose series',
+      ]);
+      expect(problems('{"stacked":"percent","series":[{"type":"area","data":[[1,2,3]]}]}'), [
+        'series[0].data: a stacked series has one value for each position, not a range',
+      ]);
+      expect(
+        problems(
+          bars({
+            'stacked': 'percent',
+            'y': {'type': 'log'},
+          }),
+        ),
+        ['y.type: a 100% stack needs a linear value axis'],
+      );
+    });
+
+    test('a negative share points to the original input before sorting or alignment', () {
+      expect(
+        problems('''
+        {"stacked":"percent","series":[
+          {"type":"bar","data":[[8,-5],[2,1]]},
+          {"type":"bar","data":[3,-2]},
+          {"type":"line","data":[-7,1]}
+        ]}
+      '''),
+        [
+          'series[0].data[0][1]: a 100% stack cannot contain negative values',
+          'series[1].data[1]: a 100% stack cannot contain negative values',
+        ],
+      );
+    });
+
     test('stacked series get the same rows', () {
       final SpecChart chart = read(<String, Object?>{
         'stacked': true,
@@ -729,7 +771,7 @@ void main() {
         ),
         <String>[
           'categories[1]: expected a string, got the number 2',
-          'stacked: expected true or false, got the string "yes"',
+          'stacked: expected true, false or "percent", got the string "yes"',
           'legend: expected one of "top", "bottom", "left", "right", "none", got the string '
               '"under"',
           'title: expected a string, got the number 3',
