@@ -151,6 +151,7 @@ class SpecSeries {
     this.width = 2,
     this.dash = false,
     this.points = false,
+    this.movingAverage,
     this.style = CandleStyle.filled,
     this.upColor,
     this.downColor,
@@ -194,6 +195,7 @@ class SpecSeries {
   final double width;
   final bool dash;
   final bool points;
+  final int? movingAverage;
 
   // Candlesticks.
   final CandleStyle style;

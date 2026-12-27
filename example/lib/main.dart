@@ -226,7 +226,7 @@ final List<Demo> demos = <Demo>[
   Demo(
     'A26',
     'Candlesticks',
-    'Daily candles with volume. The last candle trades live. Zoom out to see 5,000 trading days.',
+    'Live candles, volume and a 20-day moving average. Zoom out to see 5,000 trading days.',
     'a26_candlesticks.dart',
     (_) => const CandlesticksDemo(),
   ),

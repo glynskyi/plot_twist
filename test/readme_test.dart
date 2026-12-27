@@ -299,6 +299,31 @@ void main() {
     expect(chart.view!.y.max, greaterThanOrEqualTo(300));
   });
 
+  testWidgets('the daily value and seven-day average share a tooltip', (WidgetTester tester) async {
+    final ChartData readings = ChartData.fromValues(<double>[1, 2, 3, 4, 5, 6, 7, 8]);
+    await tester.pumpWidget(
+      host(
+        Chart(
+          children: <Widget>[
+            LineSeries(data: readings, label: 'Daily'),
+            LineSeries(data: readings, movingAverage: 7, label: '7-day average'),
+            const ChartCrosshair(),
+            const ChartTooltip(),
+          ],
+        ),
+      ),
+    );
+    final ChartController chart = ChartScope.of(
+      tester.element(find.byType(ChartCrosshair)),
+    ).controller;
+    expect(chart.hitsAt(5), hasLength(1));
+    expect(chart.hitsAt(6).map((hit) => hit.value), unorderedEquals(<double>[7, 4]));
+    readings.add(8, 9);
+    await tester.pump();
+    expect(chart.hitsAt(8).map((hit) => hit.value), unorderedEquals(<double>[9, 6]));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('candlesticks: Y fits the visible candles and the tooltip shows four prices', (
     WidgetTester tester,
   ) async {
@@ -1251,7 +1276,7 @@ void main() {
       r'```dart\n(.*?)```',
       dotAll: true,
     ).allMatches(File('README.md').readAsStringSync());
-    expect(samples.length, 21);
+    expect(samples.length, 22);
     final String source = File('example/quick_start.dart').readAsStringSync().trim();
     expect(samples.first[1]!.trim(), source);
     expect(File('example/example.md').readAsStringSync(), contains('```dart\n$source\n```'));

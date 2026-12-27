@@ -60,6 +60,30 @@ void main() {
     });
   }
 
+  testWidgets('a JSON line averages sorted samples and shows the mean in its tooltip', (
+    WidgetTester tester,
+  ) async {
+    final ChartController chart = ChartController();
+    addTearDown(chart.dispose);
+    await pumpChart(
+      tester,
+      '{"series":[{"type":"line","name":"Mean","movingAverage":2,'
+      '"data":[[4,14],[1,8],[3,null],[2,4],[5,18],[6,12]]}]}',
+      controller: chart,
+    );
+    expect(only<LineSeries>(tester).movingAverage, 2);
+    expect(chart.hitsAt(1), isEmpty);
+    expect(chart.hitsAt(2).single.value, 6);
+    expect(chart.hitsAt(4), isEmpty);
+    expect(chart.hitsAt(5).single.value, 16);
+    chart.focus.value = const ChartFocus(x: 5);
+    await tester.pump();
+    expect(
+      find.descendant(of: find.byType(ChartTooltip), matching: find.text('16')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('bars of two series stand side by side on a category axis', (
     WidgetTester tester,
   ) async {

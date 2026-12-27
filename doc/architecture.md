@@ -227,6 +227,13 @@ window quickly. `LineSeries` reduces dense rows per half-pixel column and
 of the scale and keeps them, so a pan reduces only those that come into view.
 NaN marks a gap.
 
+`ChartData.movingAverage` keeps a read-only store with the same x values
+and row ordinals as its source. It computes the first set of averages in one
+pass and keeps the sum preceding the last row, so a change to the latest
+sample needs no scan of earlier rows. A historical edit affects at most one
+window of results. `LineSeries` owns this store when given `movingAverage`,
+so the painter, range queries and tooltips all read the same values.
+
 ## Extension seams
 
 These are listed from the easiest to the most powerful.

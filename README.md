@@ -37,7 +37,7 @@ series and sort rows in JSON charts.
 
 ```yaml
 dependencies:
-  plot_twist: ^1.1.1
+  plot_twist: ^1.2.0
 ```
 
 Paste this [complete example](https://github.com/glynskyi/plot_twist/blob/main/example/quick_start.dart) into `lib/main.dart`
@@ -97,7 +97,7 @@ A pan stops with half of the plot still filled, and zooming out stops at ten
 times the data. Set `limits` on a scale to change that: `ChartLimits.data()`
 keeps the window inside the data, and `ChartLimits()` lets it go anywhere.
 
-**Upgrading from 0.7.0?** Change the dependency to `^1.1.1`. Your existing
+**Upgrading from 0.7.0?** Change the dependency to `^1.2.0`. Your existing
 Dart code works as is. The public API in `package:plot_twist/plot_twist.dart`
 follows [semantic versioning](https://dart.dev/tools/pub/versioning).
 See the [changelog](https://pub.dev/packages/plot_twist/changelog) for earlier releases.
@@ -115,7 +115,7 @@ points on macOS and Android.
 | A bar chart, stacked bars or a mixed chart with two Y axes | [BarSeries](#bars-stacks-and-labels) | [Dual-axis chart of rain and temperature](https://glynskyi.github.io/plot_twist/#/a11) |
 | A scatter plot or bubble chart | [ScatterSeries](https://pub.dev/documentation/plot_twist/latest/plot_twist/ScatterSeries-class.html) | [Star map](https://glynskyi.github.io/plot_twist/#/a2) |
 | A streaming chart with a scrolling time series | [ChartData](#data) | [Realtime ECG](https://glynskyi.github.io/plot_twist/#/a15) |
-| A stock chart with OHLC candles and trading volume | [Candlesticks](#candlesticks) | [Financial chart with simulated trades](https://glynskyi.github.io/plot_twist/#/a26) |
+| A stock chart with OHLC candles, volume and a moving average | [Candlesticks](#candlesticks) | [Financial chart with simulated trades](https://glynskyi.github.io/plot_twist/#/a26) |
 | A pie chart, donut chart, gauge or radar chart | [PolarChart](#pie-gauge-and-radar) | [Polar charts](https://glynskyi.github.io/plot_twist/#/a21) |
 | A calendar heatmap or a matrix of values | [Heatmaps](#heatmaps) | [Activity by day and hour](https://glynskyi.github.io/plot_twist/#/a29) |
 | A hierarchy of groups and values | [Treemaps](#treemaps) | [Market sectors](https://glynskyi.github.io/plot_twist/#/a31) |
@@ -130,7 +130,7 @@ points on macOS and Android.
 <td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a2"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/scatter.webp" width="232" height="232" alt="A scatter plot of 50,000 stars, zoomed in around the pointer, with a tooltip on the nearest star"></a><br><b>Scatter</b><br> <sub>50,000 points · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a02_star_map.dart">code</a></sub></td>
 </tr>
 <tr>
-<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a26"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/candlestick.webp" width="232" height="232" alt="Daily candles with volume, zoomed out to years of history and back while the last candle trades"></a><br><b>Candlestick</b><br> <sub>with volume, live · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a26_candlesticks.dart">code</a></sub></td>
+<td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a26"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/candlestick.webp" width="232" height="232" alt="Daily candles, volume and a 20-day moving average, zoomed out to years of history and back"></a><br><b>Candlestick</b><br> <sub>with a moving average · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a26_candlesticks.dart">code</a></sub></td>
 <td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/gauge.webp" width="232" height="232" alt="A gauge whose ring follows a slider and turns red above 80 percent"></a><br><b>Gauge</b><br> <sub>follows a slider · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
 <td align="center"><a href="https://glynskyi.github.io/plot_twist/#/a21"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/grid/radar.webp" width="232" height="232" alt="A radar chart of two models; the tooltip lists both values of the trait under the pointer"></a><br><b>Radar</b><br> <sub>one tooltip for both · <a href="https://github.com/glynskyi/plot_twist/blob/main/example/lib/demos/a21_polar.dart">code</a></sub></td>
 </tr>
@@ -316,6 +316,34 @@ data.add(x, y); // live data: one notification, no widget rebuild
 data.prependAll(xs, ys); // older history
 data.removeFirst(100); // keep a window
 ```
+
+### Moving averages
+
+To compare daily readings with their seven-day average, give both lines the
+same data. A tap shows the reading and the average together.
+
+```dart
+Chart(
+  children: <Widget>[
+    LineSeries(data: readings, label: 'Daily'),
+    LineSeries(data: readings, movingAverage: 7, label: '7-day average'),
+    const ChartCrosshair(),
+    const ChartTooltip(),
+  ],
+)
+```
+
+`movingAverage: 7` takes the mean of the current row and the six preceding
+rows in the store. It counts samples, so a weekend without rows takes no
+space in the calculation. A missing value leaves a gap until seven consecutive
+readings are available. Panning and zooming keep the same averages, even when
+some of the readings are off screen.
+
+The line follows edits and new rows. To use the values elsewhere, keep
+`ChartData.movingAverage(readings, window: 7)` in state. It has the same x
+values as the original and a read-only column of averages. Dispose it when
+you stop using it. A [JSON line](https://github.com/glynskyi/plot_twist/blob/main/doc/charts_from_json.md#examples)
+accepts `"movingAverage": 7` too.
 
 ## Bars, stacks and labels
 
@@ -629,8 +657,10 @@ candles.addRow(time, <double>[open, high, low, close]); // the next candle opens
   open and the last close. A test checks this with 100,000 candles, and
   [Performance](#performance) has the frame times.
 
-The gallery's A26 demo adds volume bars on a second Y scale, a last-price pill
-on the axis and a last candle that trades live.
+To overlay the average of the last 20 closes, add
+`LineSeries(data: candles, column: 3, movingAverage: 20)` after the candles.
+The [live demo](https://glynskyi.github.io/plot_twist/#/a26) shows the
+average in the tooltip alongside the four prices and volume.
 
 ## Heatmaps
 
@@ -922,8 +952,9 @@ not import Material.
 ## Performance
 
 These numbers come from `example/test_driver/perf_test.dart`, run in profile
-mode on macOS on a MacBook Air with an Apple M4. The figures are the 90th
-percentile of UI-thread frame time and raster time:
+mode on macOS on a MacBook Air with an Apple M4. Both the Mac and phone
+measurements of A26 predate the moving average overlay. The figures are the
+90th percentile of UI-thread frame time and raster time:
 
 | Scenario | Frames | Build p90 | Raster p90 | Missed frames |
 |---|---|---|---|---|
@@ -978,7 +1009,7 @@ and a test fails if any demo goes over 120 lines.
 | A6 | Lazy widget markers | 82 | A23 | Navigator by composition | 90 |
 | A7 | Widgets as axis labels | 82 | A24 | Many small charts | 57 |
 | A8 | Custom series | 99 | A25 | Export to PNG | 85 |
-| A9 | Gestures that coexist | 113 | A26 | Candlesticks | 109 |
+| A9 | Gestures that coexist | 113 | A26 | Candlesticks | 117 |
 | A10 | One million points | 66 | A27 | Dials, rings and a rose chart | 113 |
 | A11 | Mixed series, two Y axes | 87 | A28 | Axis labels that fit | 79 |
 | A12 | Crosshair as shared state | 94 | A29 | Heatmaps | 108 |

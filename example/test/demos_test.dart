@@ -561,26 +561,39 @@ void main() {
     await tester.pump();
     final ChartController chart = ChartScope.of(tester.element(find.byType(ChartGrid))).controller;
     final ChartSeries candles = chart.series.firstWhere((ChartSeries s) => s.label == 'ACME');
+    final ChartSeries mean = chart.series.firstWhere((ChartSeries s) => s.label == 'SMA 20');
     String price(int day) => candles.valueAt(day.toDouble())!.toStringAsFixed(2);
+    double average(int day) {
+      double sum = 0;
+      for (int i = day - 19; i <= day; i++) {
+        sum += candles.valueAt(i.toDouble())!;
+      }
+      return sum / 20;
+    }
 
     // 5,000 days are loaded. The window shows the newest 90, with room for
     // two more, and the pill on the axis shows the last close.
     expect(candles.bounds()!.x!.max, 4999.35);
     expect(chart.x.range, const ChartRange(4911.35, 5001.35));
     expect(find.text(price(4999)), findsOneWidget);
+    expect(mean.valueAt(18), isNull);
+    expect(mean.valueAt(19), closeTo(average(19), 1e-10));
+    expect(mean.valueAt(4999), closeTo(average(4999), 1e-10));
 
     // A trade arrives every 100 ms and a day is 30 trades: the last candle
     // moves, then the next one opens and the window follows it.
     final String before = price(4999);
     await tester.pump(const Duration(milliseconds: 1000));
     expect(price(4999), isNot(before));
+    expect(mean.valueAt(4999), closeTo(average(4999), 1e-10));
     expect(find.text(price(4999)), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 2000));
     await tester.pump();
     expect(candles.valueAt(5000), isNotNull);
+    expect(mean.valueAt(5000), closeTo(average(5000), 1e-10));
     expect(chart.x.range, const ChartRange(4912.35, 5002.35));
 
-    // Pointing at a candle shows its four prices and its volume.
+    // Pointing at a candle shows its four prices, volume and moving average.
     chart.focus.value = const ChartFocus(x: 4990);
     await tester.pump();
     final ChartCandle pointed = chart
@@ -588,7 +601,9 @@ void main() {
         .map((ChartHit hit) => hit.datum)
         .whereType<ChartCandle>()
         .single;
-    expect(find.textContaining('C ${pointed.close.toStringAsFixed(2)}   Vol '), findsOneWidget);
+    expect(find.textContaining('C ${pointed.close.toStringAsFixed(2)}'), findsOneWidget);
+    expect(find.textContaining('Vol '), findsOneWidget);
+    expect(find.textContaining('SMA 20  ${average(4990).toStringAsFixed(2)}'), findsOneWidget);
     chart.focus.value = null;
 
     // Panning away stops the following until the scale is reset.

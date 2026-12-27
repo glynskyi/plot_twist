@@ -37,7 +37,7 @@ A demo counts as proof only if it follows three rules, which a test in
 3. It has at most 120 lines that are neither blank nor comments, after
    `dart format` at 100 columns.
 
-The 34 demos have 3,112 such lines in total, 92 on average.
+The 34 demos have 3,120 such lines in total, 92 on average.
 
 ## Summary
 
@@ -68,7 +68,7 @@ The 34 demos have 3,112 such lines in total, 92 on average.
 | A23 | Navigator by composition | nice | `a23_navigator.dart` | 90 | `ChartPositioned.span`, `panBy` |
 | A24 | Many small charts | nice | `a24_sparklines.dart` | 57 | `Sparkline`, `Sparkline.bars` |
 | A25 | Export | nice | `a25_export.dart` | 85 | `RepaintBoundary.toImage` |
-| A26 | Candlesticks | should | `a26_candlesticks.dart` | 109 | `CandlestickSeries`, `ChartCandle` |
+| A26 | Candlesticks | should | `a26_candlesticks.dart` | 117 | `CandlestickSeries`, `ChartCandle`, `LineSeries.movingAverage` |
 | A27 | Dials, rings and a rose chart | should | `a27_dials.dart` | 113 | `ChartPolarZones`, `ChartPolarDrag`, `RadialBarSeries.value`, `RoseSeries` |
 | A28 | Axis labels that fit | should | `a28_axis_labels.dart` | 79 | `ChartAxis.labelFit`, `ChartLabelFit`, `ChartAxis.labelRotation` |
 | A29 | Heatmaps | should | `a29_heatmaps.dart` | 108 | `HeatmapSeries`, `ChartData.fromColumns`, `ChartData.calendar` |
@@ -763,17 +763,18 @@ days need not take room, and a long history stays cheap to pan.
   open and the last close. A test renders 100,000 candles and checks every
   pixel column against the data.
 
-**Demo.** 5,000 trading days with volume bars on a second Y scale, a
-last-price pill on the axis, and a tooltip with the four prices and the
-volume. A timer trades the last candle ten times a second, and the window
-follows it until the user pans away. X is the number of the trading day and
+**Demo.** 5,000 trading days with volume bars on a second Y scale and a
+last-price pill on the axis. A `LineSeries` with `column: 3, movingAverage: 20`
+draws the mean of the last 20 closes. The tooltip shows it alongside the
+four prices and volume. A timer trades the last candle ten times a second.
+The window follows it until the user pans away. X is the number of the trading day and
 the axis labels turn it into a date, so weekends take no room.
 `style: CandleStyle.hollow` and `CandleStyle.ohlc` draw hollow candles and
-open-high-low-close bars. To show a moving average, plot the calculated
-values as a `LineSeries`.
+open-high-low-close bars.
 
-**Measured.** On macOS in profile mode, wheel-zooming the demo out to all
-5,000 days and back in, 90% of frames built in 2.7 ms or less and rastered in
+**Measured.** These runs predate the moving average overlay. On macOS in
+profile mode, wheel-zooming the demo out to all 5,000 days and back in,
+90% of frames built in 2.7 ms or less and rastered in
 1.7 ms or less. A chart of 100,000 candles in the driver, which is not a
 gallery demo, built 90% of its frames in 1.9 ms or less and rastered them in
 1.5 ms or less while zooming and panning. Neither missed a frame. The app window was

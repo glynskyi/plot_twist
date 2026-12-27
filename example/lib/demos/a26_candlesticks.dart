@@ -7,10 +7,9 @@ import 'package:plot_twist/plot_twist.dart';
 import '../shared/fake.dart';
 import '../shared/ui.dart';
 
-/// A26 — Candlesticks: 5,000 trading days with volume. The last candle trades
-/// live and the window follows it until you pan away. X counts trading days,
-/// so weekends take no room. Zoomed out, every pixel column is drawn as one
-/// candle.
+/// A26 — Candlesticks with volume and a 20-day moving average. The last
+/// candle trades live and the window follows it until you pan away. X counts
+/// trading days, so weekends take no room.
 class CandlesticksDemo extends StatefulWidget {
   const CandlesticksDemo({super.key});
 
@@ -112,6 +111,14 @@ class _CandlesticksDemoState extends State<CandlesticksDemo> {
               (_falls(row) ? down : up).withValues(alpha: 0.3),
         ),
         CandlestickSeries(data: days, label: 'ACME', upColor: up, downColor: down),
+        // Column 3 holds the close, including the price still trading.
+        LineSeries(
+          data: days,
+          column: 3,
+          movingAverage: 20,
+          label: 'SMA 20',
+          color: Theme.of(context).colorScheme.primary,
+        ),
         const ChartPanZoom(),
         const ChartCrosshair(),
         ChartTooltip(
@@ -119,11 +126,12 @@ class _CandlesticksDemoState extends State<CandlesticksDemo> {
             // Each hit of the candle series carries the four prices.
             final ChartHit hit = hits.firstWhere((ChartHit h) => h.datum is ChartCandle);
             final ChartCandle c = hit.datum! as ChartCandle;
+            final ChartHit? mean = hits.where((h) => h.series?.label == 'SMA 20').firstOrNull;
             String f(double price) => price.toStringAsFixed(2);
             return Pill(
-              '${_date(hit.x)}   O ${f(c.open)}  H ${f(c.high)}  L ${f(c.low)}  C ${f(c.close)}'
-              '   Vol ${days.value(hit.index!, 4).toStringAsFixed(1)}M',
-              color: c.isUp ? up : down,
+              '${_date(hit.x)}   Vol ${days.value(hit.index!, 4).toStringAsFixed(1)}M'
+              '${mean == null ? '' : '   SMA 20  ${f(mean.value)}'}\n'
+              'O ${f(c.open)}   H ${f(c.high)}   L ${f(c.low)}   C ${f(c.close)}',
             );
           },
         ),

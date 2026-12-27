@@ -3,7 +3,7 @@ description: >-
   Interactive, animated Flutter charts from JSON or real-time data. Pan and
   zoom time series. Line, area, bar, pie, gauge, radar, scatter, candlestick,
   sparkline, heatmap, treemap.
-version: 1.1.1
+version: 1.2.0
 homepage: https://glynskyi.github.io/plot_twist/
 documentation: https://github.com/glynskyi/plot_twist/tree/main/doc
 repository: https://github.com/glynskyi/plot_twist
@@ -35,7 +35,7 @@ topics:
 screenshots:
   - description: An interactive area chart with three gradient fills. The crosshair snaps to the nearest point and shows the platform, hour and visit count.
     path: doc/screenshots/a34.png
-  - description: A live candlestick chart with trading volume on a second Y axis.
+  - description: A live candlestick chart with a 20-day moving average and trading volume on a second Y axis.
     path: doc/screenshots/a26.png
   - description: A tooltip that is a widget, with an avatar, a small chart and a button.
     path: doc/screenshots/a04.png

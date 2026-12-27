@@ -34,6 +34,7 @@ class LineSeries extends StatefulWidget {
     super.key,
     required this.data,
     this.column = 0,
+    this.movingAverage,
     this.id,
     this.label,
     this.color,
@@ -59,6 +60,17 @@ class LineSeries extends StatefulWidget {
 
   /// Which value column of [data] to plot.
   final int column;
+
+  /// Draws a trailing simple moving average over this many rows.
+  ///
+  /// For example, `LineSeries(data: candles, column: 3, movingAverage: 20)`
+  /// follows the last 20 closing prices as the candles change. Each point
+  /// needs a full window of finite samples, including the current row. A
+  /// gap starts the count again. The same rule applies to [baseColumn].
+  ///
+  /// Leave null to draw the original values. To use the averages outside
+  /// this line, see [ChartData.movingAverage].
+  final int? movingAverage;
 
   /// Identifier of the series.
   final Object? id;
@@ -133,11 +145,42 @@ class _LineSeriesState extends State<LineSeries> {
   // Every build makes a new painter. What a dense line was reduced to is kept
   // here, so that a rebuild in the middle of a pan does not throw it away.
   _Slivers _slivers = _Slivers();
+  ChartData? _average;
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  void _listen() {
+    final int? window = widget.movingAverage;
+    _average = window == null
+        ? null
+        : ChartData.movingAverage(
+            widget.data,
+            window: window,
+            columns: <int>[widget.column, ?widget.baseColumn],
+          );
+  }
 
   @override
   void didUpdateWidget(LineSeries oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.data, widget.data)) _slivers = _Slivers();
+    if (!identical(oldWidget.data, widget.data) ||
+        oldWidget.movingAverage != widget.movingAverage ||
+        oldWidget.column != widget.column ||
+        oldWidget.baseColumn != widget.baseColumn) {
+      _average?.dispose();
+      _listen();
+      _slivers = _Slivers();
+    }
+  }
+
+  @override
+  void dispose() {
+    _average?.dispose();
+    super.dispose();
   }
 
   @override
@@ -153,8 +196,8 @@ class _LineSeriesState extends State<LineSeries> {
       clip: widget.clip && !dots,
       isolate: widget.isolate,
       painter: LineSeriesPainter(
-        data: widget.data,
-        column: widget.column,
+        data: _average ?? widget.data,
+        column: _average == null ? widget.column : 0,
         color: widget.color,
         width: widget.width,
         curve: widget.curve,
@@ -163,7 +206,7 @@ class _LineSeriesState extends State<LineSeries> {
         fillColor: widget.fillColor,
         fillGradient: widget.fillGradient,
         baseline: widget.baseline,
-        baseColumn: widget.baseColumn,
+        baseColumn: _average != null && widget.baseColumn != null ? 1 : widget.baseColumn,
         pointRadius: widget.pointRadius,
         xScale: widget.xScale,
         yScale: widget.yScale,

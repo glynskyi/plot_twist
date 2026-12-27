@@ -82,6 +82,16 @@ const Map<String, String> specSamples = <String, String>{
     {"type": "line", "name": "Forecast", "dash": true, "curve": "step", "data": [[4, 100], [5, 300], [6, 1000]]}
   ]
 }''',
+  'moving average': '''
+{
+  "title": "Orders",
+  "categories": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  "series": [
+    {"type": "bar", "name": "Daily orders", "data": [12, 9, 15, 21, 12, 18, 30]},
+    {"type": "line", "name": "3-day mean", "movingAverage": 3, "points": true,
+     "data": [12, 9, 15, 21, 12, 18, 30]}
+  ]
+}''',
   'scatter': '''
 {
   "title": "Height and weight",

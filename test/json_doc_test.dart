@@ -85,7 +85,7 @@ void main() {
       expect(find.byType(Chart), findsOneWidget, reason: text);
       drawn++;
     }
-    expect((drawn, wrong), (16, 1));
+    expect((drawn, wrong), (17, 1));
     // The README's descriptions too.
     final List<(String, String)> readme = blocksOf(File('README.md').readAsStringSync());
     final Iterable<String> descriptions = readme
@@ -226,11 +226,11 @@ void main() {
         _ => 0,
       };
 
-      expect(optional(ChartSpec.schema), 69);
+      final int count = optional(ChartSpec.schema);
       expect(optional(ChartSpec.strictSchema), 0);
       // Each of them is a property with a choice of types in the strict schema.
-      expect(choices(ChartSpec.strictSchema), 69);
-      expect(page, contains('`schema` has 69 optional properties'));
+      expect(choices(ChartSpec.strictSchema), count);
+      expect(page, contains('`schema` has $count optional properties'));
     });
 
     test('about versions and exceptions', () {

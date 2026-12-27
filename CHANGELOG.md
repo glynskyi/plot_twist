@@ -1,3 +1,18 @@
+## 1.2.0
+
+- Add a live simple moving average with `LineSeries(data: readings, movingAverage: 7)`.
+  Each point averages seven consecutive readings including the current one.
+  A gap restarts the count. The line, tooltip and automatic ranges follow
+  changes to the same data. The [live candlestick demo](https://glynskyi.github.io/plot_twist/#/a26)
+  uses `column: 3, movingAverage: 20` to follow the last 20 closes.
+- Use `ChartData.movingAverage(readings, window: 7)` to read or share the
+  averages outside the line. The result is a read-only store that listens to
+  the source until disposed.
+- A JSON `line` accepts `"movingAverage": 7`. It averages rows in x order.
+  `ChartSpec.check` reports invalid windows at their place in the description.
+- Development and CI now use Flutter 3.50.4. The package still supports
+  Flutter 3.41 and Dart 3.11.
+
 ## 1.1.1
 
 - `ChartSpec` now uses [ktx](https://pub.dev/packages/ktx) to group series

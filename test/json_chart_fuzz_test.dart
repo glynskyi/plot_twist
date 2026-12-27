@@ -72,7 +72,7 @@ const List<String> _names = <String>[
   'zoom', 'legend', 'colors', 'rows', 'steps', 'zones', 'needle', 'hole', 'axis', 'labels', //
   'referenceLines', 'reversed', 'show', 'title', 'prefix', 'suffix', 'weekStart', 'fill', //
   'curve', 'points', 'dash', 'width', 'style', 'grid', 'animate', 'tooltip', 'color', 'name', //
-  'from', 'to', 'label', 'version', 'description', 'upColor', 'downColor',
+  'from', 'to', 'label', 'version', 'description', 'upColor', 'downColor', 'movingAverage',
 ];
 
 void _damage(math.Random random, Object? root) {

@@ -553,6 +553,7 @@ final Map<String, Set<SpecSeriesType>> _appliesTo = <String, Set<SpecSeriesType>
   'width': _lines,
   'dash': _lines,
   'points': _lines,
+  'movingAverage': <SpecSeriesType>{SpecSeriesType.line},
   'style': <SpecSeriesType>{SpecSeriesType.candlestick},
   'upColor': <SpecSeriesType>{SpecSeriesType.candlestick},
   'downColor': <SpecSeriesType>{SpecSeriesType.candlestick},
@@ -1510,6 +1511,14 @@ class _Parser {
         }
       }
     }
+    int? movingAverage;
+    if (type == SpecSeriesType.line && !raw.failed && obj.has('movingAverage')) {
+      if (raw.xs.isEmpty) {
+        fail(obj.at('movingAverage'), 'needs at least one row of data');
+      } else {
+        movingAverage = obj.integer('movingAverage', min: 1, max: raw.xs.length);
+      }
+    }
     return SpecSeries(
       type: type,
       name: obj.string('name'),
@@ -1528,6 +1537,7 @@ class _Parser {
       width: obj.number('width', min: 0, max: 24) ?? 2,
       dash: obj.boolean('dash') ?? false,
       points: obj.boolean('points') ?? false,
+      movingAverage: movingAverage,
       style:
           obj.choice('style', const <String, CandleStyle>{
             'filled': CandleStyle.filled,

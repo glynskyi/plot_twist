@@ -14,7 +14,7 @@ circular layouts and `Sparkline` for a single trend without axes.
 |---|---|---|
 | [Pick the closest point on a gradient area chart](https://glynskyi.github.io/plot_twist/#/a34) | `LineSeries`, `ChartHitMode.nearest` and `ChartTooltip` | [Dart](../example/lib/demos/a34_nearest_point.dart) |
 | [Plot rain and temperature together](https://glynskyi.github.io/plot_twist/#/a11) | `BarSeries` and `LineSeries` with separate Y scales | [Dart](../example/lib/demos/a11_weather_combo.dart) |
-| [Update a candlestick chart with volume](https://glynskyi.github.io/plot_twist/#/a26) | `CandlestickSeries`, `ChartData.setValue` and `addRow` | [Dart](../example/lib/demos/a26_candlesticks.dart) |
+| [Plot a 20-day moving average over live candles](https://glynskyi.github.io/plot_twist/#/a26) | `CandlestickSeries` and `LineSeries` with `column: 3, movingAverage: 20` | [Dart](../example/lib/demos/a26_candlesticks.dart) |
 | [Explore a scatter plot in two dimensions](https://glynskyi.github.io/plot_twist/#/a2) | `ScatterSeries` and `ChartPanZoom` with `panY` and `zoomY` | [Dart](../example/lib/demos/a02_star_map.dart) |
 | [Compare shares, progress and categories](https://glynskyi.github.io/plot_twist/#/a21) | `PieSeries`, `RadialBarSeries` and `RadarSeries` | [Dart](../example/lib/demos/a21_polar.dart) |
 | [Build a draggable dial, progress rings or a rose chart](https://glynskyi.github.io/plot_twist/#/a27) | `ChartPolarDrag`, `RadialBarSeries.value` and `RoseSeries` | [Dart](../example/lib/demos/a27_dials.dart) |
