@@ -138,6 +138,8 @@ class ChartDataLabels extends StatefulWidget {
   /// more than one line.
   ///
   /// For one layer of a stack, `mark.value - mark.base!` is its own size.
+  /// A 100% stack shows the layer's percentage by default. Its original
+  /// value is available as `mark.share!.value`.
   final String? Function(ChartHit mark)? format;
 
   /// Where the labels sit.
@@ -359,6 +361,8 @@ class _DataLabelsPainter extends ChartPainter {
 
   // The value of [mark], written as the axis it is read from writes numbers.
   String _number(ChartHit mark, ChartView view) {
+    final ChartShare? share = mark.share;
+    if (share != null) return share.percent == 0 ? '' : '${locale.formatNumber(share.percent)}%';
     final ChartScaleView? scale = view.scales[mark.valueScale];
     return locale.formatNumber(
       mark.value,

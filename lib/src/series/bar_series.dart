@@ -593,6 +593,7 @@ class BarSeriesPainter extends ChartSeriesPainter {
       index: i,
       rect: rect,
       base: _base(i),
+      share: data.shareAt(i, column: column),
       valueAxis: direction,
     );
   }

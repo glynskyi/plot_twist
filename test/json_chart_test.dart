@@ -194,6 +194,98 @@ void main() {
     expect(all<ChartDataLabels>(tester)[2].format!(mark), '3');
   });
 
+  testWidgets('100% horizontal bars label shares and show counts with units', (tester) async {
+    final ChartController c = ChartController();
+    addTearDown(c.dispose);
+    await pumpChart(tester, specSamples['percent'], controller: c);
+    expect(c.x.range, const ChartRange(0, 100));
+    expect(find.text('100%'), findsOneWidget);
+    final List<ChartHit> hits = c.hitTest(
+      Offset(c.view!.x.toPixel(80), c.view!.y.toPixel(0)),
+      mode: ChartHitMode.nearestY,
+    );
+    final ChartHit retail = hits.singleWhere((hit) => hit.series!.id == 1);
+    expect(retail.share, (value: 20.0, percent: 40.0));
+    expect(all<ChartDataLabels>(tester).last.format!(retail), '40%');
+    await hover(
+      tester,
+      tester.getTopLeft(find.byType(BarSeries).first) +
+          Offset(c.view!.x.toPixel(80), c.view!.y.toPixel(0)),
+    );
+    expect(find.text('20 orders (40%)'), findsOneWidget);
+    expect(find.text('30 orders (60%)'), findsOneWidget);
+  });
+
+  testWidgets('percent stacks align gaps and normalize bars and areas on each axis separately', (
+    tester,
+  ) async {
+    await pumpChart(tester, '''
+      {"stacked":"percent","series":[
+        {"type":"area","data":[[2,3],[1,1],[3,null]]},
+        {"type":"area","data":[[1,3],[3,0]]},
+        {"type":"bar","data":[[1,1],[2,2]]},
+        {"type":"bar","data":[[1,1],[2,8]]},
+        {"type":"bar","axis":"y2","data":[[1,99]]}
+      ]}
+    ''');
+    final List<LineSeries> areas = all<LineSeries>(tester);
+    expect(areas.first.data.y(0), 25);
+    expect(areas.last.data.y(0), 100);
+    expect(areas.last.data.shareAt(1), (value: 0.0, percent: 0.0));
+    expect(areas.last.data.value(1, 1), 100);
+    expect(areas.last.data.y(2), 0);
+    final bars = all<BarSeries>(tester);
+    expect(bars[0].data.y(0), 50);
+    expect(bars[0].data.y(1), 20);
+    expect(bars[2].data.shareAt(0), (value: 99.0, percent: 100.0));
+  });
+
+  testWidgets('percent axes respect explicit ends and leave an ordinary second axis alone', (
+    tester,
+  ) async {
+    final c = ChartController();
+    addTearDown(c.dispose);
+    await pumpChart(tester, '''
+      {"stacked":"percent","y":{"max":120},"y2":{"suffix":" m","min":0,"max":1000},
+       "series":[{"type":"bar","data":[1,3]},{"type":"bar","data":[1,1]},
+                 {"type":"line","axis":"y2","data":[400,700]}]}
+    ''', controller: c);
+    final chart = only<Chart>(tester);
+    expect(c.y.range, const ChartRange(0, 120));
+    expect(chart.yScales['y2']!.range, const FixedRange(0, 1000));
+    expect(only<LineSeries>(tester).data.shareAt(0), isNull);
+    final other = all<ChartAxis>(tester).singleWhere((axis) => axis.scale == 'y2');
+    expect(other.format!(const ChartTick(400, '400')), '400 m');
+  });
+
+  testWidgets('rose labels use their own share of the radius', (tester) async {
+    final c = ChartController();
+    addTearDown(c.dispose);
+    await pumpChart(tester, '''
+      {"stacked":"percent","categories":["Jan","Feb","Mar"],"series":[
+        {"type":"rose","data":[3,1,1]},
+        {"type":"rose","data":[1,1,2],"labels":true}
+      ]}
+    ''', controller: c);
+    final roses = all<RoseSeries>(tester);
+    expect(roses.last.data.value(0, 1), 75);
+    expect(roses.last.data.y(0), 100);
+    expect(roses.last.data.shareAt(0), (value: 1.0, percent: 25.0));
+    final marks = <ChartHit>[];
+    c.series.last.visitMarks(c.view!, (mark) {
+      marks.add(mark);
+      return true;
+    });
+    expect(only<ChartDataLabels>(tester).format!(marks.first), '25%');
+    final sector = marks.first.sector!;
+    await hover(
+      tester,
+      tester.getTopLeft(find.byType(RoseSeries).last) +
+          sector.pointAt(sector.middleAngle, sector.middleRadius),
+    );
+    expect(find.text('1 (25%)'), findsOneWidget);
+  });
+
   testWidgets('only series of the same type and axis share a stack and its rows', (
     WidgetTester tester,
   ) async {

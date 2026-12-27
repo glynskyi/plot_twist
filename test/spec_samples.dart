@@ -57,6 +57,18 @@ const Map<String, String> specSamples = <String, String>{
     {"type": "bar", "name": "Partners", "data": [1, 2, 2, 3], "labels": true}
   ]
 }''',
+  'percent': '''
+{
+  "title": "Share of orders",
+  "categories": ["Jan", "Feb", "Mar"],
+  "stacked": "percent",
+  "horizontal": true,
+  "y": {"suffix": " orders"},
+  "series": [
+    {"type": "bar", "name": "Online", "data": [30, 60, 10], "labels": true},
+    {"type": "bar", "name": "Retail", "data": [20, 40, 30], "labels": true}
+  ]
+}''',
   'areas': '''
 {
   "title": "Energy mix",

@@ -464,6 +464,7 @@ class LineSeriesPainter extends ChartSeriesPainter {
         distance: distance,
         index: i,
         base: lower == null ? null : data.value(i, lower),
+        share: data.shareAt(i, column: column),
       ),
     );
   }
@@ -558,6 +559,7 @@ class LineSeriesPainter extends ChartSeriesPainter {
         distance: 0,
         index: i,
         base: lower == null ? null : data.value(i, lower),
+        share: data.shareAt(i, column: column),
       );
       if (!visit(mark)) return;
     }

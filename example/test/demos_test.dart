@@ -20,6 +20,7 @@ import 'package:plot_twist_example/demos/a30_json_chart.dart';
 import 'package:plot_twist_example/demos/a31_treemap.dart';
 import 'package:plot_twist_example/demos/a32_timeline.dart';
 import 'package:plot_twist_example/demos/a33_locale.dart';
+import 'package:plot_twist_example/demos/a35_percent_stack.dart';
 import 'package:plot_twist_example/main.dart';
 import 'package:plot_twist_example/shared/fake.dart';
 import 'package:plot_twist_example/shared/ui.dart';
@@ -865,6 +866,25 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('A35 keeps both counts and shares when switching bars and areas', (tester) async {
+    await pumpDemo(tester, const PercentStackDemo());
+    ChartData webBars() => tester.widget<BarSeries>(find.byType(BarSeries).first).data;
+    ChartData webAreas() => tester.widget<LineSeries>(find.byType(LineSeries).first).data;
+    expect(webBars().shareAt(0), (value: 30.0, percent: 60.0));
+    expect(webBars().shareAt(1), (value: 60.0, percent: 60.0));
+    await tester.tap(find.byType(FilterChip));
+    await tester.pumpAndSettle();
+    expect(webBars().y(0), 30);
+    await tester.tap(find.text('Areas'));
+    await tester.pumpAndSettle();
+    expect(webAreas().y(1), 60);
+    await tester.tap(find.byType(FilterChip));
+    await tester.pumpAndSettle();
+    expect(webAreas().shareAt(0), (value: 30.0, percent: 60.0));
+    expect(tester.widget<LineSeries>(find.byType(LineSeries).last).data.y(0), 100);
+    expect(tester.takeException(), isNull);
+  });
 
   group('each aspect is easy', () {
     final RegExp import = RegExp(r'''^import\s+'([^']+)'(?:\s+as\s+\w+)?;''', multiLine: true);

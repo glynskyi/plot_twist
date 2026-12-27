@@ -23,6 +23,8 @@ enum SpecSeriesType {
   treemap,
   timeline;
 
+  bool get stackable => this == bar || this == area || this == rose;
+
   /// The kind of chart a series of this type needs.
   SpecKind get kind => switch (this) {
     line || area || bar || scatter || candlestick => SpecKind.cartesian,
@@ -256,6 +258,7 @@ class SpecChart {
     this.grid = true,
     this.horizontal = false,
     this.stacked = false,
+    this.percent = false,
     this.stacks = const <List<int>>[],
     this.animate = true,
     this.colors,
@@ -280,9 +283,10 @@ class SpecChart {
   final bool grid;
   final bool horizontal;
   final bool stacked;
+  final bool percent;
 
   /// Indices in [series] of the layers of each stack, from bottom to top.
-  /// A series with no partner on its axis stands alone.
+  /// A series with no partner stands alone unless normalized to 100%.
   final List<List<int>> stacks;
 
   final bool animate;

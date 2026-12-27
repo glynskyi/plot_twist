@@ -240,7 +240,11 @@ class _Plan {
         for (final int i in stack) _store(series[i].xs, series[i].columns),
       ];
       // Bars with gains and losses stack away from zero on both sides.
-      final List<ChartData> tops = ChartData.stacked(layers, diverging: bars);
+      final List<ChartData> tops = ChartData.stacked(
+        layers,
+        diverging: bars,
+        percent: chart.percent,
+      );
       for (final ChartData layer in layers) {
         layer.dispose();
       }
@@ -513,6 +517,17 @@ class _Builder {
       ? null
       : (ChartTick tick) => tick.label.isEmpty ? '' : axis.decorate(tick.label);
 
+  // A line on the other axis keeps its own range and units.
+  bool _percentAxis(bool onY2) {
+    if (!chart.percent) return false;
+    final Iterable<SpecSeries> here = series.where((SpecSeries s) => s.onY2 == onY2);
+    return here.isNotEmpty && here.every((SpecSeries s) => s.type.stackable);
+  }
+
+  ChartTickFormatter? _valueFormat(SpecAxis axis, {bool onY2 = false}) => _percentAxis(onY2)
+      ? (ChartTick tick) => tick.label.isEmpty ? '' : '${tick.label}%'
+      : _format(axis);
+
   Widget _appear(Widget child, ChartAppearEffect effect) =>
       chart.animate ? ChartAppear(effect: effect, child: child) : child;
 
@@ -563,6 +578,9 @@ class _Builder {
   }
 
   ChartScale _valueScale(SpecAxis axis, {required bool onY2}) {
+    if (_percentAxis(onY2)) {
+      return LinearScale(range: _ends(axis, const FixedRange(0, 100)), reversed: axis.reversed);
+    }
     bool zero = false;
     bool labels = false;
     for (final SpecSeries s in series) {
@@ -695,6 +713,16 @@ class _Builder {
     return data.value(row) - data.value(row, 1);
   }
 
+  String? _label(int i, ChartHit mark, SpecAxis axis) {
+    final ChartShare? share = mark.share;
+    if (share != null) return share.percent == 0 ? null : '${number(share.percent)}%';
+    final double value = _own(i, mark);
+    return value.isNaN ? null : axis.decorate(number(value));
+  }
+
+  String _shareText(ChartShare share, SpecAxis axis) =>
+      '${axis.decorate(number(share.value))} (${number(share.percent)}%)';
+
   Widget _cartesianTip(BuildContext context, List<ChartHit> hits) {
     final List<_TipRow> rows = <_TipRow>[];
     // The place of the point closest to the pointer, and below it a row for
@@ -718,7 +746,9 @@ class _Builder {
       final int? row = hit.index;
       final ChartData? data = plan.data[id];
       String value;
-      if (datum is ChartCandle) {
+      if (hit.share case final ChartShare share) {
+        value = _shareText(share, axis);
+      } else if (datum is ChartCandle) {
         value =
             'O ${text(datum.open)}  H ${text(datum.high)}  L ${text(datum.low)}  '
             'C ${text(datum.close)}';
@@ -755,7 +785,7 @@ class _Builder {
       format: _format(x),
       labelFit: bands && !lying ? const ChartLabelFit.rotate() : const ChartLabelFit.hide(),
     );
-    final Widget valueAxis = ChartAxis(format: _format(y));
+    final Widget valueAxis = ChartAxis(format: _valueFormat(y));
     final SpecAxis first = lying ? x : y;
     final SpecAxis below = lying ? y : x;
     final bool dotsOnly = series.every((SpecSeries s) => s.type == SpecSeriesType.scatter);
@@ -774,7 +804,7 @@ class _Builder {
         ..._legendAt(SpecLegend.top, legend),
       ],
       right: <Widget>[
-        if (y2 != null && y2.show) ChartAxis(scale: 'y2', format: _format(y2)),
+        if (y2 != null && y2.show) ChartAxis(scale: 'y2', format: _valueFormat(y2, onY2: true)),
         if (y2 != null && y2.show && y2.title != null) _axisTitle(y2.title!, turned: true),
         ..._legendAt(SpecLegend.right, legend),
       ],
@@ -797,10 +827,7 @@ class _Builder {
               position: plan.hasBase[i] && !s.isRange
                   ? ChartDataLabelPosition.center
                   : ChartDataLabelPosition.outside,
-              format: (ChartHit mark) {
-                final double value = _own(i, mark);
-                return value.isNaN ? null : (s.onY2 ? y2 ?? y : y).decorate(number(value));
-              },
+              format: (ChartHit mark) => _label(i, mark, s.onY2 ? y2 ?? y : y),
             ),
         if (chart.zoom) const ChartPanZoom(),
         ..._pointer(
@@ -1226,7 +1253,9 @@ class _Builder {
       final Object? id = hit.series?.id;
       if (id is! int || id < 0 || id >= series.length) continue;
       final SpecSeries s = series[id];
-      String value = chart.y.decorate(number(hit.value));
+      String value = hit.share != null
+          ? _shareText(hit.share!, chart.y)
+          : chart.y.decorate(number(hit.value));
       if (s.type == SpecSeriesType.pie) {
         double total = 0;
         for (final double slice in s.columns.first) {
@@ -1291,7 +1320,12 @@ class _Builder {
       controller: controller,
       angle: BandScale(labels: names),
       radius: LinearScale(
-        range: _ends(chart.y, const FitDataRange(includeZero: true, padding: 0.05)),
+        range: _ends(
+          chart.y,
+          _percentAxis(false)
+              ? const FixedRange(0, 100)
+              : const FitDataRange(includeZero: true, padding: 0.05),
+        ),
       ),
       innerRadius: radar ? 0 : 0.12,
       margin: const EdgeInsets.symmetric(horizontal: 44, vertical: 24),
@@ -1333,10 +1367,7 @@ class _Builder {
           ),
         for (final (int i, SpecSeries s) in series.indexed)
           if (s.labels)
-            ChartDataLabels(
-              series: i,
-              format: (ChartHit mark) => chart.y.decorate(number(_own(i, mark))),
-            ),
+            ChartDataLabels(series: i, format: (ChartHit mark) => _label(i, mark, chart.y)),
         ..._pointer(
           crosshair: ChartCrosshair.point(showPoints: radar),
           tip: _polarTip,

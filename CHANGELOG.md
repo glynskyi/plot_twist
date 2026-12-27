@@ -1,3 +1,17 @@
+## 1.3.0
+
+- Add [100% stacked bars and areas](https://glynskyi.github.io/plot_twist/#/a35).
+  Use `ChartData.stacked(layers, percent: true)` and pass `baseColumn: 1`
+  to each series. Each position with a positive total reaches 100.
+  Values must be non-negative. Gaps contribute zero and a zero total
+  leaves the stack empty. Ordinary and diverging stacks work as before.
+- `ChartDataLabels` shows each layer's share. The default tooltip shows
+  both the original value and the percentage, such as `30 (60%)`.
+  Custom builders can read `hit.share` or `layer.shareAt(index)`.
+- JSON accepts `"stacked": "percent"` for bars, areas and rose series.
+  Stacks are normalized separately by type and axis. `ChartSpec.check`
+  points out negative values at their original positions.
+
 ## 1.2.0
 
 - Add a live simple moving average with `LineSeries(data: readings, movingAverage: 7)`.

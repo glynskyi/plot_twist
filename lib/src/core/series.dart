@@ -3,6 +3,7 @@ import 'dart:ui' show Color, Offset, Rect;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Axis;
 
+import '../data/chart_data.dart' show ChartShare;
 import 'chart_view.dart';
 import 'polar.dart';
 import 'range.dart';
@@ -62,6 +63,7 @@ class ChartHit {
     this.rect,
     this.sector,
     this.base,
+    this.share,
     this.valueAxis = Axis.vertical,
     this.label,
     this.color,
@@ -109,6 +111,13 @@ class ChartHit {
   /// the size of the mark itself.
   final double? base;
 
+  /// The original value and the percentage of a layer in a 100% stack.
+  ///
+  /// [value] remains the position of its top on the scale. For a layer of
+  /// 20 units above 30, [value] is 100 and [share] is
+  /// `(value: 20.0, percent: 40.0)`. Null for other marks.
+  final ChartShare? share;
+
   /// The direction the value runs in: vertical, except for horizontal bars.
   final Axis valueAxis;
 
@@ -145,6 +154,7 @@ class ChartHit {
     rect: rect,
     sector: sector,
     base: base,
+    share: share,
     valueAxis: valueAxis,
     label: label,
     color: color,
@@ -182,7 +192,7 @@ class ChartHitSet {
   // A cell of a heatmap keeps its place when its value changes, and a layer of
   // a stack may keep its top when its base does.
   static bool _same(ChartHit a, ChartHit b) =>
-      a.isSamePoint(b) && _equal(a.value, b.value) && _equal(a.base, b.base);
+      a.isSamePoint(b) && _equal(a.value, b.value) && _equal(a.base, b.base) && a.share == b.share;
 
   // Two missing numbers are the same one.
   static bool _equal(double? a, double? b) =>

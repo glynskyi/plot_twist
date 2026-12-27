@@ -1057,7 +1057,15 @@ class _Parser {
     final _Obj? y2Obj = _axisObject(root, 'y2', kind);
 
     final bool horizontal = root.boolean('horizontal') ?? false;
-    final bool stacked = root.boolean('stacked') ?? false;
+    final Object? stacking = root.raw('stacked');
+    final bool percent = stacking == 'percent';
+    final bool stacked = percent || stacking == true;
+    if (stacking != null && stacking is! bool && !percent) {
+      root.expected('stacked', 'true, false or "percent"');
+    }
+    if (percent && (kind == SpecKind.cartesian || kind == SpecKind.radial)) {
+      _checkPercent(raws);
+    }
     if (horizontal && kind == SpecKind.cartesian) {
       for (final _Raw raw in raws) {
         if (raw.type != SpecSeriesType.bar) {
@@ -1088,7 +1096,7 @@ class _Parser {
     } else if (kind == SpecKind.treemap) {
       _treemap(raws.first, given);
     }
-    final List<List<int>> stacks = stacked ? _alignStacks(raws) : const <List<int>>[];
+    final List<List<int>> stacks = stacked ? _alignStacks(raws, percent) : const <List<int>>[];
 
     final bool heatmap = kind == SpecKind.heatmap;
     final SpecAxis x;
@@ -1119,6 +1127,14 @@ class _Parser {
     final SpecAxis? y2 = y2Obj != null || raws.any((_Raw raw) => raw.onY2)
         ? _axis(y2Obj, null, kind, isValue: true)
         : null;
+    if (percent) {
+      for (final (String key, SpecAxis? axis) in [('y', y), ('y2', y2)]) {
+        if (axis?.type == SpecAxisType.log &&
+            raws.any((_Raw s) => s.type.stackable && s.onY2 == (key == 'y2'))) {
+          fail('$key.type', 'a 100% stack needs a linear value axis');
+        }
+      }
+    }
 
     final List<SpecLine> lines = kind == SpecKind.cartesian
         ? _lines(root, positions, hasY2: y2 != null)
@@ -1165,6 +1181,7 @@ class _Parser {
       grid: root.boolean('grid') ?? true,
       horizontal: horizontal,
       stacked: stacked,
+      percent: percent,
       stacks: stacks,
       animate: root.boolean('animate') ?? true,
       colors: root.colors('colors'),
@@ -1388,17 +1405,32 @@ class _Parser {
     }
   }
 
+  // Validate before sorting rows, so the path points into the input.
+  void _checkPercent(List<_Raw> raws) {
+    if (!raws.any((_Raw raw) => raw.type.stackable)) {
+      fail('stacked', '"percent" needs a bar, area or rose series');
+      return;
+    }
+    for (final _Raw raw in raws) {
+      if (raw.failed || !raw.type.stackable || raw.isRange) continue;
+      for (final (int i, double value) in raw.columns.first.indexed) {
+        if (value < 0) {
+          final String path = '${raw.obj.at('data')}[$i]';
+          fail(
+            raw.rawXs == null ? path : '$path[1]',
+            'a 100% stack cannot contain negative values',
+          );
+        }
+      }
+    }
+  }
+
   // Stacked series stand on each other row by row, so the series of a stack
   // get the same rows: a position one of them lacks becomes a gap.
-  List<List<int>> _alignStacks(List<_Raw> raws) {
-    const Set<SpecSeriesType> stackable = <SpecSeriesType>{
-      SpecSeriesType.bar,
-      SpecSeriesType.area,
-      SpecSeriesType.rose,
-    };
+  List<List<int>> _alignStacks(List<_Raw> raws, bool percent) {
     final List<_Raw> layers = <_Raw>[];
     for (final _Raw raw in raws) {
-      if (raw.failed || !stackable.contains(raw.type)) continue;
+      if (raw.failed || !raw.type.stackable) continue;
       if (raw.isRange) {
         fail(raw.obj.at('data'), 'a stacked series has one value for each position, not a range');
         continue;
@@ -1408,7 +1440,7 @@ class _Parser {
     final List<List<int>> stacks = <List<int>>[];
     final Iterable<List<_Raw>> groups = layers.groupBy((_Raw s) => (s.type, s.onY2)).values;
     for (final List<_Raw> stack in groups) {
-      if (stack.length < 2) continue;
+      if (stack.length < 2 && !percent) continue;
       stacks.add(<int>[for (final _Raw raw in stack) raw.index]);
       final List<double> all = <double>{for (final _Raw raw in stack) ...raw.xs}.toList()..sort();
       for (final _Raw raw in stack) {

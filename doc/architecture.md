@@ -10,7 +10,7 @@ everything, but an app developer must be able to add what a project needs
 without forking. The test case is a real one: draw a dot where the line
 crosses the Y axis, and keep it on the axis while the user scrolls.
 
-[aspects.md](aspects.md) lists the 34 things the architecture was checked
+[aspects.md](aspects.md) lists the 35 things the architecture was checked
 against.
 
 ## Why this design fits a chart
@@ -226,6 +226,13 @@ window quickly. `LineSeries` reduces dense rows per half-pixel column and
 `CandlestickSeries` per pixel column. A line counts its columns from the zero
 of the scale and keeps them, so a pan reduces only those that come into view.
 NaN marks a gap.
+
+`ChartData.stacked` takes a snapshot of aligned layers. Each row has an
+upper and lower edge for `BarSeries` or `LineSeries`. In percent mode the
+edges run from 0 to 100 and a third column keeps the original value.
+`ChartHit.share` carries the count and share to tooltips and labels. It
+also participates in hit-set equality because a count can change while
+its share stays the same.
 
 `ChartData.movingAverage` keeps a read-only store with the same x values
 and row ordinals as its source. It computes the first set of averages in one

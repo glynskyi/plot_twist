@@ -35,6 +35,7 @@ import 'demos/a31_treemap.dart';
 import 'demos/a32_timeline.dart';
 import 'demos/a33_locale.dart';
 import 'demos/a34_nearest_point.dart' show NearestPointDemo;
+import 'demos/a35_percent_stack.dart';
 import 'shared/ui.dart';
 
 /// One demo per aspect a chart package has to get right.
@@ -47,6 +48,14 @@ final List<Demo> demos = <Demo>[
     'a34_nearest_point.dart',
     (_) => const NearestPointDemo(),
     standalone: true,
+  ),
+  Demo(
+    'A35',
+    '100% stacked bars and areas',
+    'February had twice as many orders as January. Switch off 100% to see the counts, '
+        'or tap a month to see each channel’s orders and share.',
+    'a35_percent_stack.dart',
+    (_) => const PercentStackDemo(),
   ),
   Demo(
     'A1',

@@ -292,6 +292,10 @@ class ChartTooltip extends StatelessWidget {
   // is read from writes its values.
   static String _value(BuildContext context, ChartHit hit, List<ChartHit> hits) {
     final ChartLocaleData locale = ChartLocale.of(context);
+    final ChartShare? share = hit.share;
+    if (share != null) {
+      return '${locale.formatNumber(share.value)} (${locale.formatNumber(share.percent)}%)';
+    }
     final ChartScaleView? scale = _viewOf(context)?.scales[hit.valueScale];
     if (scale == null || !hit.value.isFinite) {
       return locale.formatNumber(_shown(context, hit, hits));
@@ -407,7 +411,8 @@ class ChartTooltip extends StatelessWidget {
   /// running total up to its top, so for a layer it shows the size,
   /// `hit.value - hit.base!`. A layer is recognized by the visible ones below
   /// it, which lead down to zero. On a time scale the value is a date, and on
-  /// a band scale it is the label of the band.
+  /// a band scale it is the label of the band. On a 100% stack it shows
+  /// the original value followed by the layer's percentage, such as 20 (40%).
   ///
   /// A builder can put this below or above something of its own. It then
   /// gives the [title] itself, for which there is [defaultTitle].
