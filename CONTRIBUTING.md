@@ -26,7 +26,7 @@ These are checked by tests, so a pull request that breaks them fails CI.
 
 ## Working on the code
 
-The repository pins Flutter 3.50.3 in `.fvmrc`. The package supports
+The repository pins Flutter 3.50.4 in `.fvmrc`. The package supports
 Flutter 3.41 and later.
 
 ```sh

@@ -58,7 +58,7 @@ Each demo has a source button and fits in a single Dart file.
 - [Line and bar chart with two Y axes](https://glynskyi.github.io/plot_twist/#/a11)
 - [Live time series](https://glynskyi.github.io/plot_twist/#/a15)
 - [Pie chart, gauge and radar chart](https://glynskyi.github.io/plot_twist/#/a21)
-- [Candlestick chart with volume](https://glynskyi.github.io/plot_twist/#/a26)
+- [Live candles with volume and a moving average](https://glynskyi.github.io/plot_twist/#/a26)
 - [Calendar heatmap](https://glynskyi.github.io/plot_twist/#/a29)
 - [Interactive JSON editor](https://glynskyi.github.io/plot_twist/#/a30) · **Copy main.dart**
 - [Treemap](https://glynskyi.github.io/plot_twist/#/a31)

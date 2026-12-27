@@ -188,6 +188,12 @@ const SpecProperties specSeriesProperties = <String, Map<String, Object?>>{
     'type': 'boolean',
     'description': 'Whether a line has a dot on each point. Default false.',
   },
+  'movingAverage': <String, Object?>{
+    'type': 'integer',
+    'description':
+        'For a line, plot the mean of this many consecutive values in x order, including '
+        'the current one. Use 1 to the number of rows. A null restarts the count.',
+  },
   'style': <String, Object?>{
     'type': 'string',
     'enum': <String>['filled', 'hollow', 'ohlc'],

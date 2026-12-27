@@ -138,7 +138,7 @@ the schema. Two of them, as their documentation read on 17 December 2026:
   names every property, so it is longer.
 - [Anthropic's strict tool use](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
   allows 24 optional properties and 16 with a choice of types in a request.
-  `schema` has 69 optional properties and `strictSchema` as many with a
+  `schema` has 70 optional properties and `strictSchema` as many with a
   choice, so there the format is a tool without `strict`.
 
 In both cases check the answer as above. The rules that span several
@@ -215,7 +215,7 @@ Every series has a `type`. All but a gauge have `data`.
 
 | `type` | A row of `data` | Properties of its own |
 |---|---|---|
-| `line` | `[x, y]` | `curve`, `width`, `dash`, `points` |
+| `line` | `[x, y]` | `curve`, `width`, `dash`, `points`, `movingAverage` |
 | `area` | `[x, y]` or `[x, low, high]` | `curve`, `width`, `dash`, `points` |
 | `bar` | `[x, y]` or `[x, low, high]` | |
 | `scatter` | `[x, y]` or `[x, y, size]` | |
@@ -264,6 +264,7 @@ The other properties of a series:
 | `axis` | `"y"`, `"y2"` | The value axis the series is measured on. |
 | `labels` | boolean | Each value is written at its mark. A pie writes the share of each slice beside it. Not for a treemap, whose tiles always show their values, or a timeline, whose bars show the labels of their rows. |
 | `curve` | `"linear"`, `"smooth"`, `"step"` | How a line or an area joins its points. |
+| `movingAverage` | integer from 1 to the number of rows | A line plots the mean of this many consecutive rows in x order, ending at the current row. A `null` starts the count again. Available from plot_twist 1.2.0. |
 | `width` | number | The width of a line. Default 2. |
 | `dash` | boolean | The line is dashed. |
 | `points` | boolean | The line has a dot on each point. |
@@ -349,6 +350,22 @@ stands at that position: a number, a category or a date.
 | `axis` | `"y"`, `"y2"` | The value axis a horizontal line is measured on. |
 
 ## Examples
+
+Daily orders and their three-day moving average. The first point on the
+line is Wednesday's mean of 12, 9 and 15. The tooltip shows both the day's
+orders and the average.
+
+```json
+{
+  "title": "Orders",
+  "categories": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  "series": [
+    {"type": "bar", "name": "Daily orders", "data": [12, 9, 15, 21, 12, 18, 30]},
+    {"type": "line", "name": "3-day mean", "movingAverage": 3, "points": true,
+     "data": [12, 9, 15, 21, 12, 18, 30]}
+  ]
+}
+```
 
 Bars and a line on two value axes, with a bar from a low to a high value:
 

@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import '../core/range.dart';
 
+part 'moving_average.dart';
+
 /// Column-oriented storage for the data of one series: an x column plus one
 /// or more value columns, held in typed arrays.
 ///
@@ -26,6 +28,35 @@ class ChartData extends ChangeNotifier {
   /// Creates a store from parallel lists of x and y values.
   factory ChartData.fromXY(List<double> x, List<double> y) =>
       ChartData(capacity: x.length)..addAll(x, y);
+
+  /// A live, read-only simple moving average of [source].
+  ///
+  /// Each output row keeps its x and averages the last [window] rows in
+  /// storage order, including that row. A window needs [window] finite
+  /// values. Until then, and after a gap, the result is NaN. A window of
+  /// one copies each finite value. [window] must be positive.
+  ///
+  /// [columns] selects one or more value columns, in output order. For
+  /// example, `ChartData.movingAverage(candles, window: 20, columns: [3])`
+  /// puts the average closing price in column 0.
+  ///
+  /// Keep the result in state, change [source] and dispose the result when
+  /// done to stop listening. For a single line, `LineSeries(movingAverage: …)`
+  /// manages this for you.
+  factory ChartData.movingAverage(
+    ChartData source, {
+    required int window,
+    List<int> columns = const <int>[0],
+  }) {
+    if (window < 1) throw RangeError.range(window, 1, null, 'window');
+    if (columns.isEmpty) {
+      throw ArgumentError.value(columns, 'columns', 'Select at least one column');
+    }
+    for (final int column in columns) {
+      RangeError.checkValueInInterval(column, 0, source.valueColumns - 1, 'column');
+    }
+    return _MovingAverage(source, window, columns);
+  }
 
   /// Creates a store from y values spaced [step] apart, starting at [start].
   factory ChartData.fromValues(Iterable<double> values, {double start = 0, double step = 1}) {
@@ -292,12 +323,20 @@ class ChartData extends ChangeNotifier {
     _length += count;
   }
 
-  void _changed({bool invalidateIndexes = false}) {
+  // Rows before this index are unchanged since the preceding revision.
+  // Null means rows were inserted or removed at the front. A column
+  // identifies a single edit by setValue.
+  int? _changedFrom;
+  int? _editedColumn;
+
+  void _changed({bool invalidateIndexes = false, int? from = 0, int? column}) {
     if (invalidateIndexes) {
       for (int c = 0; c < _indexes.length; c++) {
         _indexes[c] = null;
       }
     }
+    _changedFrom = from;
+    _editedColumn = column;
     _revision++;
     notifyListeners();
   }
@@ -310,7 +349,7 @@ class ChartData extends ChangeNotifier {
     _columns[0][row] = x;
     _columns[1][row] = y;
     _appended(1);
-    _changed();
+    _changed(from: _length - 1);
   }
 
   /// Appends a row with one value per value column.
@@ -323,7 +362,7 @@ class ChartData extends ChangeNotifier {
       _columns[c + 1][row] = values[c];
     }
     _appended(1);
-    _changed();
+    _changed(from: _length - 1);
   }
 
   /// Appends rows from parallel lists.
@@ -342,7 +381,7 @@ class ChartData extends ChangeNotifier {
       _columns[c + 1].setRange(row, row + count, values[c]);
     }
     _appended(count);
-    _changed();
+    _changed(from: _length - count);
   }
 
   /// Inserts rows before the first row. The visible window of a chart does
@@ -375,7 +414,7 @@ class ChartData extends ChangeNotifier {
     _start = row;
     _length += count;
     _firstOrdinal -= count;
-    _changed(invalidateIndexes: true);
+    _changed(invalidateIndexes: true, from: null);
   }
 
   /// Removes the first [count] rows.
@@ -386,7 +425,7 @@ class ChartData extends ChangeNotifier {
     _length -= n;
     _firstOrdinal += n;
     if (_length == 0) _sorted = true;
-    _changed(invalidateIndexes: true);
+    _changed(invalidateIndexes: true, from: null);
   }
 
   /// Removes the last [count] rows.
@@ -395,7 +434,7 @@ class ChartData extends ChangeNotifier {
     if (n <= 0) return;
     _length -= n;
     if (_length == 0) _sorted = true;
-    _changed(invalidateIndexes: true);
+    _changed(invalidateIndexes: true, from: _length);
   }
 
   /// Changes one value in place — for example the still-forming last point.
@@ -407,7 +446,7 @@ class ChartData extends ChangeNotifier {
     final Float64List values = _columns[column + 1];
     values[_start + index] = value;
     _indexes[column]?.update(values, _start, index);
-    _changed();
+    _changed(from: index, column: column);
   }
 
   /// Removes all rows.
