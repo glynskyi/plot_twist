@@ -218,6 +218,33 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   });
 
+  testWidgets('the room temperature rises two degrees above the target band', (tester) async {
+    final ChartData room = ChartData.fromValues([19, 16, 23, 26, 22]);
+    addTearDown(room.dispose);
+    await tester.pumpWidget(
+      host(
+        Chart(
+          left: const [ChartAxis()],
+          children: [
+            const ChartReferenceBand.y(
+              18,
+              24,
+              color: Color(0x3022C55E),
+              borderColor: Color(0xFF008059),
+              dash: [6, 4],
+              label: Text('Comfort zone'),
+              includeInRange: true,
+            ),
+            LineSeries(data: room, pointRadius: 3),
+          ],
+        ),
+      ),
+    );
+    final ChartReferenceBand band = tester.widget(find.byType(ChartReferenceBand));
+    expect(room.y(3) - band.to, 2);
+    expect(find.text('Comfort zone'), findsOneWidget);
+  });
+
   testWidgets('the crossing dot stays on the Y axis while the chart scrolls', (
     WidgetTester tester,
   ) async {
@@ -1311,7 +1338,7 @@ void main() {
       r'```dart\n(.*?)```',
       dotAll: true,
     ).allMatches(File('README.md').readAsStringSync());
-    expect(samples.length, 23);
+    expect(samples.length, 24);
     final String source = File('example/quick_start.dart').readAsStringSync().trim();
     expect(samples.first[1]!.trim(), source);
     expect(File('example/example.md').readAsStringSync(), contains('```dart\n$source\n```'));

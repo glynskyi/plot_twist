@@ -726,7 +726,7 @@ void main() {
       expect(problems(bars(<String, Object?>{'background': '#fff'})), <String>[
         'background: unknown property; the properties here are "version", "title", "description", '
             '"categories", "x", "y", "y2", "series", "stacked", "horizontal", "legend", '
-            '"tooltip", "zoom", "grid", "animate", "colors", "referenceLines"',
+            '"tooltip", "zoom", "grid", "animate", "colors", "referenceLines", "referenceBands"',
       ]);
       expect(problems(bars(<String, Object?>{'Title': 'x'})), <String>[
         'Title: unknown property; did you mean "title"?',
@@ -1188,6 +1188,134 @@ void main() {
           'referenceLines[4].x: expected a number, the name of a category or a date, got true',
           'referenceLines[5]: expected an object with a "y" or an "x", got the number 7',
         ],
+      );
+    });
+
+    test('reference bands report the exact end, scale or style in error', () {
+      final errors = ChartSpec.check(
+        bars({
+          'categories': ['A', 'B', 'C'],
+          'referenceBands': [
+            4,
+            {'label': 'Missing'},
+            {
+              'x': ['A', 'C'],
+              'y': [1, 2],
+            },
+            {'y': 3},
+            {
+              'y': [2],
+            },
+            {
+              'y': [2, 1],
+            },
+            {
+              'y': [2, 2],
+            },
+            {
+              'y': [null, 'nine'],
+            },
+            {
+              'x': ['C', 'A'],
+            },
+            {
+              'x': ['A', 'D'],
+            },
+            {
+              'x': ['B', 'C'],
+              'axis': 'y2',
+            },
+            {
+              'y': [1, 2],
+              'axis': 'y2',
+            },
+            {
+              'x': [true, double.infinity],
+            },
+            {
+              'y': [1, 2],
+              'borderColor': 'red',
+              'borderWidth': -1,
+              'dash': 1,
+              'includeInRange': 1,
+            },
+          ],
+        }),
+      );
+      expect(errors.map((e) => e.path), [
+        'referenceBands[0]',
+        'referenceBands[1]',
+        'referenceBands[2]',
+        'referenceBands[3].y',
+        'referenceBands[4].y',
+        'referenceBands[5].y[1]',
+        'referenceBands[6].y[1]',
+        'referenceBands[7].y[0]',
+        'referenceBands[7].y[1]',
+        'referenceBands[8].x[1]',
+        'referenceBands[9].x[1]',
+        'referenceBands[10].axis',
+        'referenceBands[11].axis',
+        'referenceBands[12].x[0]',
+        'referenceBands[12].x[1]',
+        'referenceBands[13].borderColor',
+        'referenceBands[13].borderWidth',
+        'referenceBands[13].dash',
+        'referenceBands[13].includeInRange',
+      ]);
+      expect(problems('{"series":[{"type":"pie","data":[1]}], "referenceBands":[]}'), [
+        'referenceBands: does not apply to a pie chart',
+      ]);
+    });
+
+    test('band ends must exist on their own scale', () {
+      expect(
+        ChartSpec.check({
+          'series': [
+            {
+              'type': 'line',
+              'data': [
+                [1, 1],
+                [2, 2],
+              ],
+              'axis': 'y2',
+            },
+          ],
+          'x': {'type': 'log'},
+          'y2': {'type': 'log'},
+          'referenceBands': [
+            {
+              'y': [-1, 1],
+            },
+            {
+              'y': [0, 3],
+              'axis': 'y2',
+            },
+            {
+              'x': [-100, 2],
+            },
+          ],
+        }).map((e) => e.path),
+        ['referenceBands[1].y[0]', 'referenceBands[2].x[0]'],
+      );
+      expect(
+        ChartSpec.check({
+          'series': [
+            {
+              'type': 'line',
+              'data': [
+                ['2026-03-01', 10],
+                ['2026-03-03', 12],
+              ],
+            },
+          ],
+          'referenceBands': [
+            {
+              'x': ['2026-03-02', 'tomorrow'],
+            },
+          ],
+        }).single.path,
+        'referenceBands[0].x[1]',
       );
     });
 
@@ -1745,6 +1873,7 @@ void main() {
       describes(specAxisProperties, 'axis');
       describes(specSeriesProperties, 'series');
       describes(specLineProperties, 'referenceLines');
+      describes(specBandProperties, 'referenceBands');
       describes(specZoneProperties, 'zones');
     });
 
@@ -1758,6 +1887,7 @@ void main() {
               'x' || 'y' || 'y2' => 'axis',
               'series' => 'series',
               'referenceLines' => 'line',
+              'referenceBands' => 'band',
               'zones' => 'zone',
               _ => '',
             };
@@ -1780,6 +1910,7 @@ void main() {
         for (final String name in specAxisProperties.keys) 'axis.$name',
         for (final String name in specSeriesProperties.keys) 'series.$name',
         for (final String name in specLineProperties.keys) 'line.$name',
+        for (final String name in specBandProperties.keys) 'band.$name',
         for (final String name in specZoneProperties.keys) 'zone.$name',
       };
       expect(declared.difference(used), isEmpty, reason: 'properties no sample uses');
@@ -1820,7 +1951,7 @@ void main() {
         expect(part['required'], properties.keys.toList(), reason: path);
         expect(part['additionalProperties'], isFalse, reason: path);
       }
-      expect(objects, 7, reason: 'the chart, three axes, a series, a zone and a line');
+      expect(objects, 8, reason: 'the chart, three axes, a series, a zone, a line and a band');
       expect(deepest, 3, reason: 'a zone of a series of the chart');
 
       // What was optional takes null, and keeps its description.

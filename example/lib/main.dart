@@ -36,6 +36,7 @@ import 'demos/a32_timeline.dart';
 import 'demos/a33_locale.dart';
 import 'demos/a34_nearest_point.dart' show NearestPointDemo;
 import 'demos/a35_percent_stack.dart';
+import 'demos/a36_target_bands.dart';
 import 'shared/ui.dart';
 
 /// One demo per aspect a chart package has to get right.
@@ -56,6 +57,14 @@ final List<Demo> demos = <Demo>[
         'or tap a month to see each channel’s orders and share.',
     'a35_percent_stack.dart',
     (_) => const PercentStackDemo(),
+  ),
+  Demo(
+    'A36',
+    'Target bands',
+    'Change the comfort range or hide the hours the fan ran. Tap a reading to see how far '
+        'it was from the target.',
+    'a36_target_bands.dart',
+    (_) => const TargetBandsDemo(),
   ),
   Demo(
     'A1',

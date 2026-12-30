@@ -10,7 +10,7 @@ Build a zoomable line chart, combine bars and lines in a multi-axis chart,
 or track a real-time data stream. Use any Flutter widget as a tooltip,
 marker or axis label.
 
-**[Try 35 live demos](https://glynskyi.github.io/plot_twist/)** ·
+**[Try 36 live demos](https://glynskyi.github.io/plot_twist/)** ·
 [Quick start](#quick-start) · [Chart recipes](https://github.com/glynskyi/plot_twist/blob/main/doc/README.md) ·
 [API reference](https://pub.dev/documentation/plot_twist/latest/plot_twist/) ·
 [Performance](#performance)
@@ -37,7 +37,7 @@ series and sort rows in JSON charts.
 
 ```yaml
 dependencies:
-  plot_twist: ^1.3.0
+  plot_twist: ^1.4.0
 ```
 
 Paste this [complete example](https://github.com/glynskyi/plot_twist/blob/main/example/quick_start.dart) into `lib/main.dart`
@@ -97,7 +97,7 @@ A pan stops with half of the plot still filled, and zooming out stops at ten
 times the data. Set `limits` on a scale to change that: `ChartLimits.data()`
 keeps the window inside the data, and `ChartLimits()` lets it go anywhere.
 
-**Upgrading from 0.7.0?** Change the dependency to `^1.3.0`. Your existing
+**Upgrading from 0.7.0?** Change the dependency to `^1.4.0`. Your existing
 Dart code works as is. The public API in `package:plot_twist/plot_twist.dart`
 follows [semantic versioning](https://dart.dev/tools/pub/versioning).
 See the [changelog](https://pub.dev/packages/plot_twist/changelog) for earlier releases.
@@ -114,6 +114,7 @@ points on macOS and Android.
 | A line graph or area chart with a million samples | [LineSeries](https://pub.dev/documentation/plot_twist/latest/plot_twist/LineSeries-class.html) | [Pan and zoom](https://glynskyi.github.io/plot_twist/#/a10) |
 | A bar chart, stacked bars or a mixed chart with two Y axes | [BarSeries](#bars-stacks-and-labels) | [Dual-axis chart of rain and temperature](https://glynskyi.github.io/plot_twist/#/a11) |
 | A 100% stacked bar or area chart | [ChartData.stacked](#100-stacked-bars-and-areas) | [Compare counts and shares](https://glynskyi.github.io/plot_twist/#/a35) |
+| A target range or a period of time | [ChartReferenceBand](#target-bands) | [Room temperature and fan hours](https://glynskyi.github.io/plot_twist/#/a36) |
 | A scatter plot or bubble chart | [ScatterSeries](https://pub.dev/documentation/plot_twist/latest/plot_twist/ScatterSeries-class.html) | [Star map](https://glynskyi.github.io/plot_twist/#/a2) |
 | A streaming chart with a scrolling time series | [ChartData](#data) | [Realtime ECG](https://glynskyi.github.io/plot_twist/#/a15) |
 | A stock chart with OHLC candles, volume and a moving average | [Candlesticks](#candlesticks) | [Financial chart with simulated trades](https://glynskyi.github.io/plot_twist/#/a26) |
@@ -195,6 +196,41 @@ why it fits a chart.
 
 The built-in series and behaviors are written against these same public
 APIs, and a test makes sure they import nothing else.
+
+### Target bands
+
+Put a `ChartReferenceBand.y` before the series to shade a target range
+behind it. Here the room reaches 26 °C, two degrees above the upper limit.
+
+```dart
+final ChartData room = ChartData.fromValues([19, 16, 23, 26, 22]);
+
+Chart(
+  left: const [ChartAxis()],
+  children: [
+    const ChartReferenceBand.y(
+      18, 24,
+      color: Color(0x3022C55E),
+      borderColor: Color(0xFF008059),
+      dash: [6, 4],
+      label: Text('Comfort zone'),
+      includeInRange: true,
+    ),
+    LineSeries(data: room, pointRadius: 3),
+  ],
+)
+```
+
+Use `ChartReferenceBand.x(start.chartValue, end.chartValue)` for a time
+interval. The label is a widget aligned within the visible part of the
+band as you pan and zoom. Omit the border settings for a plain fill.
+
+Use `scale` to pick a second axis. The axes fit the series by default.
+Set `includeInRange: true` to include the band in an automatic range.
+Fixed limits still apply. JSON charts accept
+[`referenceBands`](https://github.com/glynskyi/plot_twist/blob/main/doc/charts_from_json.md#reference-bands).
+
+<a href="https://glynskyi.github.io/plot_twist/#/a36"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/doc/screenshots/a36.png" width="720" alt="Hourly temperatures cross the green target range. A blue vertical band marks the four hours the fan ran."></a>
 
 ### The crossing dot
 
@@ -1045,24 +1081,24 @@ and a test fails if any demo goes over 120 lines.
 
 | | Aspect | Lines | | Aspect | Lines |
 |---|---|---|---|---|---|
-| A1 | Viewport controller | 76 | A18 | Accessibility | 95 |
-| A2 | 2D pan and zoom | 54 | A19 | Animated transitions | 78 |
-| A3 | Edge-crossing marker | 90 | A20 | Legend outside the chart | 68 |
-| A4 | Widgets as tooltips | 93 | A21 | Pie, gauge and radar | 113 |
-| A5 | Infinite history | 86 | A22 | Data-driven styling | 86 |
-| A6 | Lazy widget markers | 82 | A23 | Navigator by composition | 90 |
-| A7 | Widgets as axis labels | 82 | A24 | Many small charts | 57 |
-| A8 | Custom series | 99 | A25 | Export to PNG | 85 |
-| A9 | Gestures that coexist | 113 | A26 | Candlesticks | 117 |
-| A10 | One million points | 66 | A27 | Dials, rings and a rose chart | 113 |
-| A11 | Mixed series, two Y axes | 87 | A28 | Axis labels that fit | 79 |
-| A12 | Crosshair as shared state | 94 | A29 | Heatmaps | 108 |
-| A13 | Auto-fit Y | 61 | A30 | A chart from JSON | 120 |
-| A14 | Pluggable scales | 86 | A31 | Treemap | 117 |
-| A15 | Live data | 85 | A32 | Timeline | 116 |
-| A16 | Linked charts | 82 | A33 | Locale and right to left | 118 |
-| A17 | Editable annotations | 106 | A34 | Nearest point | 118 |
-| | | | A35 | 100% stacked bars and areas | 102 |
+| A1 | Viewport controller | 76 | A19 | Animated transitions | 78 |
+| A2 | 2D pan and zoom | 54 | A20 | Legend outside the chart | 68 |
+| A3 | Edge-crossing marker | 90 | A21 | Pie, gauge and radar | 113 |
+| A4 | Widgets as tooltips | 93 | A22 | Data-driven styling | 86 |
+| A5 | Infinite history | 86 | A23 | Navigator by composition | 90 |
+| A6 | Lazy widget markers | 82 | A24 | Many small charts | 57 |
+| A7 | Widgets as axis labels | 82 | A25 | Export to PNG | 85 |
+| A8 | Custom series | 99 | A26 | Candlesticks | 117 |
+| A9 | Gestures that coexist | 113 | A27 | Dials, rings and a rose chart | 113 |
+| A10 | One million points | 66 | A28 | Axis labels that fit | 79 |
+| A11 | Mixed series, two Y axes | 87 | A29 | Heatmaps | 108 |
+| A12 | Crosshair as shared state | 94 | A30 | A chart from JSON | 120 |
+| A13 | Auto-fit Y | 61 | A31 | Treemap | 117 |
+| A14 | Pluggable scales | 86 | A32 | Timeline | 116 |
+| A15 | Live data | 85 | A33 | Locale and right to left | 118 |
+| A16 | Linked charts | 82 | A34 | Nearest point | 118 |
+| A17 | Editable annotations | 106 | A35 | 100% stacked bars and areas | 102 |
+| A18 | Accessibility | 95 | A36 | Target bands | 120 |
 
 ```sh
 cd example

@@ -204,6 +204,7 @@ default.
 | `animate` | boolean | The series are drawn in when the chart appears. Default true. |
 | `colors` | list of colours | The colours of the series, or of the slices of a pie, in order. Left out, the chart uses the palette of the `ChartTheme` around it. |
 | `referenceLines` | list of lines | Lines across the plot, such as a target. |
+| `referenceBands` | list of bands | Shade a target range or a time interval behind the data. |
 | `version` | `1` | The version of the format. |
 
 A colour is a hex string: `"#RGB"`, `"#RRGGBB"`, or with the opacity last,
@@ -349,6 +350,42 @@ stands at that position: a number, a category or a date.
 | `dash` | boolean | Default true. |
 | `axis` | `"y"`, `"y2"` | The value axis a horizontal line is measured on. |
 
+### Reference bands
+
+Since plot_twist 1.4.0, a chart of lines, areas, bars, scatter points or
+candlesticks can shade intervals behind the series. In this example the
+green strip marks the target range and the blue strip covers Tuesday.
+
+```json
+{
+  "title": "Room temperature",
+  "categories": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  "y": {"suffix": " °C"},
+  "series": [{"type": "line", "points": true, "data": [19, 16, 23, 26, 22]}],
+  "referenceBands": [
+    {"y": [18, 24], "color": "#22C55E30", "label": "Comfort zone",
+     "borderColor": "#008059", "borderWidth": 1.5, "dash": true},
+    {"x": ["Tue", "Tue"], "color": "#4E79A722"}
+  ]
+}
+```
+
+Give each band exactly one pair, `x` or `y`. Write the lower end first,
+even on a reversed axis. Both ends on a log scale must be positive.
+For horizontal bars, `y` still means values and `x` still means positions.
+
+| Property | Value | Effect |
+|---|---|---|
+| `y` | two numbers | The lower and upper limits of the target. |
+| `x` | two numbers, ISO dates or category names | A position interval. Categories include both end cells. Repeat a name to shade just that cell. |
+| `axis` | `"y"` or `"y2"` | Selects the value axis for a `y` pair. |
+| `color` | colour | Fill colour with optional opacity last. The default is translucent. |
+| `borderColor` | colour | Draws a line at each end. The default is a plain fill. |
+| `borderWidth` | number from 0 to 24 | Width of both lines in logical pixels. Setting a width draws the edges, and zero hides them. |
+| `dash` | boolean | Set to true for dashed edges. |
+| `label` | string | Short text in the visible part of the band. |
+| `includeInRange` | boolean | Include both ends when fitting an axis. Defaults to true for `y` and false for `x`. Explicit limits still apply. |
+
 ## Examples
 
 Daily orders and their three-day moving average. The first point on the
@@ -440,7 +477,7 @@ Labels show each layer's percentage. The tooltip for January shows
 `30 orders (60%)` and `20 orders (40%)`. On an axis with only percentage
 stacks, the default range is 0–100 and ticks include a percent sign.
 The axis prefix and suffix apply to the original counts in the tooltip.
-Explicit axis limits and reference lines are in percentage points.
+Axis limits, reference lines and reference bands use percentage points.
 
 Bars, areas and roses are grouped by type and value axis. Each group
 has its own totals, including a group of one. A positive value on its

@@ -1,6 +1,6 @@
 # Coming from charts_flutter
 
-Use `plot_twist: ^1.3.0` with Flutter 3.41 or later. The [quick start](../README.md#quick-start)
+Use `plot_twist: ^1.4.0` with Flutter 3.41 or later. The [quick start](../README.md#quick-start)
 shows a complete app using only Flutter widgets and plot_twist.
 
 This page maps the concepts of `charts_flutter` onto plot_twist and shows
@@ -46,7 +46,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Charts and data
 
-| charts_flutter | plot_twist 1.3.0 | Notes |
+| charts_flutter | plot_twist 1.4.0 | Notes |
 |---|---|---|
 | `LineChart`, `BarChart`, `TimeSeriesChart`, `ScatterPlotChart` | `Chart` with `LineSeries`, `BarSeries` or `ScatterSeries` children | |
 | `OrdinalComboChart`, `NumericComboChart`, `customSeriesRenderers` with `rendererIdKey` | several series in one `Chart` | There are no renderer ids: each series is a widget with its own parameters. |
@@ -62,7 +62,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Renderers
 
-| charts_flutter | plot_twist 1.3.0 | Notes |
+| charts_flutter | plot_twist 1.4.0 | Notes |
 |---|---|---|
 | `LineRendererConfig(includeArea: true)` | `LineSeries(fillColor:)` or `fillGradient:` | |
 | `LineRendererConfig(stacked: true)` | `ChartData.stacked(layers)` and `LineSeries(baseColumn: 1)` | `stacked` returns a store per layer with its top and its base. |
@@ -81,7 +81,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Axes
 
-| charts_flutter | plot_twist 1.3.0 | Notes |
+| charts_flutter | plot_twist 1.4.0 | Notes |
 |---|---|---|
 | `domainAxis`, `primaryMeasureAxis` | `Chart(x:, y:)` and a `ChartAxis` in a side slot | An axis measures its labels and sizes its gutter. Without a `ChartAxis` there is no axis. |
 | `secondaryMeasureAxis`, `disjointMeasureAxes`, `measureAxisIdKey` | `Chart(yScales: {'id': …})`, `ChartAxis(scale: 'id')`, `yScale: 'id'` on the series | |
@@ -102,7 +102,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Behaviors and selection
 
-| charts_flutter | plot_twist 1.3.0 | Notes |
+| charts_flutter | plot_twist 1.4.0 | Notes |
 |---|---|---|
 | `PanAndZoomBehavior`, `PanBehavior` | `ChartPanZoom()` | `zoomX: false` pans only; `panY` and `zoomY` add the other axis. |
 | `SelectNearest`, `LinePointHighlighter`, `DomainHighlighter` | `ChartCrosshair()` | A hovering mouse, a tap or a long press sets the focus. `mode` picks the points at an x, at a y, or the single nearest point. |
@@ -112,7 +112,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 | `SeriesLegend` | `ChartLegend()` in a side slot | It reports taps through `onSeriesTap`; which series is `visible` is your state. |
 | `DatumLegend` | `ChartLegend()` | A `PieSeries` with `labels` gets one item per slice. |
 | `ChartTitle` | a `Text` in a side slot | Any widget can be docked beside the plot. |
-| `RangeAnnotation` with `RangeAnnotationSegment` | `ChartPositioned.span(x1:, x2:)` | Any widget, stretched over a range of data. |
+| `RangeAnnotation` with `RangeAnnotationSegment` | `ChartReferenceBand.x(from, to)` or `ChartReferenceBand.y(from, to)` | [A36](https://glynskyi.github.io/plot_twist/#/a36) shows the fill, edges and label. Use `ChartPositioned.span` to stretch a widget across a range. |
 | `LineAnnotationSegment` | `ChartReferenceLine.x(…)`, `ChartReferenceLine.y(…)` | With an optional label. |
 | `Slider` | a `ChartPositioned` widget that is dragged | [A17](https://glynskyi.github.io/plot_twist/#/a17) |
 | `DomainA11yExploreBehavior` | `Chart(semanticLabel:)` and `Semantics` nodes over the bars | [A18](https://glynskyi.github.io/plot_twist/#/a18) |
@@ -382,7 +382,7 @@ What changes:
 - **Sparklines.** `Sparkline` and `Sparkline.bars` draw a list of values in a
   cell of a table or a row of a list. [A24](https://glynskyi.github.io/plot_twist/#/a24)
 
-[aspects.md](aspects.md) describes all 35 aspects, and
+[aspects.md](aspects.md) describes all 36 aspects, and
 [architecture.md](architecture.md) explains the design.
 
 ## Custom renderers and values

@@ -85,7 +85,7 @@ void main() {
       expect(find.byType(Chart), findsOneWidget, reason: text);
       drawn++;
     }
-    expect((drawn, wrong), (18, 1));
+    expect((drawn, wrong), (19, 1));
     // The README's descriptions too.
     final List<(String, String)> readme = blocksOf(File('README.md').readAsStringSync());
     final Iterable<String> descriptions = readme
@@ -107,6 +107,7 @@ void main() {
       specAxisProperties.keys,
       specSeriesProperties.keys,
       specLineProperties.keys,
+      specBandProperties.keys,
     ]) {
       for (final String name in names) {
         expect(page, contains('`$name`'), reason: name);

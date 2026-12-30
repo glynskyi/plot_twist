@@ -1,4 +1,4 @@
-# The 35 aspects
+# The 36 aspects
 
 This is the list of things a Flutter chart library is judged on, why each one
 matters, and how plot_twist meets it. Each aspect has one demo in
@@ -23,7 +23,7 @@ JSON, treemaps, project timelines and localization. These demos draw on
 use cases from Flutter chart packages, requests for better axis labels and
 the way Flutter handles numbers, dates and text direction. A34 covers
 selecting a sample by distance on screen. A35 compares proportions across
-groups of different sizes.
+groups of different sizes. A36 shows target ranges and time intervals.
 
 ## What "easy" means here
 
@@ -38,7 +38,7 @@ A demo counts as proof only if it follows three rules, which a test in
 3. It has at most 120 lines that are neither blank nor comments, after
    `dart format` at 100 columns.
 
-The 35 demos have 3,222 such lines in total, 92 on average.
+The 36 demos have 3,342 such lines in total, 93 on average.
 
 ## Summary
 
@@ -79,6 +79,7 @@ The 35 demos have 3,222 such lines in total, 92 on average.
 | A33 | Locale, right to left and theme | should | `a33_locale.dart` | 118 | `ChartLocale`, `Chart.textDirection`, `ChartThemeData.fromColors` |
 | A34 | Nearest point on an area chart | should | `a34_nearest_point.dart` | 118 | `LineSeries`, `ChartHitMode.nearest`, `ChartTooltip` |
 | A35 | 100% stacked bars and areas | should | `a35_percent_stack.dart` | 102 | `ChartData.stacked`, `BarSeries`, `LineSeries`, `ChartHit.share` |
+| A36 | Target bands | should | `a36_target_bands.dart` | 120 | `ChartReferenceBand.x`, `ChartReferenceBand.y` |
 
 ---
 
@@ -1128,6 +1129,23 @@ each position independently. `ChartDataLabels` shows the shares and
 **Demo.** [Monthly orders](https://glynskyi.github.io/plot_twist/#/a35).
 Switch between bars and areas, then toggle **100%** to see the counts.
 
+## A36. Target bands
+
+**What it is.** A horizontal strip marks a range of acceptable values.
+A vertical strip marks the period when the fan was on.
+
+**Why it matters.** A reading of 23 °C is in range for an 18–24 °C
+target and one degree too warm for a 20–22 °C target. With both strips
+visible you can see when the room cooled down.
+
+**In plot_twist.** `ChartReferenceBand` draws a fill and optional edges
+on the chosen scale. Its widget label follows the visible part of the strip.
+Only the actual ends have borders, even when you zoom past one of them.
+
+**Demo.** [Room temperature](https://glynskyi.github.io/plot_twist/#/a36).
+Change the target, toggle **Fan hours** and tap a reading to see the
+difference from the nearest limit when the temperature is out of range.
+
 ---
 
 ## How the demos were checked
@@ -1135,7 +1153,7 @@ Switch between bars and areas, then toggle **100%** to see the counts.
 - **Automated.** `example/test/demos_test.dart` runs every demo with a real
   font: it builds it, hovers, drags, scrolls the wheel, disposes it, and fails
   on any exception. It also writes a screenshot of each demo to
-  `example/build/screenshots/`. A18, A19, A21, A24 and A26 to A35 have a
+  `example/build/screenshots/`. A18, A19, A21, A24 and A26 to A36 have a
   test of their own for what their descriptions claim.
 - **In Chrome.** The web build was used to check gestures and interaction
   in demos A1 through A33.
