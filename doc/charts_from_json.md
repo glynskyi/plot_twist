@@ -138,7 +138,7 @@ the schema. Two of them, as their documentation read on 17 December 2026:
   names every property, so it is longer.
 - [Anthropic's strict tool use](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
   allows 24 optional properties and 16 with a choice of types in a request.
-  `schema` has 70 optional properties and `strictSchema` as many with a
+  `schema` has 80 optional properties and `strictSchema` as many with a
   choice, so there the format is a tool without `strict`.
 
 In both cases check the answer as above. The rules that span several
