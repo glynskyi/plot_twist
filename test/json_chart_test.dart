@@ -60,6 +60,111 @@ void main() {
     });
   }
 
+  testWidgets('reference bands sit behind the data and keep their CSS colours and labels', (
+    WidgetTester tester,
+  ) async {
+    await pumpChart(tester, specSamples['bands']);
+    final Chart chart = only<Chart>(tester);
+    final bands = all<ChartReferenceBand>(tester);
+    expect(chart.children.take(2), bands);
+    expect(bands.first.direction, Axis.horizontal);
+    expect((bands.first.from, bands.first.to), (18.0, 24.0));
+    expect(bands.first.color, const Color(0x3022C55E));
+    expect(bands.first.borderColor, const Color(0xFF008059));
+    expect(bands.first.borderWidth, 1.5);
+    expect(bands.first.dash, isNotEmpty);
+    expect(find.text('Comfort zone'), findsOneWidget);
+    expect(bands.last.direction, Axis.vertical);
+    expect((bands.last.from, bands.last.to), (0.5, 1.5));
+    expect(bands.last.includeInRange, isFalse);
+    expect(bands.last.dash, isNull);
+  });
+
+  testWidgets('a date band and a target on y2 leave the primary range and hits alone', (
+    WidgetTester tester,
+  ) async {
+    final ChartController c = ChartController();
+    addTearDown(c.dispose);
+    await pumpChart(tester, {
+      'series': [
+        {
+          'type': 'line',
+          'data': [
+            ['2026-03-01', 10],
+            ['2026-03-04', 20],
+          ],
+        },
+        {
+          'type': 'line',
+          'axis': 'y2',
+          'data': [
+            ['2026-03-01', 5],
+            ['2026-03-04', 9],
+          ],
+        },
+      ],
+      'referenceBands': [
+        {
+          'x': ['2026-03-02', '2026-03-03'],
+        },
+        {
+          'y': [100, 120],
+          'axis': 'y2',
+        },
+        {
+          'y': [50, 80],
+          'includeInRange': false,
+        },
+      ],
+      'referenceLines': [
+        {'y': 12},
+      ],
+    }, controller: c);
+    final bands = all<ChartReferenceBand>(tester);
+    expect(bands[0].from, DateTime(2026, 3, 2).chartValue);
+    expect(bands[0].to, DateTime(2026, 3, 3).chartValue);
+    expect(bands[1].scale, 'y2');
+    expect(c.scale('y2').range.max, greaterThanOrEqualTo(120));
+    expect(c.y.range.max, lessThan(30));
+    expect(c.hitsAt(DateTime(2026, 3, 1).chartValue), hasLength(2));
+    expect(only<ChartReferenceLine>(tester).value, 12);
+  });
+
+  testWidgets('horizontal 100% bars turn both bands with the axes', (tester) async {
+    final ChartController c = ChartController();
+    addTearDown(c.dispose);
+    await pumpChart(tester, {
+      'horizontal': true,
+      'stacked': 'percent',
+      'series': [
+        {
+          'type': 'bar',
+          'data': [2, 3, 4],
+        },
+        {
+          'type': 'bar',
+          'data': [8, 7, 6],
+        },
+      ],
+      'referenceBands': [
+        {
+          'x': ['2', '3'],
+        },
+        {
+          'y': [20, 40],
+        },
+      ],
+    }, controller: c);
+    final bands = all<ChartReferenceBand>(tester);
+    expect(bands[0].direction, Axis.horizontal);
+    expect(bands[0].scale, kChartY);
+    expect((bands[0].from, bands[0].to), (0.5, 2.5));
+    expect(bands[1].direction, Axis.vertical);
+    expect(bands[1].scale, kChartX);
+    expect((bands[1].from, bands[1].to), (20.0, 40.0));
+    expect(c.x.range, const ChartRange(0, 100));
+  });
+
   testWidgets('a JSON line averages sorted samples and shows the mean in its tooltip', (
     WidgetTester tester,
   ) async {

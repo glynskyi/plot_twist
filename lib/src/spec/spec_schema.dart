@@ -107,6 +107,50 @@ const SpecProperties specLineProperties = <String, Map<String, Object?>>{
   },
 };
 
+/// The properties of a reference band.
+const SpecProperties specBandProperties = <String, Map<String, Object?>>{
+  'y': <String, Object?>{
+    'type': 'array',
+    'items': _number,
+    'description': 'Two values in increasing order, such as [18, 24]. Give either y or x.',
+  },
+  'x': <String, Object?>{
+    'type': 'array',
+    'items': <String, Object?>{
+      'anyOf': <Object?>[_number, _string],
+    },
+    'description':
+        'Two positions in order. Use numbers, dates or category names. Both categories '
+        'are included. Repeat a name to shade just that category.',
+  },
+  'axis': <String, Object?>{
+    'type': 'string',
+    'enum': <String>['y', 'y2'],
+    'description': 'The value axis of a band given by y. Default "y".',
+  },
+  'label': <String, Object?>{'type': 'string', 'description': 'A short text inside the band.'},
+  'color': <String, Object?>{
+    'type': 'string',
+    'description': 'The fill colour, such as "#22C55E30" with the opacity last.',
+  },
+  'borderColor': <String, Object?>{
+    'type': 'string',
+    'description': 'The colour of the two edges: $_colorHint. By default the band has no edges.',
+  },
+  'borderWidth': <String, Object?>{
+    'type': 'number',
+    'description': 'Edge width in logical pixels from 0 to 24. Zero hides both edges.',
+  },
+  'dash': <String, Object?>{
+    'type': 'boolean',
+    'description': 'Set to true to draw dashed edges. Default false.',
+  },
+  'includeInRange': <String, Object?>{
+    'type': 'boolean',
+    'description': 'Include both ends in automatic ranges. Default true for y and false for x.',
+  },
+};
+
 /// The properties of a series.
 const SpecProperties specSeriesProperties = <String, Map<String, Object?>>{
   'type': <String, Object?>{
@@ -374,6 +418,15 @@ final SpecProperties specRootProperties = <String, Map<String, Object?>>{
       'additionalProperties': false,
     },
     'description': 'Lines across the plot at one value each, such as a target or a limit.',
+  },
+  'referenceBands': <String, Object?>{
+    'type': 'array',
+    'items': <String, Object?>{
+      'type': 'object',
+      'properties': specBandProperties,
+      'additionalProperties': false,
+    },
+    'description': 'Shade intervals such as target ranges or weekends behind the series.',
   },
 };
 

@@ -258,6 +258,8 @@ const Map<String, String> _synonyms = <String, String>{
   'dataLabels': 'labels',
   'lines': 'referenceLines',
   'annotations': 'referenceLines',
+  'bands': 'referenceBands',
+  'plotBands': 'referenceBands',
   'palette': 'colors',
   'pan': 'zoom',
   'orientation': 'horizontal',
@@ -595,6 +597,7 @@ const Map<String, Set<SpecKind>> _rootAppliesTo = <String, Set<SpecKind>>{
   'zoom': <SpecKind>{SpecKind.cartesian, SpecKind.timeline},
   'grid': <SpecKind>{SpecKind.cartesian, SpecKind.radial, SpecKind.timeline},
   'referenceLines': <SpecKind>{SpecKind.cartesian},
+  'referenceBands': <SpecKind>{SpecKind.cartesian},
 };
 
 // The properties of an axis each kind of chart reads. A chart with axes
@@ -1139,6 +1142,9 @@ class _Parser {
     final List<SpecLine> lines = kind == SpecKind.cartesian
         ? _lines(root, positions, hasY2: y2 != null)
         : const <SpecLine>[];
+    final List<SpecBand> bands = kind == SpecKind.cartesian
+        ? _bands(root, positions, y, y2)
+        : const <SpecBand>[];
     final SpecLegend? legend = root.choice('legend', const <String, SpecLegend>{
       'top': SpecLegend.top,
       'bottom': SpecLegend.bottom,
@@ -1175,6 +1181,7 @@ class _Parser {
       y: y,
       y2: y2,
       lines: lines,
+      bands: bands,
       legend: legend,
       tooltip: root.boolean('tooltip') ?? true,
       zoom: root.boolean('zoom') ?? false,
@@ -1458,6 +1465,16 @@ class _Parser {
     return stacks;
   }
 
+  bool _onY2(_Obj obj, {required bool hasY2, required String kind}) {
+    final bool onY2 = obj.choice('axis', const <String, bool>{'y': false, 'y2': true}) ?? false;
+    if (onY2 && obj.has('x')) {
+      fail(obj.at('axis'), 'applies to a horizontal $kind, one with a "y"');
+    } else if (onY2 && !hasY2) {
+      fail(obj.at('axis'), 'is "y2" but no series is on that axis');
+    }
+    return onY2;
+  }
+
   List<SpecLine> _lines(_Obj root, _Positions positions, {required bool hasY2}) {
     final List<Object?>? list = root.list('referenceLines');
     if (list == null) return const <SpecLine>[];
@@ -1483,12 +1500,7 @@ class _Parser {
       } else {
         obj.expected('x', 'a number, the name of a category or a date');
       }
-      final bool onY2 = obj.choice('axis', const <String, bool>{'y': false, 'y2': true}) ?? false;
-      if (onY2 && vertical) {
-        fail(obj.at('axis'), 'applies to a horizontal line, one with a "y"');
-      } else if (onY2 && !hasY2) {
-        fail(obj.at('axis'), 'is "y2" but no series is on that axis');
-      }
+      final bool onY2 = _onY2(obj, hasY2: hasY2, kind: 'line');
       final SpecLine line = SpecLine(
         vertical: vertical,
         value: value ?? 0,
@@ -1500,6 +1512,78 @@ class _Parser {
       if (value != null) lines.add(line);
     }
     return lines;
+  }
+
+  List<SpecBand> _bands(_Obj root, _Positions positions, SpecAxis y, SpecAxis? y2) {
+    final List<SpecBand> bands = <SpecBand>[];
+    for (final (int i, Object? item)
+        in (root.list('referenceBands') ?? const <Object?>[]).indexed) {
+      final String path = 'referenceBands[$i]';
+      if (item is! Map<Object?, Object?>) {
+        fail(path, 'expected an object with a "y" or an "x", got ${_describe(item)}');
+        continue;
+      }
+      final _Obj obj = _Obj(this, item, path, specBandProperties);
+      final bool vertical = obj.has('x');
+      if (vertical == obj.has('y')) {
+        fail(path, 'needs either "y" or "x" with two ends, such as "y": [18, 24]');
+        continue;
+      }
+      final bool onY2 = _onY2(obj, hasY2: y2 != null, kind: 'band');
+      final SpecAxisType type = vertical ? positions.type : (onY2 ? y2 ?? y : y).type;
+      final String key = vertical ? 'x' : 'y';
+      final List<Object?>? pair = obj.list(key);
+      if (pair == null) continue;
+      if (pair.length != 2) {
+        fail(obj.at(key), 'needs exactly two ends, got ${pair.length}');
+        continue;
+      }
+      double? edge(int index) {
+        final Object? raw = pair[index];
+        final String at = '${obj.at(key)}[$index]';
+        if (!_placed(raw) && !(vertical && raw is String)) {
+          final String what = vertical ? 'a number, a category or a date' : 'a number';
+          fail(at, 'expected $what, got ${_describe(raw)}');
+          return null;
+        }
+        final double? value = vertical
+            ? positions.position(raw!, at, mayAdd: false)
+            : (raw as num).toDouble();
+        if (type == SpecAxisType.log && value != null && value <= 0) {
+          fail(at, 'a log scale needs a positive value');
+          return null;
+        }
+        return value;
+      }
+
+      final double? from = edge(0);
+      final double? to = edge(1);
+      // Category endpoints name whole cells, including a single category.
+      final bool categories = type == SpecAxisType.category;
+      if (from != null && to != null && (from > to || (!categories && from == to))) {
+        fail(
+          '${obj.at(key)}[1]',
+          categories
+              ? 'must be the same category as the first or a later one'
+              : 'must be greater than the first end',
+        );
+      }
+      bands.add(
+        SpecBand(
+          vertical: vertical,
+          from: (from ?? 0) - (categories ? 0.5 : 0),
+          to: (to ?? 0) + (categories ? 0.5 : 0),
+          onY2: onY2,
+          label: obj.string('label'),
+          color: obj.color('color'),
+          borderColor: obj.color('borderColor'),
+          borderWidth: obj.number('borderWidth', min: 0, max: 24),
+          dash: obj.boolean('dash') ?? false,
+          includeInRange: obj.boolean('includeInRange') ?? !vertical,
+        ),
+      );
+    }
+    return bands;
   }
 
   SpecSeries _finish(_Raw raw) {
@@ -1677,6 +1761,14 @@ class _Positions {
         if (x is String) {
           final int? known = _indexes[x];
           if (known != null) return known.toDouble();
+          // A reference can also use the numbers assigned by finish().
+          // Avoid building an index of every unnamed bar just for this.
+          if (!mayAdd && given == null) {
+            final int? n = int.tryParse(x);
+            if (n != null && n > 0 && n <= names!.length && names![n - 1] == x) {
+              return n - 1.0;
+            }
+          }
           if (given != null || !mayAdd) {
             parser.fail(
               path,

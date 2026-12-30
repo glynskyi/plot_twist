@@ -1,3 +1,16 @@
+## 1.4.0
+
+- Add [target bands](https://glynskyi.github.io/plot_twist/#/a36).
+  Use `ChartReferenceBand.y(18, 24)` for a target range or
+  `ChartReferenceBand.x(start, end)` for a period of time. Set the fill,
+  add solid or dashed edges and put a widget in the visible part of the band.
+- Choose a named scale with `scale` and set `includeInRange: true` to fit
+  both ends. Bands follow pan and zoom and leave series colours, legend
+  entries and tooltip values alone.
+- JSON charts with x and y axes accept `referenceBands`. Give each band
+  a pair of values, dates or category names. A pair of identical category
+  names highlights one whole category.
+
 ## 1.3.0
 
 - Add [100% stacked bars and areas](https://glynskyi.github.io/plot_twist/#/a35).

@@ -139,6 +139,33 @@ class SpecLine {
   final bool onY2;
 }
 
+/// A strip between two axis coordinates, behind the data.
+class SpecBand {
+  const SpecBand({
+    required this.vertical,
+    required this.from,
+    required this.to,
+    required this.includeInRange,
+    this.onY2 = false,
+    this.label,
+    this.color,
+    this.borderColor,
+    this.borderWidth,
+    this.dash = false,
+  });
+
+  final bool vertical;
+  final double from;
+  final double to;
+  final bool includeInRange;
+  final bool onY2;
+  final String? label;
+  final Color? color;
+  final Color? borderColor;
+  final double? borderWidth;
+  final bool dash;
+}
+
 /// One series with its data as columns of numbers.
 class SpecSeries {
   const SpecSeries({
@@ -252,6 +279,7 @@ class SpecChart {
     this.y = const SpecAxis(),
     this.y2,
     this.lines = const <SpecLine>[],
+    this.bands = const <SpecBand>[],
     this.legend,
     this.tooltip = true,
     this.zoom = false,
@@ -275,6 +303,7 @@ class SpecChart {
   /// configures it.
   final SpecAxis? y2;
   final List<SpecLine> lines;
+  final List<SpecBand> bands;
 
   /// Where the legend is; null lets the chart decide whether it needs one.
   final SpecLegend? legend;

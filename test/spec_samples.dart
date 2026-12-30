@@ -17,6 +17,17 @@ const Map<String, String> specSamples = <String, String>{
   ],
   "referenceLines": [{"y": 16, "label": "Target", "color": "#59A14F", "dash": false}]
 }''',
+  'bands': '''
+{
+  "title": "Room temperature",
+  "categories": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  "series": [{"type": "line", "data": [19, 16, 23, 26, 22]}],
+  "referenceBands": [
+    {"y": [18, 24], "axis": "y", "color": "#22C55E30", "label": "Comfort zone",
+     "borderColor": "#008059", "borderWidth": 1.5, "dash": true, "includeInRange": true},
+    {"x": ["Tue", "Tue"], "color": "#4E79A722"}
+  ]
+}''',
   'combo': '''
 {
   "title": "Rain and temperature",

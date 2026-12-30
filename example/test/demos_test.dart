@@ -886,6 +886,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('A36 changes the target and the reading together on a phone', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final demo = demos[demoIndexOf('/a36')!];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(fontFamily: 'Roboto'),
+        home: DemoPage(demo: demo),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final c = ChartScope.of(tester.element(find.byType(ChartGrid))).controller;
+    ChartReferenceBand target() => tester
+        .widgetList<ChartReferenceBand>(find.byType(ChartReferenceBand))
+        .singleWhere((band) => band.dash != null);
+    Future<void> read(int hour) async {
+      c.focus.value = ChartFocus(x: DateTime.utc(2026, 6, 12, hour).chartValue);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byType(ChartReferenceBand), findsNWidgets(4));
+    expect((target().from, target().to), (18.0, 24.0));
+    await read(12);
+    expect(find.textContaining('In range'), findsOneWidget);
+    await tester.tap(find.text('20–22 °C'));
+    await tester.pumpAndSettle();
+    expect((target().from, target().to), (20.0, 22.0));
+    await read(12);
+    expect(find.textContaining('0.9° above target'), findsOneWidget);
+    await read(7);
+    expect(find.textContaining('3.2° below target'), findsOneWidget);
+    await tester.tap(find.text('Fan hours'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChartReferenceBand), findsNWidgets(3));
+    expect(find.text('Fan on'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   group('each aspect is easy', () {
     final RegExp import = RegExp(r'''^import\s+'([^']+)'(?:\s+as\s+\w+)?;''', multiLine: true);
 

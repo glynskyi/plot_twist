@@ -815,6 +815,7 @@ class _Builder {
       ],
       semanticLabel: semanticLabel,
       children: <Widget>[
+        for (final SpecBand band in chart.bands) _referenceBand(band),
         // Lines across the values; across the positions too where those are
         // numbers or dates.
         if (chart.grid) ChartGrid(vertical: lying || !bands, horizontal: !lying || !bands),
@@ -837,6 +838,25 @@ class _Builder {
           tip: _cartesianTip,
         ),
       ],
+    );
+  }
+
+  Widget _referenceBand(SpecBand band) {
+    // As with reference lines, x still means positions when the bars lie.
+    final bool alongX = band.vertical != chart.horizontal;
+    final makeBand = alongX ? ChartReferenceBand.x : ChartReferenceBand.y;
+    return makeBand(
+      band.from,
+      band.to,
+      scale: alongX ? kChartX : (band.onY2 ? 'y2' : kChartY),
+      color: band.color,
+      borderColor: band.borderColor,
+      borderWidth: band.borderWidth,
+      dash: band.dash ? _dashes : null,
+      label: band.label == null
+          ? null
+          : Text(band.label!, maxLines: 1, overflow: TextOverflow.ellipsis),
+      includeInRange: band.includeInRange,
     );
   }
 
