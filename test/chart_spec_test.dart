@@ -288,6 +288,32 @@ void main() {
     );
   });
 
+  test('an EMA takes one period on a line and cannot share it with an SMA', () {
+    String line(Object? window, {Object? simple}) =>
+        '{"series":[{"type":"line","data":[1,2,3],"movingAverage":${jsonEncode(simple)},'
+        '"exponentialMovingAverage":${jsonEncode(window)}}]}';
+    expect(read(line(null, simple: 2)).series.single.exponentialMovingAverage, isNull);
+    expect(read(line(3.0)).series.single.exponentialMovingAverage, 3);
+    for (final Object invalid in <Object>[0, -1, 4, 1.5, '2', true]) {
+      expect(
+        problems(line(invalid)).single,
+        startsWith('series[0].exponentialMovingAverage: expected a whole number from 1 to 3'),
+      );
+    }
+    expect(
+      problems(line(2, simple: 3)).single,
+      'series[0].exponentialMovingAverage: cannot be combined with "movingAverage" on one line',
+    );
+    expect(
+      problems(line(2).replaceFirst('[1,2,3]', '[]')).single,
+      'series[0].exponentialMovingAverage: needs at least one row of data',
+    );
+    expect(
+      problems(line(2).replaceFirst('line', 'bar')).single,
+      'series[0].exponentialMovingAverage: applies to "line" series only, not to "bar"',
+    );
+  });
+
   group('positions', () {
     test('plain values of bars lie on a category axis and are numbered from 1', () {
       final SpecChart chart = read(bars(const <String, Object?>{}));

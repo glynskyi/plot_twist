@@ -93,6 +93,148 @@ void main() {
     expect(() => ChartData.movingAverage(data, window: -1), throwsRangeError);
     expect(() => ChartData.movingAverage(data, window: 1, columns: <int>[]), throwsArgumentError);
     expect(() => ChartData.movingAverage(data, window: 1, columns: <int>[1]), throwsRangeError);
+    expect(() => ChartData.exponentialMovingAverage(data, window: 0), throwsRangeError);
+    expect(
+      () => ChartData.exponentialMovingAverage(data, window: 2, columns: <int>[]),
+      throwsArgumentError,
+    );
+    expect(
+      () => ChartData.exponentialMovingAverage(data, window: 2, columns: <int>[-1]),
+      throwsRangeError,
+    );
+    expect(
+      () => LineSeries(data: data, movingAverage: 2, exponentialMovingAverage: 3),
+      throwsAssertionError,
+    );
+  });
+
+  test('EMA seeds each selected column independently and restarts after gaps', () {
+    final ChartData data = ChartData.fromColumns(<List<double>>[
+      <double>[1, 2, 3, 10, 4, double.infinity, 3, 6, 9, 0],
+      <double>[10, 10, 10, 10, 10, 10, 10, 10, 10, 10],
+      <double>[6, 9, 3, double.nan, 0, 3, 6, 1, 3, 0],
+    ]);
+    final ChartData ema = ChartData.exponentialMovingAverage(data, window: 3, columns: <int>[2, 0]);
+    int calls = 0;
+    ema.addListener(() => calls++);
+    expect(List<double>.generate(10, ema.y), <Object>[
+      isNaN,
+      isNaN,
+      6,
+      isNaN,
+      isNaN,
+      isNaN,
+      3,
+      2,
+      2.5,
+      1.25,
+    ]);
+    expect(List<double>.generate(10, (i) => ema.value(i, 1)), <Object>[
+      isNaN,
+      isNaN,
+      2,
+      6,
+      5,
+      isNaN,
+      isNaN,
+      isNaN,
+      6,
+      3,
+    ]);
+    data.setValue(1, 200, column: 1);
+    expect(calls, 0);
+    data.setValue(2, 9);
+    expect(calls, 1);
+    expect(ema.value(4, 1), 5.5);
+    expect(ema.value(8, 1), 6);
+    expect(() => ema.removeLast(1), throwsUnsupportedError);
+    ema.dispose();
+    data.clear();
+    expect(ema.length, 10);
+  });
+
+  test('EMA keeps a finite seed and can cross between opposite extreme values', () {
+    const double m = double.maxFinite;
+    final ChartData data = ChartData.fromValues(<double>[m, m, m, -m, 4]);
+    final ChartData ema = ChartData.exponentialMovingAverage(data, window: 3);
+    addTearDown(ema.dispose);
+    expect(ema.y(2), m);
+    expect(ema.y(3), 0);
+    expect(ema.y(4), 2);
+  });
+
+  test('EMA reuses a partial seed and the preceding result on every live update', () {
+    final _ReadCounter data = _ReadCounter();
+    final ChartData ema = ChartData.exponentialMovingAverage(data, window: 9999);
+    addTearDown(ema.dispose);
+    data.addAll(List<double>.generate(9999, (i) => i.toDouble()), List<double>.filled(9999, 1));
+    expect(ema.y(9998), 1);
+    data.reads = 0;
+    data.setValue(9998, 10000);
+    expect(ema.y(9998), 2);
+    data.add(9999, 5002);
+    expect(ema.y(9999), 3);
+    data.setValue(9999, 10002);
+    data.setValue(9999, 15002);
+    expect(ema.y(9999), 5);
+    expect(data.reads, lessThan(10));
+  });
+
+  test('filling a gap immediately after correcting a partial EMA seed keeps the correction', () {
+    final ChartData data = ChartData.fromValues(<double>[1, 2, double.nan, 8]);
+    final ChartData ema = ChartData.exponentialMovingAverage(data, window: 3);
+    addTearDown(ema.dispose);
+    data.setValue(0, 4);
+    data.setValue(2, 6);
+    expect(ema.y(2), 4);
+    expect(ema.y(3), 6);
+  });
+
+  test('an EMA stops when its stored value and the remaining inputs match again', () {
+    final _ReadCounter data = _ReadCounter();
+    data.addAll(List<double>.generate(10000, (i) => i.toDouble()), List<double>.filled(10000, 1));
+    final ChartData ema = ChartData.exponentialMovingAverage(data, window: 3);
+    addTearDown(ema.dispose);
+    data.reads = 0;
+    data.setValue(0, 4);
+    expect(ema.y(2), 2);
+    expect(ema.y(3), 1.5);
+    expect(ema.y(9999), 1);
+    expect(data.reads, lessThan(100));
+    data.reads = 0;
+    data.removeFirst(1);
+    expect(ema.y(1), isNaN);
+    expect(ema.y(2), 1);
+    expect(ema.x(2), 3);
+    expect(data.reads, lessThan(100));
+    data.setValue(9998, 3);
+    expect(ema.y(9998), 2);
+  });
+
+  test('EMA corrects history beyond the period and stops at the next gap', () {
+    final _ReadCounter data = _ReadCounter();
+    data.addAll(List<double>.generate(10000, (i) => i.toDouble()), List<double>.filled(10000, 0));
+    data.setValue(5, double.nan);
+    final ChartData ema = ChartData.exponentialMovingAverage(data, window: 3);
+    final ChartData mean = ChartData.movingAverage(ema, window: 2);
+    addTearDown(ema.dispose);
+    addTearDown(mean.dispose);
+    expect(ema.minMax(0, ema.length), (0, 0));
+    data.reads = 0;
+    data.setValue(0, 12);
+    expect(data.reads, lessThan(10));
+    expect(ema.y(4), 1);
+    expect(mean.y(4), 1.5);
+    expect(ema.y(7), isNaN);
+    expect(ema.minMax(0, ema.length), (0, 4));
+    data.setValue(5, -9);
+    expect(ema.y(5), -4);
+    expect(ema.y(7), -1);
+    expect(mean.y(7), -1.5);
+    expect(ema.minMax(0, ema.length), (-4, 4));
+    data.setValue(5, double.nan);
+    expect(ema.y(8), 0);
+    expect(ema.minMax(0, ema.length), (0, 4));
   });
 
   test('a large window can trade and advance without rescanning the history', () {
@@ -174,7 +316,9 @@ void main() {
       final math.Random random = math.Random(123);
       final ChartData data = ChartData();
       final ChartData mean = ChartData.movingAverage(data, window: window);
+      final ChartData ema = ChartData.exponentialMovingAverage(data, window: window);
       addTearDown(mean.dispose);
+      addTearDown(ema.dispose);
       double sample() => random.nextInt(12) == 0 ? double.nan : random.nextDouble() * 10 - 5;
       for (int step = 0; step < 300; step++) {
         final int count = 1 + random.nextInt(8);
@@ -204,8 +348,14 @@ void main() {
         expect(mean.length, data.length);
         expect(mean.firstOrdinal, data.firstOrdinal);
         expect(mean.isSorted, data.isSorted);
+        expect(ema.length, data.length);
+        expect(ema.firstOrdinal, data.firstOrdinal);
+        expect(ema.isSorted, data.isSorted);
+        double previous = double.nan;
+        final double weight = 2 / (window + 1);
         for (int i = 0; i < data.length; i++) {
           expect(mean.x(i), data.x(i));
+          expect(ema.x(i), data.x(i));
           double sum = 0;
           for (int j = i - window + 1; j >= 0 && j <= i; j++) {
             sum += data.y(j);
@@ -214,6 +364,16 @@ void main() {
             mean.y(i),
             i + 1 < window || !sum.isFinite ? isNaN : closeTo(sum / window, 1e-12),
             reason: 'step $step, row $i',
+          );
+          previous = previous.isFinite
+              ? weight * data.y(i) + (1 - weight) * previous
+              : i + 1 >= window
+              ? sum / window
+              : double.nan;
+          expect(
+            ema.y(i),
+            previous.isNaN ? isNaN : closeTo(previous, 1e-12),
+            reason: 'EMA at step $step, row $i',
           );
         }
       }
@@ -254,6 +414,45 @@ void main() {
     await show(LineSeries(data: data, movingAverage: 2));
     await tester.pumpWidget(const SizedBox());
     expect(data.listening, isFalse);
+  });
+
+  testWidgets('switching from SMA to EMA updates both edges, ranges and hits', (tester) async {
+    final ChartController chart = ChartController();
+    addTearDown(chart.dispose);
+    final ChartData data = ChartData.fromColumns(<List<double>>[
+      <double>[1, 1, 1, 3],
+      <double>[4, 4, 4, 16],
+    ]);
+    Future<void> show({int? simple, int? exponential}) => tester.pumpWidget(
+      host(
+        Chart(
+          controller: chart,
+          children: <Widget>[
+            LineSeries(
+              data: data,
+              column: 1,
+              baseColumn: 0,
+              movingAverage: simple,
+              exponentialMovingAverage: exponential,
+            ),
+          ],
+        ),
+      ),
+    );
+    await show(simple: 3);
+    expect(chart.hitsAt(3).single.y, 8);
+    await show(exponential: 3);
+    expect(chart.hitsAt(1), isEmpty);
+    expect(chart.hitsAt(3).single.y, 10);
+    expect(chart.hitsAt(3).single.base, 2);
+    data.setValue(3, 10, column: 1);
+    await tester.pump();
+    expect(chart.series.single.bounds()!.y, const ChartRange(1, 7));
+    await show(exponential: 1);
+    expect(chart.hitsAt(3).single.y, 10);
+    expect(chart.hitsAt(3).single.base, 3);
+    await show();
+    expect(chart.hitsAt(1).single.y, 4);
   });
 
   testWidgets('a moving average drives the line, hits and tooltip through live edits', (

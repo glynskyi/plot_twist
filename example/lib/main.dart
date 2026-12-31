@@ -37,6 +37,7 @@ import 'demos/a33_locale.dart';
 import 'demos/a34_nearest_point.dart' show NearestPointDemo;
 import 'demos/a35_percent_stack.dart';
 import 'demos/a36_target_bands.dart';
+import 'demos/a37_moving_averages.dart';
 import 'shared/ui.dart';
 
 /// One demo per aspect a chart package has to get right.
@@ -65,6 +66,14 @@ final List<Demo> demos = <Demo>[
         'it was from the target.',
     'a36_target_bands.dart',
     (_) => const TargetBandsDemo(),
+  ),
+  Demo(
+    'A37',
+    'Exponential moving average',
+    'Toggle the slow request at 12:15. Compare how quickly the exponential average (EMA) '
+        'and simple average (SMA) respond over the same period.',
+    'a37_moving_averages.dart',
+    (_) => const MovingAveragesDemo(),
   ),
   Demo(
     'A1',

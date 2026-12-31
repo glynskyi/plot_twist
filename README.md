@@ -10,7 +10,7 @@ Build a zoomable line chart, combine bars and lines in a multi-axis chart,
 or track a real-time data stream. Use any Flutter widget as a tooltip,
 marker or axis label.
 
-**[Try 36 live demos](https://glynskyi.github.io/plot_twist/)** ·
+**[Try 37 live demos](https://glynskyi.github.io/plot_twist/)** ·
 [Quick start](#quick-start) · [Chart recipes](https://github.com/glynskyi/plot_twist/blob/main/doc/README.md) ·
 [API reference](https://pub.dev/documentation/plot_twist/latest/plot_twist/) ·
 [Performance](#performance)
@@ -37,7 +37,7 @@ series and sort rows in JSON charts.
 
 ```yaml
 dependencies:
-  plot_twist: ^1.4.0
+  plot_twist: ^1.5.0
 ```
 
 Paste this [complete example](https://github.com/glynskyi/plot_twist/blob/main/example/quick_start.dart) into `lib/main.dart`
@@ -97,7 +97,7 @@ A pan stops with half of the plot still filled, and zooming out stops at ten
 times the data. Set `limits` on a scale to change that: `ChartLimits.data()`
 keeps the window inside the data, and `ChartLimits()` lets it go anywhere.
 
-**Upgrading from 0.7.0?** Change the dependency to `^1.4.0`. Your existing
+**Upgrading from 0.7.0?** Change the dependency to `^1.5.0`. Your existing
 Dart code works as is. The public API in `package:plot_twist/plot_twist.dart`
 follows [semantic versioning](https://dart.dev/tools/pub/versioning).
 See the [changelog](https://pub.dev/packages/plot_twist/changelog) for earlier releases.
@@ -115,6 +115,7 @@ points on macOS and Android.
 | A bar chart, stacked bars or a mixed chart with two Y axes | [BarSeries](#bars-stacks-and-labels) | [Dual-axis chart of rain and temperature](https://glynskyi.github.io/plot_twist/#/a11) |
 | A 100% stacked bar or area chart | [ChartData.stacked](#100-stacked-bars-and-areas) | [Compare counts and shares](https://glynskyi.github.io/plot_twist/#/a35) |
 | A target range or a period of time | [ChartReferenceBand](#target-bands) | [Room temperature and fan hours](https://glynskyi.github.io/plot_twist/#/a36) |
+| A simple or exponential moving average | [Moving averages](#moving-averages) | [Compare EMA and SMA on a latency spike](https://glynskyi.github.io/plot_twist/#/a37) |
 | A scatter plot or bubble chart | [ScatterSeries](https://pub.dev/documentation/plot_twist/latest/plot_twist/ScatterSeries-class.html) | [Star map](https://glynskyi.github.io/plot_twist/#/a2) |
 | A streaming chart with a scrolling time series | [ChartData](#data) | [Realtime ECG](https://glynskyi.github.io/plot_twist/#/a15) |
 | A stock chart with OHLC candles, volume and a moving average | [Candlesticks](#candlesticks) | [Financial chart with simulated trades](https://glynskyi.github.io/plot_twist/#/a26) |
@@ -356,31 +357,41 @@ data.removeFirst(100); // keep a window
 
 ### Moving averages
 
-To compare daily readings with their seven-day average, give both lines the
-same data. A tap shows the reading and the average together.
+Give three lines the same data to compare daily readings with a simple
+moving average (SMA) and an exponential moving average (EMA). Tap a day
+to see all three values.
 
 ```dart
 Chart(
   children: <Widget>[
     LineSeries(data: readings, label: 'Daily'),
-    LineSeries(data: readings, movingAverage: 7, label: '7-day average'),
+    LineSeries(data: readings, movingAverage: 7, label: 'SMA 7'),
+    LineSeries(data: readings, exponentialMovingAverage: 7, label: 'EMA 7'),
     const ChartCrosshair(),
     const ChartTooltip(),
   ],
 )
 ```
 
-`movingAverage: 7` takes the mean of the current row and the six preceding
-rows in the store. It counts samples, so a weekend without rows takes no
-space in the calculation. A missing value leaves a gap until seven consecutive
-readings are available. Panning and zooming keep the same averages, even when
-some of the readings are off screen.
+Both lines start at the mean of the first seven readings. The SMA gives
+each of the last seven rows equal weight. The EMA gives the newest reading
+weight `2 / (7 + 1)`, so the new value is 25% of today's reading plus 75%
+of yesterday's EMA. Both count rows in storage order, include off-screen
+history and restart after a gap.
 
-The line follows edits and new rows. To use the values elsewhere, keep
-`ChartData.movingAverage(readings, window: 7)` in state. It has the same x
-values as the original and a read-only column of averages. Dispose it when
-you stop using it. A [JSON line](https://github.com/glynskyi/plot_twist/blob/main/doc/charts_from_json.md#examples)
-accepts `"movingAverage": 7` too.
+[Try the five-minute comparison](https://glynskyi.github.io/plot_twist/#/a37).
+Change the response time at 12:15 from 72 to 240 ms. The EMA rises by 56 ms
+and the SMA by 33.6 ms. Five minutes later the spike has left the SMA but
+still affects the EMA.
+
+<a href="https://glynskyi.github.io/plot_twist/#/a37"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/doc/screenshots/a37.png" width="720" alt="At 12:15 latency jumps to 240 ms. The five-minute EMA rises to 136 ms and the SMA to 110 ms."></a>
+
+The lines follow edits and new rows. To use the results elsewhere, keep
+`ChartData.exponentialMovingAverage(readings, window: 7)` or
+`ChartData.movingAverage(readings, window: 7)` in state. The read-only
+result keeps the original x values. Dispose it when you stop using it.
+A [JSON line](https://github.com/glynskyi/plot_twist/blob/main/doc/charts_from_json.md#examples)
+accepts either `"exponentialMovingAverage": 7` or `"movingAverage": 7`.
 
 ## Bars, stacks and labels
 
@@ -1099,6 +1110,7 @@ and a test fails if any demo goes over 120 lines.
 | A16 | Linked charts | 82 | A34 | Nearest point | 118 |
 | A17 | Editable annotations | 106 | A35 | 100% stacked bars and areas | 102 |
 | A18 | Accessibility | 95 | A36 | Target bands | 120 |
+| | | | A37 | Exponential moving average | 97 |
 
 ```sh
 cd example

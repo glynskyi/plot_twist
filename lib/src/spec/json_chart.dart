@@ -638,6 +638,7 @@ class _Builder {
             width: s.width,
             curve: s.curve,
             movingAverage: s.movingAverage,
+            exponentialMovingAverage: s.exponentialMovingAverage,
             dash: s.dash ? _dashes : null,
             pointRadius: s.points ? 3 : 0,
             // An area that stands on nothing reaches down to zero.

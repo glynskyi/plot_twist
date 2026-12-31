@@ -924,6 +924,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('A37 compares the responses to a spike on a phone', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(fontFamily: 'Roboto'),
+        home: DemoPage(demo: demos[demoIndexOf('/a37')!]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final c = ChartScope.of(tester.element(find.byType(ChartGrid))).controller;
+    double at(int minute) => DateTime.utc(2026, 6, 12, 12, minute).chartValue;
+    double value(String label, int minute) =>
+        c.hitsAt(at(minute)).singleWhere((h) => h.series?.label == label).value;
+    final peak = value('EMA 5', 15);
+    final mean = value('SMA 5', 15);
+    final later = value('EMA 5', 20);
+    final laterMean = value('SMA 5', 20);
+    await tester.tap(find.text('12:15 spike'));
+    await tester.pumpAndSettle();
+    expect(peak - value('EMA 5', 15), closeTo(168 / 3, 1e-10));
+    expect(mean - value('SMA 5', 15), closeTo(168 / 5, 1e-10));
+    expect(value('SMA 5', 20), laterMean);
+    expect(value('EMA 5', 20), lessThan(later));
+    await tester.tap(find.text('9 min'));
+    await tester.pumpAndSettle();
+    expect(c.hitsAt(at(7)), hasLength(1));
+    expect(value('EMA 9', 8), value('SMA 9', 8));
+    c.focus.value = ChartFocus(x: at(15));
+    await tester.pumpAndSettle();
+    expect(find.text('12:15  ·  ms'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   group('each aspect is easy', () {
     final RegExp import = RegExp(r'''^import\s+'([^']+)'(?:\s+as\s+\w+)?;''', multiLine: true);
 

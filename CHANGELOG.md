@@ -1,3 +1,15 @@
+## 1.5.0
+
+- Add a live [exponential moving average](https://glynskyi.github.io/plot_twist/#/a37)
+  with `LineSeries(data: readings, exponentialMovingAverage: 7)`. It starts
+  with the mean of seven consecutive readings. Each new reading contributes
+  25% and the previous EMA contributes 75%. A gap restarts the calculation.
+- Read or share the results with
+  `ChartData.exponentialMovingAverage(readings, window: 7)`. The read-only
+  store follows edits and new rows. Dispose it when done.
+- A JSON `line` accepts `"exponentialMovingAverage": 7`. Use a separate line
+  with `"movingAverage": 7` to compare the two averages on the same data.
+
 ## 1.4.0
 
 - Add [target bands](https://glynskyi.github.io/plot_twist/#/a36).

@@ -556,6 +556,7 @@ final Map<String, Set<SpecSeriesType>> _appliesTo = <String, Set<SpecSeriesType>
   'dash': _lines,
   'points': _lines,
   'movingAverage': <SpecSeriesType>{SpecSeriesType.line},
+  'exponentialMovingAverage': <SpecSeriesType>{SpecSeriesType.line},
   'style': <SpecSeriesType>{SpecSeriesType.candlestick},
   'upColor': <SpecSeriesType>{SpecSeriesType.candlestick},
   'downColor': <SpecSeriesType>{SpecSeriesType.candlestick},
@@ -1627,13 +1628,22 @@ class _Parser {
         }
       }
     }
-    int? movingAverage;
-    if (type == SpecSeriesType.line && !raw.failed && obj.has('movingAverage')) {
+    int? period(String key) {
+      if (type != SpecSeriesType.line || raw.failed || !obj.has(key)) return null;
       if (raw.xs.isEmpty) {
-        fail(obj.at('movingAverage'), 'needs at least one row of data');
-      } else {
-        movingAverage = obj.integer('movingAverage', min: 1, max: raw.xs.length);
+        fail(obj.at(key), 'needs at least one row of data');
+        return null;
       }
+      return obj.integer(key, min: 1, max: raw.xs.length);
+    }
+
+    final int? movingAverage = period('movingAverage');
+    final int? exponentialMovingAverage = period('exponentialMovingAverage');
+    if (movingAverage != null && exponentialMovingAverage != null) {
+      fail(
+        obj.at('exponentialMovingAverage'),
+        'cannot be combined with "movingAverage" on one line',
+      );
     }
     return SpecSeries(
       type: type,
@@ -1654,6 +1664,7 @@ class _Parser {
       dash: obj.boolean('dash') ?? false,
       points: obj.boolean('points') ?? false,
       movingAverage: movingAverage,
+      exponentialMovingAverage: exponentialMovingAverage,
       style:
           obj.choice('style', const <String, CandleStyle>{
             'filled': CandleStyle.filled,

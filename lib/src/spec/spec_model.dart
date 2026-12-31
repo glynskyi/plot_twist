@@ -181,6 +181,7 @@ class SpecSeries {
     this.dash = false,
     this.points = false,
     this.movingAverage,
+    this.exponentialMovingAverage,
     this.style = CandleStyle.filled,
     this.upColor,
     this.downColor,
@@ -225,6 +226,7 @@ class SpecSeries {
   final bool dash;
   final bool points;
   final int? movingAverage;
+  final int? exponentialMovingAverage;
 
   // Candlesticks.
   final CandleStyle style;

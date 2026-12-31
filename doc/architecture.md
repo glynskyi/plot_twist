@@ -10,7 +10,7 @@ everything, but an app developer must be able to add what a project needs
 without forking. The test case is a real one: draw a dot where the line
 crosses the Y axis, and keep it on the axis while the user scrolls.
 
-[aspects.md](aspects.md) lists the 36 things the architecture was checked
+[aspects.md](aspects.md) lists the 37 things the architecture was checked
 against.
 
 ## Why this design fits a chart
@@ -238,8 +238,20 @@ its share stays the same.
 and row ordinals as its source. It computes the first set of averages in one
 pass and keeps the sum preceding the last row, so a change to the latest
 sample needs no scan of earlier rows. A historical edit affects at most one
-window of results. `LineSeries` owns this store when given `movingAverage`,
-so the painter, range queries and tooltips all read the same values.
+window of results.
+
+`ChartData.exponentialMovingAverage` uses that same sum for the first
+complete window after the start or a gap. It then reads the previous
+output row and gives the incoming sample weight `2 / (window + 1)`.
+Changing the latest value repeatedly always starts from the same
+preceding row. A historical edit propagates up to the next gap or until
+the result matches the stored EMA exactly with all later inputs unchanged.
+Prepending or removing leading rows starts the calculation from the new
+first row. Each selected column has its own gaps and starting value.
+
+`LineSeries` owns the store when given `movingAverage` or
+`exponentialMovingAverage`, so the painter, range queries and tooltips
+all read the same values.
 
 ## Extension seams
 
