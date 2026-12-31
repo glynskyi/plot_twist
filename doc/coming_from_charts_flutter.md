@@ -1,6 +1,6 @@
 # Coming from charts_flutter
 
-Use `plot_twist: ^1.4.0` with Flutter 3.41 or later. The [quick start](../README.md#quick-start)
+Use `plot_twist: ^1.5.0` with Flutter 3.41 or later. The [quick start](../README.md#quick-start)
 shows a complete app using only Flutter widgets and plot_twist.
 
 This page maps the concepts of `charts_flutter` onto plot_twist and shows
@@ -46,7 +46,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Charts and data
 
-| charts_flutter | plot_twist 1.4.0 | Notes |
+| charts_flutter | plot_twist 1.5.0 | Notes |
 |---|---|---|
 | `LineChart`, `BarChart`, `TimeSeriesChart`, `ScatterPlotChart` | `Chart` with `LineSeries`, `BarSeries` or `ScatterSeries` children | |
 | `OrdinalComboChart`, `NumericComboChart`, `customSeriesRenderers` with `rendererIdKey` | several series in one `Chart` | There are no renderer ids: each series is a widget with its own parameters. |
@@ -62,7 +62,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Renderers
 
-| charts_flutter | plot_twist 1.4.0 | Notes |
+| charts_flutter | plot_twist 1.5.0 | Notes |
 |---|---|---|
 | `LineRendererConfig(includeArea: true)` | `LineSeries(fillColor:)` or `fillGradient:` | |
 | `LineRendererConfig(stacked: true)` | `ChartData.stacked(layers)` and `LineSeries(baseColumn: 1)` | `stacked` returns a store per layer with its top and its base. |
@@ -81,7 +81,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Axes
 
-| charts_flutter | plot_twist 1.4.0 | Notes |
+| charts_flutter | plot_twist 1.5.0 | Notes |
 |---|---|---|
 | `domainAxis`, `primaryMeasureAxis` | `Chart(x:, y:)` and a `ChartAxis` in a side slot | An axis measures its labels and sizes its gutter. Without a `ChartAxis` there is no axis. |
 | `secondaryMeasureAxis`, `disjointMeasureAxes`, `measureAxisIdKey` | `Chart(yScales: {'id': …})`, `ChartAxis(scale: 'id')`, `yScale: 'id'` on the series | |
@@ -102,7 +102,7 @@ community_charts_flutter 1.0.4 on 27 November 2026 (the leader lines of
 
 ### Behaviors and selection
 
-| charts_flutter | plot_twist 1.4.0 | Notes |
+| charts_flutter | plot_twist 1.5.0 | Notes |
 |---|---|---|
 | `PanAndZoomBehavior`, `PanBehavior` | `ChartPanZoom()` | `zoomX: false` pans only; `panY` and `zoomY` add the other axis. |
 | `SelectNearest`, `LinePointHighlighter`, `DomainHighlighter` | `ChartCrosshair()` | A hovering mouse, a tap or a long press sets the focus. `mode` picks the points at an x, at a y, or the single nearest point. |
@@ -382,13 +382,16 @@ What changes:
 - **Sparklines.** `Sparkline` and `Sparkline.bars` draw a list of values in a
   cell of a table or a row of a list. [A24](https://glynskyi.github.io/plot_twist/#/a24)
 
-[aspects.md](aspects.md) describes all 36 aspects, and
+[aspects.md](aspects.md) describes all 37 aspects, and
 [architecture.md](architecture.md) explains the design.
 
 ## Custom renderers and values
 
 - Use `ChartSeriesPainter` for bar targets, symbol annotations and
   comparison points. [Draw a custom series](https://glynskyi.github.io/plot_twist/#/a8).
+- For an [exponential moving average](https://glynskyi.github.io/plot_twist/#/a37),
+  add `LineSeries(data: readings, exponentialMovingAverage: 7)` alongside
+  the original series. Both lines follow edits to `readings`.
 - For the share of each category, [stack the layers as percentages](https://glynskyi.github.io/plot_twist/#/a35).
   To divide by a whole series total across categories, calculate the shares
   before creating the series.

@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        See "Extending a chart" in the README and the 36 demos in the
+        See "Extending a chart" in the README and the 37 demos in the
         [gallery](https://glynskyi.github.io/plot_twist/). If a demo is close,
         tell us how your use case differs.
   - type: textarea
@@ -56,6 +56,7 @@ body:
         - A34 Nearest point on an area chart
         - A35 100% stacked bars and areas
         - A36 Target bands
+        - A37 Exponential moving average
         - A new chart type
         - Something else
     validations:

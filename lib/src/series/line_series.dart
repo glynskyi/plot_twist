@@ -35,6 +35,7 @@ class LineSeries extends StatefulWidget {
     required this.data,
     this.column = 0,
     this.movingAverage,
+    this.exponentialMovingAverage,
     this.id,
     this.label,
     this.color,
@@ -53,7 +54,10 @@ class LineSeries extends StatefulWidget {
     this.decimate = true,
     this.clip = true,
     this.isolate = true,
-  });
+  }) : assert(
+         movingAverage == null || exponentialMovingAverage == null,
+         'Use either movingAverage or exponentialMovingAverage on a line.',
+       );
 
   /// The data to plot.
   final ChartData data;
@@ -68,9 +72,19 @@ class LineSeries extends StatefulWidget {
   /// needs a full window of finite samples, including the current row. A
   /// gap starts the count again. The same rule applies to [baseColumn].
   ///
-  /// Leave null to draw the original values. To use the averages outside
-  /// this line, see [ChartData.movingAverage].
+  /// Use either this or [exponentialMovingAverage] on a line. To use the
+  /// averages outside this line, see [ChartData.movingAverage].
   final int? movingAverage;
+
+  /// Draws an exponential moving average (EMA) with this period in rows.
+  ///
+  /// `LineSeries(data: candles, column: 3, exponentialMovingAverage: 12)`
+  /// starts with the mean of the first 12 closes. Each new close gets
+  /// weight 2/13. A gap restarts the average. A [baseColumn] is averaged
+  /// independently. See [ChartData.exponentialMovingAverage].
+  ///
+  /// Leave this and [movingAverage] null to plot the original values.
+  final int? exponentialMovingAverage;
 
   /// Identifier of the series.
   final Object? id;
@@ -154,14 +168,18 @@ class _LineSeriesState extends State<LineSeries> {
   }
 
   void _listen() {
-    final int? window = widget.movingAverage;
-    _average = window == null
-        ? null
-        : ChartData.movingAverage(
-            widget.data,
-            window: window,
-            columns: <int>[widget.column, ?widget.baseColumn],
-          );
+    final int? window = widget.exponentialMovingAverage ?? widget.movingAverage;
+    if (window == null) {
+      _average = null;
+      return;
+    }
+    if (widget.exponentialMovingAverage != null && widget.movingAverage != null) {
+      throw ArgumentError('Use either movingAverage or exponentialMovingAverage on a line.');
+    }
+    final List<int> columns = <int>[widget.column, ?widget.baseColumn];
+    _average = widget.exponentialMovingAverage != null
+        ? ChartData.exponentialMovingAverage(widget.data, window: window, columns: columns)
+        : ChartData.movingAverage(widget.data, window: window, columns: columns);
   }
 
   @override
@@ -169,6 +187,7 @@ class _LineSeriesState extends State<LineSeries> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.data, widget.data) ||
         oldWidget.movingAverage != widget.movingAverage ||
+        oldWidget.exponentialMovingAverage != widget.exponentialMovingAverage ||
         oldWidget.column != widget.column ||
         oldWidget.baseColumn != widget.baseColumn) {
       _average?.dispose();

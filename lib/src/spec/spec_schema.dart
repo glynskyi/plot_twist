@@ -236,7 +236,15 @@ const SpecProperties specSeriesProperties = <String, Map<String, Object?>>{
     'type': 'integer',
     'description':
         'For a line, plot the mean of this many consecutive values in x order, including '
-        'the current one. Use 1 to the number of rows. A null restarts the count.',
+        'the current one. Use 1 to the number of rows. A null restarts the count. '
+        'Omit exponentialMovingAverage on this line.',
+  },
+  'exponentialMovingAverage': <String, Object?>{
+    'type': 'integer',
+    'description':
+        'For a line, use a period of 1 to the number of rows. Start with the mean of that '
+        'many values in x order, then give each new value weight 2 / (period + 1). '
+        'A null restarts the average. Omit movingAverage on this line.',
   },
   'style': <String, Object?>{
     'type': 'string',

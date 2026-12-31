@@ -51,12 +51,13 @@ and append each sample with `prices.add(time.chartValue, value)`.
 
 ## More examples
 
-[Open all 36 demos](https://glynskyi.github.io/plot_twist/) in the browser.
+[Open all 37 demos](https://glynskyi.github.io/plot_twist/) in the browser.
 Each demo has a source button and fits in a single Dart file.
 
 - [Area chart with a nearest-point tooltip](https://glynskyi.github.io/plot_twist/#/a34) · **Source → Copy main.dart**
 - [100% stacked bars and areas](https://glynskyi.github.io/plot_twist/#/a35) · Switch between orders and percentages.
 - [Target bands](https://glynskyi.github.io/plot_twist/#/a36) · Compare temperatures with a target and highlight the hours the fan ran.
+- [Exponential moving average](https://glynskyi.github.io/plot_twist/#/a37) · Toggle a slow request and compare the EMA and SMA over three, five or nine minutes.
 - [Line and bar chart with two Y axes](https://glynskyi.github.io/plot_twist/#/a11)
 - [Live time series](https://glynskyi.github.io/plot_twist/#/a15)
 - [Pie chart, gauge and radar chart](https://glynskyi.github.io/plot_twist/#/a21)

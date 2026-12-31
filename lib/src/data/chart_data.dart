@@ -51,6 +51,33 @@ class ChartData extends ChangeNotifier {
     ChartData source, {
     required int window,
     List<int> columns = const <int>[0],
+  }) => ChartData._average(source, window, columns, exponential: false);
+
+  /// A live, read-only exponential moving average (EMA) of [source].
+  ///
+  /// The first [window] consecutive finite samples seed the EMA with their
+  /// arithmetic mean. Each later sample has weight `2 / (window + 1)` and
+  /// the previous EMA carries the remaining weight. A non-finite sample
+  /// starts a new run. Values are NaN until a run has [window] samples.
+  ///
+  /// As in [ChartData.movingAverage], [window] counts rows in storage order
+  /// and must be positive. Each of the selected [columns] is independent.
+  /// For example, `ChartData.exponentialMovingAverage(candles, window: 12,
+  /// columns: [3])` tracks closing prices in output column 0.
+  ///
+  /// Dispose the result when done to stop listening to [source]. For one
+  /// line, `LineSeries(exponentialMovingAverage: 12, …)` manages the result.
+  factory ChartData.exponentialMovingAverage(
+    ChartData source, {
+    required int window,
+    List<int> columns = const <int>[0],
+  }) => ChartData._average(source, window, columns, exponential: true);
+
+  factory ChartData._average(
+    ChartData source,
+    int window,
+    List<int> columns, {
+    required bool exponential,
   }) {
     if (window < 1) throw RangeError.range(window, 1, null, 'window');
     if (columns.isEmpty) {
@@ -59,7 +86,7 @@ class ChartData extends ChangeNotifier {
     for (final int column in columns) {
       RangeError.checkValueInInterval(column, 0, source.valueColumns - 1, 'column');
     }
-    return _MovingAverage(source, window, columns);
+    return _MovingAverage(source, window, columns, exponential: exponential);
   }
 
   /// Creates a store from y values spaced [step] apart, starting at [start].

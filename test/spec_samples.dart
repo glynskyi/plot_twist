@@ -115,6 +115,13 @@ const Map<String, String> specSamples = <String, String>{
      "data": [12, 9, 15, 21, 12, 18, 30]}
   ]
 }''',
+  'exponential moving average': '''
+{
+  "series": [
+    {"type": "line", "name": "EMA 3", "exponentialMovingAverage": 3,
+     "data": [[4, 20], [1, 2], [3, 6], [2, 4], [5, null], [7, 6], [6, 9], [8, 3]]}
+  ]
+}''',
   'scatter': '''
 {
   "title": "Height and weight",

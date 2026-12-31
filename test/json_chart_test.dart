@@ -189,6 +189,26 @@ void main() {
     );
   });
 
+  testWidgets('a JSON EMA seeds in x order and reports its weighted value in the tooltip', (
+    tester,
+  ) async {
+    final ChartController chart = ChartController();
+    addTearDown(chart.dispose);
+    await pumpChart(tester, specSamples['exponential moving average'], controller: chart);
+    expect(only<LineSeries>(tester).exponentialMovingAverage, 3);
+    expect(chart.hitsAt(2), isEmpty);
+    expect(chart.hitsAt(3).single.value, 4);
+    expect(chart.hitsAt(4).single.value, 12);
+    expect(chart.hitsAt(7), isEmpty);
+    expect(chart.hitsAt(8).single.value, 6);
+    chart.focus.value = const ChartFocus(x: 4);
+    await tester.pump();
+    expect(
+      find.descendant(of: find.byType(ChartTooltip), matching: find.text('12')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('bars of two series stand side by side on a category axis', (
     WidgetTester tester,
   ) async {
