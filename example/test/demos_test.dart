@@ -924,6 +924,70 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('A39 switches between two lines and one on a narrow radar and rose', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(fontFamily: 'Roboto'),
+        home: DemoPage(demo: demos[demoIndexOf('/a39')!]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    ChartPolarAxis axis() => tester.widget<ChartPolarAxis>(find.byType(ChartPolarAxis));
+    expect(axis().labelFit, const ChartLabelFit.shorten(maxLines: 2));
+    expect(axis().maxLabelWidth, 94);
+    expect(find.byType(RadarSeries), findsNWidgets(2));
+    await tester.tap(find.text('Wrap labels'));
+    await tester.pumpAndSettle();
+    expect(axis().labelFit, const ChartLabelFit.shorten());
+    await tester.tap(find.text('Rose'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RoseSeries), findsOneWidget);
+    await tester.tap(find.text('Wrap labels'));
+    await tester.pumpAndSettle();
+    expect(axis().labelFit, const ChartLabelFit.shorten(maxLines: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('A40 changes interval widths and recounts new calls on a phone', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(fontFamily: 'Roboto'),
+        home: DemoPage(demo: demos[demoIndexOf('/a40')!]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final c = ChartScope.of(tester.element(find.byType(ChartGrid))).controller;
+    ChartBin bin(double x) => c.hitsAt(x).single.bin!;
+    expect(c.view!.size.height, greaterThan(200));
+    expect(c.hitsAt(10).single.rect!.height, greaterThan(120));
+    Future<void> tap(String text) async {
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    expect(bin(10).count, 19);
+    expect(bin(25).count, 4);
+    await tap('Add 10 calls');
+    expect(bin(25).count, 8);
+    expect(find.text('Wait times for 74 calls'), findsOneWidget);
+    await tap('10 min');
+    expect(bin(10).count, 31);
+    c.focus.value = const ChartFocus(x: 12);
+    await tester.pumpAndSettle();
+    expect(find.text('[10, 20) min'), findsOneWidget);
+    await tap('Auto');
+    expect(bin(1).lower, 1);
+    expect(bin(47).upper, 47);
+    await tap('Add 10 calls');
+    await tap('5 min');
+    expect(bin(25).count, 4);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('A38 changes bar widths and zooms to the weekend on a phone', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 740));
     addTearDown(() => tester.binding.setSurfaceSize(null));

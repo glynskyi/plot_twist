@@ -640,10 +640,13 @@ void main() {
                   labels: <String>['Speed', 'Range', 'Comfort', 'Price'],
                 ),
                 radius: const LinearScale(range: FixedRange(0, 10)),
-                margin: const EdgeInsets.all(28), // room for the labels
+                margin: const EdgeInsets.symmetric(horizontal: 72, vertical: 42),
                 children: <Widget>[
                   const ChartPolarGrid(shape: ChartPolarGridShape.polygon),
-                  const ChartPolarAxis.angle(),
+                  const ChartPolarAxis.angle(
+                    maxLabelWidth: 96,
+                    labelFit: ChartLabelFit.shorten(maxLines: 2),
+                  ),
                   RadarSeries(data: modelA, label: 'Model A'),
                   RadarSeries(data: modelB, label: 'Model B'),
                 ],
@@ -1098,7 +1101,10 @@ void main() {
         (((series['items']! as Map<String, Object?>)['properties']!
                 as Map<String, Object?>)['type']!
             as Map<String, Object?>)['enum'];
-    final String listed = RegExp(r'thirteen types: (.*?)\.', dotAll: true).firstMatch(section)![1]!;
+    final String listed = RegExp(
+      r'fourteen series types are (.*?)\.',
+      dotAll: true,
+    ).firstMatch(section)![1]!;
     expect(RegExp(r'`(\w+)`').allMatches(listed).map((RegExpMatch m) => m[1]), types);
   });
 
@@ -1333,6 +1339,31 @@ void main() {
     expect(theme.tooltipTextStyle.color, scheme.onInverseSurface);
   });
 
+  testWidgets('a histogram from seven support calls', (WidgetTester tester) async {
+    final ChartData waits = ChartData.fromValues([10, 2, 15, 5, 6, 3, 5]);
+    final Chart histogram = Chart(
+      left: const [ChartAxis()],
+      bottom: const [ChartAxis()],
+      children: [
+        HistogramSeries(data: waits, binWidth: 5, label: 'Calls'),
+        const ChartCrosshair(),
+        const ChartTooltip(),
+      ],
+    );
+    addTearDown(waits.dispose);
+    await tester.pumpWidget(host(histogram));
+    final chart = ChartScope.of(tester.element(find.byType(HistogramSeries))).controller;
+    expect(
+      [
+        for (final x in [2.0, 5.0, 10.0]) chart.hitsAt(x).single.value,
+      ],
+      [2, 3, 2],
+    );
+    waits.add(7, 5);
+    await tester.pump();
+    expect(chart.hitsAt(5).single.value, 4);
+  });
+
   test('the README shows the code that is tested here', () {
     // Ignores layout: white space, and the commas the formatter adds and removes.
     String normalise(String s) =>
@@ -1342,7 +1373,7 @@ void main() {
       r'```dart\n(.*?)```',
       dotAll: true,
     ).allMatches(File('README.md').readAsStringSync());
-    expect(samples.length, 24);
+    expect(samples.length, 25);
     final String source = File('example/quick_start.dart').readAsStringSync().trim();
     expect(samples.first[1]!.trim(), source);
     expect(File('example/example.md').readAsStringSync(), contains('```dart\n$source\n```'));

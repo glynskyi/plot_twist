@@ -164,6 +164,24 @@ const Map<String, String> specSamples = <String, String>{
      "data": [["Rent", 1200], ["Food", 640], ["Travel", 310], ["Savings", 520], ["Fun", 230]]}
   ]
 }''',
+  'histogram': '''
+{
+  "title": "Wait times",
+  "x": {"suffix": " min"},
+  "series": [{"type": "histogram", "name": "Calls", "binWidth": 5,
+              "labels": true, "data": [10, 2, 15, 5, 6, null, 3, 5]}]
+}''',
+  'histogram bins': '''
+{
+  "series": [{"type": "histogram", "bins": 3, "data": [1, 2, 3, 5, 6, 9]}]
+}''',
+  'wrapped radar': '''
+{
+  "maxLabelWidth": 88,
+  "maxLabelLines": 2,
+  "categories": ["Battery life", "Charging speed", "Camera quality", "Screen brightness"],
+  "series": [{"type": "radar", "data": [8, 6, 7, 4]}]
+}''',
   'radar': '''
 {
   "title": "Two models",

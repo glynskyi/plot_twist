@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../core/chart_locale.dart';
 import '../core/range.dart';
 
+part 'histogram.dart';
 part 'moving_average.dart';
 part 'percent_stack.dart';
 
@@ -32,6 +34,29 @@ class ChartData extends ChangeNotifier {
   /// Creates a store from parallel lists of x and y values.
   factory ChartData.fromXY(List<double> x, List<double> y) =>
       ChartData(capacity: x.length)..addAll(x, y);
+
+  /// Counts finite values of [column] in equal intervals. The source x
+  /// coordinates do not affect the result. Each output x is a bin centre
+  /// and its y is the count, including zero for an empty bin.
+  ///
+  /// Choose [bins] for a number of intervals from the minimum to the
+  /// maximum, or [binWidth] to align intervals to multiples of a width.
+  /// By default the count is one plus the ceiling of log2(sample count).
+  /// Constant data produces one bin. An empty sample produces none.
+  ///
+  /// The result follows edits to [source]. Dispose it to stop listening.
+  /// For a chart, `HistogramSeries` manages the result automatically.
+  static HistogramData histogram(ChartData source, {int column = 0, int? bins, double? binWidth}) {
+    RangeError.checkValueInInterval(column, 0, source.valueColumns - 1, 'column');
+    if (bins != null && binWidth != null) {
+      throw ArgumentError('Choose bins or binWidth.');
+    }
+    if (bins != null) RangeError.checkValueInInterval(bins, 1, HistogramData.maxBins, 'bins');
+    if (binWidth != null && (!binWidth.isFinite || binWidth <= 0)) {
+      throw ArgumentError.value(binWidth, 'binWidth', 'Expected a positive finite width');
+    }
+    return HistogramData._(source, column, bins, binWidth);
+  }
 
   /// A live, read-only simple moving average of [source].
   ///
@@ -922,4 +947,28 @@ class _MinMaxIndex {
     }
     return (lo, hi);
   }
+}
+
+// Derived stores are changed only by their source listeners.
+mixin _ReadOnlyData on ChartData {
+  Never _readOnly() => throw UnsupportedError('Change the source data instead.');
+
+  @override
+  void add(double x, double y) => _readOnly();
+  @override
+  void addRow(double x, List<double> values) => _readOnly();
+  @override
+  void addRows(List<double> xs, List<List<double>> values) => _readOnly();
+  @override
+  void prependRows(List<double> xs, List<List<double>> values) => _readOnly();
+  @override
+  void removeFirst(int count) => _readOnly();
+  @override
+  void removeLast(int count) => _readOnly();
+  @override
+  void setValue(int index, double value, {int column = 0}) => _readOnly();
+  @override
+  void clear() => _readOnly();
+  @override
+  void replaceRows(List<double> xs, List<List<double>> values) => _readOnly();
 }

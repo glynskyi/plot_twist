@@ -1,3 +1,18 @@
+## 1.7.0
+
+- [Wrap radar and rose chart labels](https://glynskyi.github.io/plot_twist/#/a39)
+  with `ChartPolarAxis.angle(maxLabelWidth: 96, labelFit: ChartLabelFit.shorten(maxLines: 2))`.
+  Labels follow the available space, text direction and font scaling.
+  Existing charts keep their single-line layout.
+- [Draw a histogram](https://glynskyi.github.io/plot_twist/#/a40) from raw
+  samples with `HistogramSeries(data: waits, binWidth: 5)`. Choose a width,
+  a number of bins or automatic intervals. The default tooltip shows the
+  interval and frequency. Custom builders can read `ChartHit.bin`.
+- Use `ChartData.histogram` to share live counts with other widgets.
+  Dispose the result when done to stop listening to the source.
+- JSON accepts `maxLabelWidth` and `maxLabelLines` on radar and rose
+  charts. A `histogram` series accepts `bins` or `binWidth`.
+
 ## 1.6.0
 
 - [Set bar widths in logical pixels](https://glynskyi.github.io/plot_twist/#/a38)

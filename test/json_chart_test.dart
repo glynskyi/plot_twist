@@ -60,6 +60,37 @@ void main() {
     });
   }
 
+  testWidgets('histogram tooltips show decorated intervals and counts', (tester) async {
+    final c = ChartController();
+    addTearDown(c.dispose);
+    await pumpChart(tester, specSamples['histogram'], controller: c);
+    expect(only<HistogramSeries>(tester).binWidth, 5);
+    expect(c.hitsAt(5).single.value, 3);
+    c.focus.value = const ChartFocus(x: 6);
+    await tester.pumpAndSettle();
+    expect(find.text('[5 min, 10 min)'), findsOneWidget);
+    c.focus.value = const ChartFocus(x: 13);
+    await tester.pumpAndSettle();
+    expect(find.text('[10 min, 15 min]'), findsOneWidget);
+    await pumpChart(tester, specSamples['histogram bins'], controller: c);
+    expect(only<HistogramSeries>(tester).bins, 3);
+    expect(c.hitsAt(9).single.value, 1);
+  });
+
+  testWidgets('radar and rose charts pass adaptive settings to their angle axis', (tester) async {
+    for (final kind in ['radar', 'rose']) {
+      await pumpChart(
+        tester,
+        specSamples['wrapped radar']!.replaceFirst('radar', kind),
+        size: const Size(180, 120),
+      );
+      final axis = only<ChartPolarAxis>(tester);
+      expect(axis.labelFit, const ChartLabelFit.shorten(maxLines: 2));
+      expect(axis.maxLabelWidth, 88);
+      expect(only<PolarChart>(tester).margin.horizontal, lessThan(180));
+    }
+  });
+
   testWidgets('pixel widths keep two bars together with a line painted between them', (
     tester,
   ) async {
