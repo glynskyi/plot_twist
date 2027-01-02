@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/.github/media/plot-twist-like.webp" alt="Plot Twist dog holding a purple chart and pointing up. Like, please!" width="108" align="right">
+
 # plot_twist · Interactive Flutter charts
 
 [![pub package](https://img.shields.io/pub/v/plot_twist.svg)](https://pub.dev/packages/plot_twist)
