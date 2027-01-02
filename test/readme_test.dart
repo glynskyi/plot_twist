@@ -405,6 +405,8 @@ void main() {
           bottom: const <Widget>[ChartAxis()],
           children: <Widget>[
             BarGroup(
+              width: const BarWidth(min: 6, max: 24),
+              gap: 4,
               children: <Widget>[
                 BarSeries(data: online, label: 'Online'),
                 BarSeries(data: retail, label: 'Retail'),
@@ -417,6 +419,7 @@ void main() {
       ),
     );
     final ChartController chart = ChartScope.of(tester.element(find.byType(BarGroup))).controller;
+    expect(chart.hitsAt(1).map((hit) => hit.rect!.width), everyElement(closeTo(24, 0.001)));
     final Offset plot = tester.getTopLeft(find.byType(BarGroup));
     await tester.tapAt(plot + Offset(chart.view!.x.toPixel(1.2), 100));
     await tester.pump();

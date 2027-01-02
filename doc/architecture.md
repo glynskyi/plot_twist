@@ -10,7 +10,7 @@ everything, but an app developer must be able to add what a project needs
 without forking. The test case is a real one: draw a dot where the line
 crosses the Y axis, and keep it on the axis while the user scrolls.
 
-[aspects.md](aspects.md) lists the 37 things the architecture was checked
+[aspects.md](aspects.md) lists the 38 things the architecture was checked
 against.
 
 ## Why this design fits a chart
@@ -96,6 +96,13 @@ the plot rectangle and builds a `ChartView`: the plot size and, per scale,
 `toPixel`, `toValue` and the ticks. Automatic windows are resolved from the
 bounds that the registered series report. `ChartController.view` keeps the
 last view for event handlers.
+
+For bars, the automatic range reserves a slot in data units using
+`widthFactor` and `step`. Once the plot size is known, `BarWidth` limits
+each bar in logical pixels and the group is centred on the row. This keeps
+axis fitting independent of the width it helps resolve. Painting, labels
+and hit testing use the same rectangles. A visible-range query includes
+partially visible bars even when their centres fall outside the plot.
 
 The view is also where a chart follows the language of its app. Under a
 right-to-left `Directionality` the horizontal scales of the view are

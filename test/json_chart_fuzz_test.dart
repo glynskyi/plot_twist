@@ -74,6 +74,7 @@ const List<String> _names = <String>[
   'curve', 'points', 'dash', 'width', 'style', 'grid', 'animate', 'tooltip', 'color', 'name', //
   'from', 'to', 'label', 'version', 'description', 'upColor', 'downColor', 'movingAverage',
   'referenceBands', 'borderColor', 'borderWidth', 'includeInRange', 'exponentialMovingAverage',
+  'barWidth', 'minBarWidth', 'maxBarWidth',
 ];
 
 void _damage(math.Random random, Object? root) {

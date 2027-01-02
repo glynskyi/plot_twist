@@ -1,5 +1,6 @@
 import 'dart:ui' show Color;
 
+import '../series/bar_series.dart' show BarWidth;
 import '../series/candlestick_series.dart' show CandleStyle;
 import '../series/line_series.dart' show LineCurve;
 
@@ -287,6 +288,7 @@ class SpecChart {
     this.zoom = false,
     this.grid = true,
     this.horizontal = false,
+    this.barWidth,
     this.stacked = false,
     this.percent = false,
     this.stacks = const <List<int>>[],
@@ -313,6 +315,7 @@ class SpecChart {
   final bool zoom;
   final bool grid;
   final bool horizontal;
+  final BarWidth? barWidth;
   final bool stacked;
   final bool percent;
 

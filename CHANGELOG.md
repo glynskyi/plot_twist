@@ -1,3 +1,16 @@
+## 1.6.0
+
+- [Set bar widths in logical pixels](https://glynskyi.github.io/plot_twist/#/a38)
+  on `BarSeries` and `BarGroup`. Use `width: const BarWidth.fixed(12)` for a
+  constant size through zooms and resizes, or `width: const BarWidth(max: 24)`
+  to cap the automatic width. Set `min` for a lower limit.
+- Groups stay centred on the row. Each bar or stack takes the configured
+  width, with the gap counted separately. Horizontal bars and timeline
+  tasks use the same setting for their height.
+- JSON charts with bars or timelines accept `barWidth` for a fixed size or
+  `minBarWidth` and `maxBarWidth` for limits. Existing charts keep their
+  automatic sizing.
+
 ## 1.5.0
 
 - Add a live [exponential moving average](https://glynskyi.github.io/plot_twist/#/a37)

@@ -167,7 +167,7 @@ class _Plan {
   _Plan(this.chart)
     : data = List<ChartData?>.filled(chart.series.length, null),
       hasBase = List<bool>.filled(chart.series.length, false),
-      offsets = List<double>.filled(chart.series.length, 0) {
+      barSlots = List<int>.filled(chart.series.length, 0) {
     switch (chart.kind) {
       case SpecKind.cartesian || SpecKind.radial || SpecKind.pie:
         _columns();
@@ -206,8 +206,10 @@ class _Plan {
   /// layer below it in a stack, or the low end of a range.
   final List<bool> hasBase;
 
-  /// How far the bars of each series are moved to stand beside the others.
-  final List<double> offsets;
+  /// Each stack shares one slot. Keep the original series order for layers
+  /// and legends, even when a line is drawn between two bar series.
+  final List<int> barSlots;
+  int barCount = 1;
 
   /// The width of a bar as a fraction of [barStep].
   double widthFactor = 0.7;
@@ -279,10 +281,11 @@ class _Plan {
     if (places.length < 2) return;
     // Keep stacks and single bars in the order of their first series.
     if (chart.stacks.isNotEmpty) places.sortBy((List<int> place) => place.first);
-    widthFactor = 0.8 / places.length;
+    barCount = places.length;
+    widthFactor = 0.8 / barCount;
     for (final (int n, List<int> place) in places.indexed) {
       for (final int i in place) {
-        offsets[i] = (n - (places.length - 1) / 2) * widthFactor * (barStep ?? 1);
+        barSlots[i] = n;
       }
     }
   }
@@ -650,7 +653,9 @@ class _Builder {
           area ? ChartAppearEffect.growY : ChartAppearEffect.reveal,
         );
       case SpecSeriesType.bar:
-        return _appear(
+        final bool grouped = chart.barWidth != null && plan.barCount > 1;
+        final int slot = plan.barSlots[i];
+        final Widget bar = _appear(
           BarSeries(
             id: i,
             data: data,
@@ -659,12 +664,23 @@ class _Builder {
             baseColumn: based ? 1 : null,
             direction: lying ? Axis.horizontal : Axis.vertical,
             widthFactor: plan.widthFactor,
+            width: chart.barWidth,
             step: plan.barStep,
-            offset: plan.offsets[i],
+            offset: grouped
+                ? 0
+                : (slot - (plan.barCount - 1) / 2) * plan.widthFactor * (plan.barStep ?? 1),
             cornerRadius: chart.stacked ? 0 : 3,
             yScale: yScale,
           ),
           lying ? ChartAppearEffect.growX : ChartAppearEffect.growY,
+        );
+        if (!grouped) return bar;
+        return BarGroupSlot(
+          index: slot,
+          count: plan.barCount,
+          gap: 0,
+          width: chart.barWidth,
+          child: bar,
         );
       case SpecSeriesType.scatter:
         return _appear(
@@ -1213,6 +1229,7 @@ class _Builder {
               direction: Axis.horizontal,
               step: 1,
               widthFactor: 0.6,
+              width: chart.barWidth,
               cornerRadius: 3,
               roundBase: true,
             ),

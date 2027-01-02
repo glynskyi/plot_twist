@@ -924,6 +924,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('A38 changes bar widths and zooms to the weekend on a phone', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(fontFamily: 'Roboto'),
+        home: DemoPage(demo: demos[demoIndexOf('/a38')!]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final c = ChartScope.of(tester.element(find.byType(ChartGrid))).controller;
+    double width() => c.hitsAt(5).first.rect!.width;
+    Future<void> tap(String text) async {
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    final narrow = width();
+    expect(narrow, lessThan(24));
+    await tap('Weekend');
+    expect(width(), closeTo(24, 0.001));
+    await tap('Auto');
+    expect(width(), greaterThan(24));
+    await tap('Fixed 10 px');
+    expect(width(), closeTo(10, 0.001));
+    await tap('Full week');
+    expect(width(), closeTo(10, 0.001));
+    c.focus.value = const ChartFocus(x: 5);
+    await tester.pumpAndSettle();
+    expect(find.text('Sat  ·  10.0 px per bar'), findsOneWidget);
+    await tap('Max 24 px');
+    expect(width(), closeTo(narrow, 0.001));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('A37 compares the responses to a spike on a phone', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 740));
     addTearDown(() => tester.binding.setSurfaceSize(null));

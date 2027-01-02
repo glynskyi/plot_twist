@@ -17,6 +17,16 @@ const Map<String, String> specSamples = <String, String>{
   ],
   "referenceLines": [{"y": 16, "label": "Target", "color": "#59A14F", "dash": false}]
 }''',
+  'sized bars': '''
+{
+  "categories": ["Mon", "Tue", "Wed"],
+  "barWidth": 14,
+  "series": [
+    {"type": "bar", "name": "Orders", "data": [12, 14, 17]},
+    {"type": "line", "name": "Target", "data": [16, 16, 16]},
+    {"type": "bar", "name": "Shipped", "data": [10, 11, 15]}
+  ]
+}''',
   'bands': '''
 {
   "title": "Room temperature",
@@ -235,6 +245,8 @@ const Map<String, String> specSamples = <String, String>{
   'timeline': '''
 {
   "title": "Release plan",
+  "minBarWidth": 6,
+  "maxBarWidth": 20,
   "categories": ["Design", "Build", "Test", "Launch"],
   "series": [
     {"type": "timeline", "name": "Done",
