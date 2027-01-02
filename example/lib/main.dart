@@ -38,6 +38,7 @@ import 'demos/a34_nearest_point.dart' show NearestPointDemo;
 import 'demos/a35_percent_stack.dart';
 import 'demos/a36_target_bands.dart';
 import 'demos/a37_moving_averages.dart';
+import 'demos/a38_bar_width.dart';
 import 'shared/ui.dart';
 
 /// One demo per aspect a chart package has to get right.
@@ -74,6 +75,14 @@ final List<Demo> demos = <Demo>[
         'and simple average (SMA) respond over the same period.',
     'a37_moving_averages.dart',
     (_) => const MovingAveragesDemo(),
+  ),
+  Demo(
+    'A38',
+    'Bar width in pixels',
+    'Compare daily bike rentals. Choose a width and zoom to the weekend. '
+        'Tap a bar to see its width in logical pixels.',
+    'a38_bar_width.dart',
+    (_) => const BarWidthDemo(),
   ),
   Demo(
     'A1',

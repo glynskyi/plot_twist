@@ -1,4 +1,4 @@
-# The 37 aspects
+# The 38 aspects
 
 This is the list of things a Flutter chart library is judged on, why each one
 matters, and how plot_twist meets it. Each aspect has one demo in
@@ -24,7 +24,8 @@ use cases from Flutter chart packages, requests for better axis labels and
 the way Flutter handles numbers, dates and text direction. A34 covers
 selecting a sample by distance on screen. A35 compares proportions across
 groups of different sizes. A36 shows target ranges and time intervals.
-A37 compares simple and exponential moving averages.
+A37 compares simple and exponential moving averages. A38 shows how a
+group of bars responds to zooming with fixed and automatic widths.
 
 ## What "easy" means here
 
@@ -39,7 +40,7 @@ A demo counts as proof only if it follows three rules, which a test in
 3. It has at most 120 lines that are neither blank nor comments, after
    `dart format` at 100 columns.
 
-The 37 demos have 3,439 such lines in total, 93 on average.
+The 38 demos have 3,544 such lines in total, 93 on average.
 
 ## Summary
 
@@ -82,6 +83,7 @@ The 37 demos have 3,439 such lines in total, 93 on average.
 | A35 | 100% stacked bars and areas | should | `a35_percent_stack.dart` | 102 | `ChartData.stacked`, `BarSeries`, `LineSeries`, `ChartHit.share` |
 | A36 | Target bands | should | `a36_target_bands.dart` | 120 | `ChartReferenceBand.x`, `ChartReferenceBand.y` |
 | A37 | Exponential moving average | should | `a37_moving_averages.dart` | 97 | `LineSeries.exponentialMovingAverage`, `LineSeries.movingAverage` |
+| A38 | Bar width in pixels | should | `a38_bar_width.dart` | 105 | `BarWidth`, `BarGroup.width`, `BarSeries.width` |
 
 ---
 
@@ -1168,6 +1170,22 @@ at the mean of the first five readings. Editing the 12:15 reading with
 Change the period, toggle **12:15 spike** and tap a minute to compare the
 reading with both averages.
 
+## A38. Bar width in pixels
+
+Zooming from a week to a weekend gives each day more space. Automatic
+bars grow to fill their share of it. A maximum keeps them readable on a
+wide screen while still allowing them to shrink on a phone.
+
+Set `width: const BarWidth(max: 24)` on a `BarGroup` to cap each bar at
+24 logical pixels. Two bars with a gap of 4 take at most 52 pixels and
+stay centred on the day. A fixed size or a minimum can make neighbouring
+days overlap when the chart is narrow.
+
+In the [bike rental demo](https://glynskyi.github.io/plot_twist/#/a38),
+choose **Weekend**, switch between **Auto**, **Max 24 px** and
+**Fixed 10 px**, then return to **Full week**. Tap a bar to read its
+actual width from `ChartHit.rect`.
+
 ---
 
 ## How the demos were checked
@@ -1175,7 +1193,7 @@ reading with both averages.
 - **Automated.** `example/test/demos_test.dart` runs every demo with a real
   font: it builds it, hovers, drags, scrolls the wheel, disposes it, and fails
   on any exception. It also writes a screenshot of each demo to
-  `example/build/screenshots/`. A18, A19, A21, A24 and A26 to A37 have a
+  `example/build/screenshots/`. A18, A19, A21, A24 and A26 to A38 have a
   test of their own for what their descriptions claim.
 - **In Chrome.** The web build was used to check gestures and interaction
   in demos A1 through A33.

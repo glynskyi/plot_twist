@@ -10,7 +10,7 @@ Build a zoomable line chart, combine bars and lines in a multi-axis chart,
 or track a real-time data stream. Use any Flutter widget as a tooltip,
 marker or axis label.
 
-**[Try 37 live demos](https://glynskyi.github.io/plot_twist/)** ·
+**[Try 38 live demos](https://glynskyi.github.io/plot_twist/)** ·
 [Quick start](#quick-start) · [Chart recipes](https://github.com/glynskyi/plot_twist/blob/main/doc/README.md) ·
 [API reference](https://pub.dev/documentation/plot_twist/latest/plot_twist/) ·
 [Performance](#performance)
@@ -37,7 +37,7 @@ series and sort rows in JSON charts.
 
 ```yaml
 dependencies:
-  plot_twist: ^1.5.0
+  plot_twist: ^1.6.0
 ```
 
 Paste this [complete example](https://github.com/glynskyi/plot_twist/blob/main/example/quick_start.dart) into `lib/main.dart`
@@ -97,7 +97,7 @@ A pan stops with half of the plot still filled, and zooming out stops at ten
 times the data. Set `limits` on a scale to change that: `ChartLimits.data()`
 keeps the window inside the data, and `ChartLimits()` lets it go anywhere.
 
-**Upgrading from 0.7.0?** Change the dependency to `^1.5.0`. Your existing
+**Upgrading from 0.7.0?** Change the dependency to `^1.6.0`. Your existing
 Dart code works as is. The public API in `package:plot_twist/plot_twist.dart`
 follows [semantic versioning](https://dart.dev/tools/pub/versioning).
 See the [changelog](https://pub.dev/packages/plot_twist/changelog) for earlier releases.
@@ -113,6 +113,7 @@ points on macOS and Android.
 | An area chart with gradient fills and a tooltip | [Nearest point](#select-the-nearest-point) | [Hourly traffic](https://glynskyi.github.io/plot_twist/#/a34) |
 | A line graph or area chart with a million samples | [LineSeries](https://pub.dev/documentation/plot_twist/latest/plot_twist/LineSeries-class.html) | [Pan and zoom](https://glynskyi.github.io/plot_twist/#/a10) |
 | A bar chart, stacked bars or a mixed chart with two Y axes | [BarSeries](#bars-stacks-and-labels) | [Dual-axis chart of rain and temperature](https://glynskyi.github.io/plot_twist/#/a11) |
+| Bars that stay the same width as you zoom | [BarWidth](#bar-width-in-logical-pixels) | [Zoom in on weekend bike rentals](https://glynskyi.github.io/plot_twist/#/a38) |
 | A 100% stacked bar or area chart | [ChartData.stacked](#100-stacked-bars-and-areas) | [Compare counts and shares](https://glynskyi.github.io/plot_twist/#/a35) |
 | A target range or a period of time | [ChartReferenceBand](#target-bands) | [Room temperature and fan hours](https://glynskyi.github.io/plot_twist/#/a36) |
 | A simple or exponential moving average | [Moving averages](#moving-averages) | [Compare EMA and SMA on a latency spike](https://glynskyi.github.io/plot_twist/#/a37) |
@@ -426,8 +427,9 @@ Chart(
 )
 ```
 
-Put series side by side in a `BarGroup`. It shares the width of each row out
-and gives the place of a hidden series to the others:
+Put series side by side in a `BarGroup`. It shares the available space among
+visible series. Here each bar is between 6 and 24 logical pixels wide, with
+a 4-pixel gap between the two.
 
 ```dart
 Chart(
@@ -437,6 +439,8 @@ Chart(
   bottom: const <Widget>[ChartAxis()],
   children: <Widget>[
     BarGroup(
+      width: const BarWidth(min: 6, max: 24),
+      gap: 4,
       children: <Widget>[
         BarSeries(data: online, label: 'Online'),
         BarSeries(data: retail, label: 'Retail'),
@@ -465,6 +469,26 @@ Chart(
   they are first shown, under axes that stand still.
 - `ChartReferenceLine.y(value)` draws a threshold or a target, with an
   optional label.
+
+### Bar width in logical pixels
+
+Use `BarSeries(data: sales, width: const BarWidth.fixed(12))` to keep each
+bar 12 logical pixels wide as you zoom or resize the chart. For horizontal
+bars and timelines the same setting controls the height.
+
+Use `width: const BarWidth(max: 24)` to let bars shrink on a phone and stop
+growing at 24 pixels on a wide screen. A fixed width or a minimum can make
+bars overlap when many rows share a narrow plot.
+
+Set `width` on a `BarGroup` to size each bar or stack in the group. The
+group stays centred on the row, with the gap outside the bar width. Leave
+`width` out for automatic sizing. The axis still fits the data using
+`widthFactor` and `step`.
+
+[Compare all three modes](https://glynskyi.github.io/plot_twist/#/a38).
+Tap a bar to see its current width.
+
+<a href="https://glynskyi.github.io/plot_twist/#/a38"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/doc/screenshots/a38.png" width="720" alt="Daily bike rentals by members and day pass holders. Both bars are 24 logical pixels wide on Thursday."></a>
 
 ### 100% stacked bars and areas
 
@@ -1092,25 +1116,25 @@ and a test fails if any demo goes over 120 lines.
 
 | | Aspect | Lines | | Aspect | Lines |
 |---|---|---|---|---|---|
-| A1 | Viewport controller | 76 | A19 | Animated transitions | 78 |
-| A2 | 2D pan and zoom | 54 | A20 | Legend outside the chart | 68 |
-| A3 | Edge-crossing marker | 90 | A21 | Pie, gauge and radar | 113 |
-| A4 | Widgets as tooltips | 93 | A22 | Data-driven styling | 86 |
-| A5 | Infinite history | 86 | A23 | Navigator by composition | 90 |
-| A6 | Lazy widget markers | 82 | A24 | Many small charts | 57 |
-| A7 | Widgets as axis labels | 82 | A25 | Export to PNG | 85 |
-| A8 | Custom series | 99 | A26 | Candlesticks | 117 |
-| A9 | Gestures that coexist | 113 | A27 | Dials, rings and a rose chart | 113 |
-| A10 | One million points | 66 | A28 | Axis labels that fit | 79 |
-| A11 | Mixed series, two Y axes | 87 | A29 | Heatmaps | 108 |
-| A12 | Crosshair as shared state | 94 | A30 | A chart from JSON | 120 |
-| A13 | Auto-fit Y | 61 | A31 | Treemap | 117 |
-| A14 | Pluggable scales | 86 | A32 | Timeline | 116 |
-| A15 | Live data | 85 | A33 | Locale and right to left | 118 |
-| A16 | Linked charts | 82 | A34 | Nearest point | 118 |
-| A17 | Editable annotations | 106 | A35 | 100% stacked bars and areas | 102 |
-| A18 | Accessibility | 95 | A36 | Target bands | 120 |
-| | | | A37 | Exponential moving average | 97 |
+| A1 | Viewport controller | 76 | A20 | Legend outside the chart | 68 |
+| A2 | 2D pan and zoom | 54 | A21 | Pie, gauge and radar | 113 |
+| A3 | Edge-crossing marker | 90 | A22 | Data-driven styling | 86 |
+| A4 | Widgets as tooltips | 93 | A23 | Navigator by composition | 90 |
+| A5 | Infinite history | 86 | A24 | Many small charts | 57 |
+| A6 | Lazy widget markers | 82 | A25 | Export to PNG | 85 |
+| A7 | Widgets as axis labels | 82 | A26 | Candlesticks | 117 |
+| A8 | Custom series | 99 | A27 | Dials, rings and a rose chart | 113 |
+| A9 | Gestures that coexist | 113 | A28 | Axis labels that fit | 79 |
+| A10 | One million points | 66 | A29 | Heatmaps | 108 |
+| A11 | Mixed series, two Y axes | 87 | A30 | A chart from JSON | 120 |
+| A12 | Crosshair as shared state | 94 | A31 | Treemap | 117 |
+| A13 | Auto-fit Y | 61 | A32 | Timeline | 116 |
+| A14 | Pluggable scales | 86 | A33 | Locale and right to left | 118 |
+| A15 | Live data | 85 | A34 | Nearest point | 118 |
+| A16 | Linked charts | 82 | A35 | 100% stacked bars and areas | 102 |
+| A17 | Editable annotations | 106 | A36 | Target bands | 120 |
+| A18 | Accessibility | 95 | A37 | Exponential moving average | 97 |
+| A19 | Animated transitions | 78 | A38 | Bar width in pixels | 105 |
 
 ```sh
 cd example

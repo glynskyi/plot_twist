@@ -60,6 +60,30 @@ void main() {
     });
   }
 
+  testWidgets('pixel widths keep two bars together with a line painted between them', (
+    tester,
+  ) async {
+    final c = ChartController();
+    addTearDown(c.dispose);
+    await pumpChart(tester, specSamples['sized bars'], controller: c);
+    expect(c.series.map((s) => s.id), [0, 1, 2]);
+    void check(double width) {
+      final rects = c.hitsAt(1).map((h) => h.rect).whereType<Rect>().toList();
+      expect(rects, hasLength(2));
+      expect(rects.map((r) => r.width), everyElement(closeTo(width, 0.001)));
+      expect(rects.first.right, closeTo(c.view!.x.toPixel(1), 0.001));
+      expect(rects.last.left, closeTo(rects.first.right, 0.001));
+    }
+
+    check(14);
+    await pumpChart(
+      tester,
+      specSamples['sized bars']!.replaceFirst('": 14', '": 9'),
+      controller: c,
+    );
+    check(9);
+  });
+
   testWidgets('reference bands sit behind the data and keep their CSS colours and labels', (
     WidgetTester tester,
   ) async {
@@ -1044,6 +1068,7 @@ void main() {
       for (final BarSeries b in bars) {
         expect(b.direction, Axis.horizontal);
         expect(b.baseColumn, 1);
+        expect(b.width, const BarWidth(min: 6, max: 20));
         expect((b.widthFactor, b.cornerRadius, b.roundBase, b.step), (0.6, 3.0, true, 1.0));
       }
       expect(find.byType(ChartLegend), findsOneWidget, reason: 'two named series');
@@ -1066,6 +1091,7 @@ void main() {
               .hitTest(bar(tester, controller, id, row), mode: ChartHitMode.nearest)
               .first;
           expect((hit.series?.id, hit.index), (id, row));
+          expect(hit.rect!.height, closeTo(20, 0.001));
           found.add((hit.series?.id, hit.index));
         }
       }

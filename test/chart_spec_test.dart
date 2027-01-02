@@ -134,6 +134,37 @@ Object? typed(Object? value) {
 }
 
 void main() {
+  test('bar widths in logical pixels belong to the chart and must be consistent', () {
+    expect(read(bars({})).barWidth, isNull);
+    expect(read(specSamples['sized bars']).barWidth, const BarWidth.fixed(14));
+    expect(read(specSamples['timeline']).barWidth, const BarWidth(min: 6, max: 20));
+    expect(read(bars({'minBarWidth': 8})).barWidth, const BarWidth(min: 8));
+    expect(read(bars({'maxBarWidth': 18})).barWidth, const BarWidth(max: 18));
+    for (final key in ['barWidth', 'minBarWidth', 'maxBarWidth']) {
+      expect(problems(bars({key: 0})), ['$key: must be greater than zero']);
+      expect(problems(bars({key: -1})), ['$key: must be greater than zero']);
+      expect(problems(bars({key: '10'})).single, startsWith('$key: expected'));
+      expect(
+        problems(
+          one(
+            {
+              'type': 'line',
+              'data': [1, 2],
+            },
+            {key: 10},
+          ),
+        ),
+        ['$key: needs a bar or timeline series'],
+      );
+    }
+    expect(problems(bars({'barWidth': 12, 'maxBarWidth': 20})), [
+      'barWidth: use a fixed width or the limits "minBarWidth" and "maxBarWidth"',
+    ]);
+    expect(problems(bars({'minBarWidth': 24, 'maxBarWidth': 12})), [
+      'maxBarWidth: must be at least minBarWidth, which is 24',
+    ]);
+  });
+
   group('reading', () {
     test('a description written in Dart, with typed lists and maps, reads as its JSON', () {
       for (final MapEntry<String, String> sample in specSamples.entries) {
@@ -751,8 +782,9 @@ void main() {
       ]);
       expect(problems(bars(<String, Object?>{'background': '#fff'})), <String>[
         'background: unknown property; the properties here are "version", "title", "description", '
-            '"categories", "x", "y", "y2", "series", "stacked", "horizontal", "legend", '
-            '"tooltip", "zoom", "grid", "animate", "colors", "referenceLines", "referenceBands"',
+            '"categories", "x", "y", "y2", "series", "stacked", "horizontal", "barWidth", '
+            '"minBarWidth", "maxBarWidth", "legend", "tooltip", "zoom", "grid", "animate", '
+            '"colors", "referenceLines", "referenceBands"',
       ]);
       expect(problems(bars(<String, Object?>{'Title': 'x'})), <String>[
         'Title: unknown property; did you mean "title"?',

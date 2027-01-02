@@ -9,10 +9,43 @@ import '../../plot_twist.dart';
 /// value [y], whichever way the bars point.
 typedef ChartBarColor = Color? Function(int index, double x, double y);
 
+/// The thickness of one bar in logical pixels, across the direction it grows.
+///
+/// Use `BarWidth.fixed(12)` for a constant width or `BarWidth(max: 24)`
+/// to cap the width calculated from [BarSeries.widthFactor]. For a horizontal
+/// bar or a timeline this controls the height. In a [BarGroup] it applies
+/// to each bar, excluding the gap.
+///
+/// A fixed width or a minimum can make adjacent rows overlap when zoomed
+/// out. Use only a maximum to let the bars shrink as the chart fills up.
+@immutable
+class BarWidth {
+  /// Limits the automatic width after the group has made room for its gaps.
+  const BarWidth({this.min = 0, this.max = double.infinity})
+    : assert(min >= 0 && min < double.infinity),
+      assert(max > 0 && max >= min);
+
+  /// Keeps each bar [pixels] logical pixels thick through zooms and resizes.
+  const BarWidth.fixed(double pixels) : this(min: pixels, max: pixels);
+
+  /// The minimum thickness. Zero lets bars shrink without a lower limit.
+  final double min;
+
+  /// The maximum thickness. Defaults to no upper limit.
+  final double max;
+
+  @override
+  bool operator ==(Object other) => other is BarWidth && min == other.min && max == other.max;
+
+  @override
+  int get hashCode => Object.hash(min, max);
+}
+
 /// Bars, one per row of a [ChartData].
 ///
-/// Each bar is centred on its x value (plus [offset]) and is [widthFactor] ×
-/// [step] data units wide. It spans from [baseline] — or from the value in
+/// Each bar is centred on its x value (plus [offset]). Its automatic width
+/// is [widthFactor] × [step] data units. Use [width] to set a size or limits
+/// in logical pixels. It spans from [baseline] — or from the value in
 /// [baseColumn], for floating and stacked bars — to its y value.
 ///
 /// With [direction] set to `Axis.horizontal` the bars lie down: the rows run
@@ -64,6 +97,7 @@ class BarSeries extends StatelessWidget {
     this.color,
     this.colorOf,
     this.widthFactor = 0.7,
+    this.width,
     this.step,
     this.offset = 0,
     this.cornerRadius = 0,
@@ -111,6 +145,13 @@ class BarSeries extends StatelessWidget {
   /// the group decides how wide its bars are.
   final double widthFactor;
 
+  /// Fixes or limits the thickness of a bar in logical pixels. For example,
+  /// `width: const BarWidth.fixed(16)` keeps bars 16 pixels wide while zooming.
+  ///
+  /// In a [BarGroup], set [BarGroup.width] on the group. Automatic axis
+  /// ranges still reserve the original [widthFactor] × [step] in data units.
+  final BarWidth? width;
+
   /// Distance between bars in data units. Defaults to the distance between
   /// the first two rows.
   final double? step;
@@ -145,7 +186,8 @@ class BarSeries extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final _BarPlace? place = _BarPlace.maybeOf(context);
+    final BarGroupSlot? place = context.dependOnInheritedWidgetOfExactType<BarGroupSlot>();
+    final BarWidth? sizing = place == null ? width : place.width;
     return ChartPaint(
       id: id,
       label: label,
@@ -162,6 +204,8 @@ class BarSeries extends StatelessWidget {
         color: color,
         colorOf: colorOf,
         widthFactor: place?.widthFactor ?? widthFactor,
+        width: sizing,
+        controller: sizing == null ? null : ChartScope.of(context).controller,
         step: step ?? place?.step ?? (place == null ? null : _bandStep(context)),
         offset: offset,
         place: place?.index ?? 0,
@@ -220,6 +264,7 @@ class BarGroup extends StatelessWidget {
     super.key,
     required this.children,
     this.widthFactor = 0.8,
+    this.width,
     this.gap = 2,
     this.step,
   }) : assert(widthFactor > 0, 'BarGroup: widthFactor must be positive'),
@@ -232,6 +277,13 @@ class BarGroup extends StatelessWidget {
   /// Width of the whole group as a fraction of the distance between rows.
   /// Defaults to `0.8`. It takes the place of `BarSeries.widthFactor`.
   final double widthFactor;
+
+  /// Sets or limits the width of each visible bar in logical pixels.
+  ///
+  /// For example, `width: const BarWidth(max: 24), gap: 4` keeps two bars
+  /// together in the middle of a wide band, at most 52 pixels across.
+  /// The group controls this for all its children, including stacked layers.
+  final BarWidth? width;
 
   /// Room between two bars of the group, in logical pixels. Defaults to `2`.
   /// Where the bars are narrow it shrinks with them.
@@ -258,12 +310,13 @@ class BarGroup extends StatelessWidget {
     int index = 0;
     for (final Widget child in children) {
       placed.add(
-        _BarPlace(
+        BarGroupSlot(
           key: child.key == null ? null : ValueKey<Key>(child.key!),
           // One that is hidden stays in the chart, for its legend.
           index: math.min(index, math.max(0, count - 1)),
           count: math.max(1, count),
           widthFactor: widthFactor,
+          width: width,
           gap: gap,
           step: step,
           child: child,
@@ -275,32 +328,50 @@ class BarGroup extends StatelessWidget {
   }
 }
 
-// Tells the bars below it which place of a group they have.
-class _BarPlace extends InheritedWidget {
-  const _BarPlace({
+/// Positions [child] in one slot of a group of bars.
+///
+/// Prefer [BarGroup] when the bars are together. Use a slot for each series
+/// when another layer, such as a line, must paint between the bars. Give all
+/// slots the same [count], [widthFactor], [width], [gap] and [step].
+class BarGroupSlot extends InheritedWidget {
+  /// Assigns the bars in [child] to [index] among [count] visible slots.
+  const BarGroupSlot({
     super.key,
     required this.index,
     required this.count,
-    required this.widthFactor,
-    required this.gap,
-    required this.step,
+    this.widthFactor = 0.8,
+    this.width,
+    this.gap = 2,
+    this.step,
     required super.child,
-  });
+  }) : assert(index >= 0 && index < count),
+       assert(widthFactor > 0),
+       assert(gap >= 0);
 
+  /// Zero-based position in the direction of the scale.
   final int index;
+
+  /// Number of slots at each row.
   final int count;
+
+  /// Fraction of a step the group takes before applying [width].
   final double widthFactor;
+
+  /// Thickness of each bar, excluding the gap.
+  final BarWidth? width;
+
+  /// Gap between adjacent bars in logical pixels.
   final double gap;
+
+  /// Distance between rows in data units.
   final double? step;
 
-  static _BarPlace? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_BarPlace>();
-
   @override
-  bool updateShouldNotify(_BarPlace oldWidget) =>
+  bool updateShouldNotify(BarGroupSlot oldWidget) =>
       oldWidget.index != index ||
       oldWidget.count != count ||
       oldWidget.widthFactor != widthFactor ||
+      oldWidget.width != width ||
       oldWidget.gap != gap ||
       oldWidget.step != step;
 }
@@ -318,6 +389,8 @@ class BarSeriesPainter extends ChartSeriesPainter {
     this.color,
     this.colorOf,
     this.widthFactor = 0.7,
+    this.width,
+    this.controller,
     this.step,
     this.offset = 0,
     this.place = 0,
@@ -354,6 +427,14 @@ class BarSeriesPainter extends ChartSeriesPainter {
   /// Bar width as a fraction of the step, or the width of all [places]
   /// together.
   final double widthFactor;
+
+  /// The thickness of an individual bar in logical pixels.
+  final BarWidth? width;
+
+  /// Provides the live scale for [valueAt] and visible-range queries when
+  /// [width] is set. [BarSeries] supplies it automatically. Without a view
+  /// these data-space queries use [widthFactor] and [step].
+  final ChartController? controller;
 
   /// Distance between bars in data units.
   final double? step;
@@ -404,6 +485,22 @@ class BarSeriesPainter extends ChartSeriesPainter {
     return c == null ? baseline : data.value(i, c);
   }
 
+  // The axis still fits data-space slots. Once a plot exists, a visible-only
+  // value range and a value lookup can use the actual screen-space edges.
+  _PixelBars? get _liveBars {
+    if (width == null) return null;
+    final ChartScaleView? along = controller?.liveScaleView(_argumentScale);
+    return along == null || along.extent <= 0 ? null : _PixelBars(this, along);
+  }
+
+  (int, int) _rows(ChartRange window, _PixelBars? pixels) {
+    if (!data.isSorted) return (0, data.length);
+    if (pixels != null) return pixels.rows(window);
+    final double shift = _shift;
+    final double half = _half;
+    return data.indexRange(window.min - shift - half, window.max - shift + half, overscan: 0);
+  }
+
   @override
   bool shouldRepaint(BarSeriesPainter oldDelegate) =>
       !identical(oldDelegate.data, data) ||
@@ -414,6 +511,7 @@ class BarSeriesPainter extends ChartSeriesPainter {
       oldDelegate.color != color ||
       oldDelegate.colorOf != colorOf ||
       oldDelegate.widthFactor != widthFactor ||
+      oldDelegate.width != width ||
       oldDelegate.step != step ||
       oldDelegate.offset != offset ||
       oldDelegate.place != place ||
@@ -430,6 +528,8 @@ class BarSeriesPainter extends ChartSeriesPainter {
       oldDelegate.baseline != baseline ||
       oldDelegate.direction != direction ||
       oldDelegate.widthFactor != widthFactor ||
+      oldDelegate.width != width ||
+      (width != null && oldDelegate.gap != gap) ||
       oldDelegate.step != step ||
       oldDelegate.offset != offset ||
       oldDelegate.place != place ||
@@ -444,13 +544,7 @@ class BarSeriesPainter extends ChartSeriesPainter {
     final double shift = _shift;
     int start = 0;
     int end = data.length;
-    if (argumentWindow != null && data.isSorted) {
-      (start, end) = data.indexRange(
-        argumentWindow.min - shift - half,
-        argumentWindow.max - shift + half,
-        overscan: 0,
-      );
-    }
+    if (argumentWindow != null) (start, end) = _rows(argumentWindow, _liveBars);
     ChartRange? value = data.valueExtent(
       column: column,
       start: start,
@@ -484,6 +578,17 @@ class BarSeriesPainter extends ChartSeriesPainter {
   @override
   double? valueAt(double x) {
     if (_horizontal) return null;
+    final _PixelBars? pixels = _liveBars;
+    if (pixels != null) {
+      final double at = pixels.along.toPixel(x);
+      if (!at.isFinite) return null;
+      final int i = pixels.nearest(at);
+      if (i < 0) return null;
+      final _Span span = pixels.span(i);
+      if ((at - span.centre).abs() > span.half) return null;
+      final double value = data.value(i, column);
+      return value.isFinite && _base(i).isFinite ? value : null;
+    }
     final double shift = _shift;
     final int i = data.nearestIndex(x - shift);
     if (i < 0) return null;
@@ -504,12 +609,14 @@ class BarSeriesPainter extends ChartSeriesPainter {
     final ChartScaleView along = view.scale(_argumentScale);
     final ChartScaleView across = view.scale(_valueScale);
     final double pointer = _horizontal ? query.position.dy : query.position.dx;
-    final int nearest = data.nearestIndex(along.toValue(pointer) - _shift);
+    final _PixelBars? pixels = width == null ? null : _PixelBars(this, along);
+    final int nearest =
+        pixels?.nearest(pointer) ?? data.nearestIndex(along.toValue(pointer) - _shift);
     if (nearest < 0) return;
-    final int i = _amongShared(nearest, query, along, across);
-    final Rect? rect = _rectOf(i, data.value(i, column), along, across, _half);
+    final int i = _amongShared(nearest, query, along, across, pixels);
+    final Rect? rect = _rectOf(i, data.value(i, column), along, across, _half, pixels);
     if (rect == null) return;
-    final Offset position = _tipOf(i, along, across);
+    final Offset position = _tipOf(i, along, across, rect);
     final double thickness = _horizontal ? rect.height : rect.width;
     final double middle = _horizontal ? rect.center.dy : rect.center.dx;
     final double distance = query.mode == ChartHitMode.nearest
@@ -525,7 +632,24 @@ class BarSeriesPainter extends ChartSeriesPainter {
   // bar when a point is asked for, and along the values otherwise. Where
   // several are as close, the one drawn last is on top. A row that shares
   // its place with no other is the answer itself.
-  int _amongShared(int nearest, ChartHitQuery query, ChartScaleView along, ChartScaleView across) {
+  int _amongShared(
+    int nearest,
+    ChartHitQuery query,
+    ChartScaleView along,
+    ChartScaleView across,
+    _PixelBars? pixels,
+  ) {
+    // A fixed width or a lower limit can reach into an adjacent row. Test
+    // covering bars from the front so a shorter bar cannot hide a taller
+    // neighbour from the pointer.
+    if (pixels != null && query.mode == ChartHitMode.nearest) {
+      final double at = _horizontal ? query.position.dy : query.position.dx;
+      final (int start, int end) = data.isSorted ? pixels.rowsAt(at, at) : (0, data.length);
+      for (int i = end - 1; i >= start; i--) {
+        final Rect? rect = _rectOf(i, data.value(i, column), along, across, _half, pixels);
+        if (rect != null && rect.contains(query.position)) return i;
+      }
+    }
     if (!data.isSorted) return nearest;
     final double place = data.x(nearest);
     int first = nearest;
@@ -542,7 +666,7 @@ class BarSeriesPainter extends ChartSeriesPainter {
     int best = nearest;
     double bestDistance = double.infinity;
     for (int i = first; i <= last; i++) {
-      final Rect? rect = _rectOf(i, data.value(i, column), along, across, half);
+      final Rect? rect = _rectOf(i, data.value(i, column), along, across, half, pixels);
       if (rect == null) continue;
       final double dx = math.max(0, math.max(rect.left - at.dx, at.dx - rect.right));
       final double dy = math.max(0, math.max(rect.top - at.dy, at.dy - rect.bottom));
@@ -565,20 +689,20 @@ class BarSeriesPainter extends ChartSeriesPainter {
     final ChartScaleView along = view.scale(_argumentScale);
     final ChartScaleView across = view.scale(_valueScale);
     final double half = _half;
-    final double shift = _shift;
-    final (int start, int end) = data.isSorted
-        ? data.indexRange(along.min - shift - half, along.max - shift + half, overscan: 0)
-        : (0, data.length);
+    final _PixelBars? pixels = width == null ? null : _PixelBars(this, along);
+    final (int start, int end) = _rows(along.range, pixels);
     for (int i = start; i < end; i++) {
-      final Rect? rect = _rectOf(i, data.value(i, column), along, across, half);
+      final Rect? rect = _rectOf(i, data.value(i, column), along, across, half, pixels);
       if (rect == null) continue;
-      if (!visit(_hitOf(i, rect, _tipOf(i, along, across), 0))) return;
+      if (!visit(_hitOf(i, rect, _tipOf(i, along, across, rect), 0))) return;
     }
   }
 
   // Where the value of row [i] is drawn: the middle of the end of its bar.
-  Offset _tipOf(int i, ChartScaleView along, ChartScaleView across) {
-    final double centre = along.toPixel(data.x(i) + _shift);
+  Offset _tipOf(int i, ChartScaleView along, ChartScaleView across, Rect rect) {
+    final double centre = width == null
+        ? along.toPixel(data.x(i) + _shift)
+        : (_horizontal ? rect.center.dy : rect.center.dx);
     final double end = across.toPixel(data.value(i, column));
     return _horizontal ? Offset(end, centre) : Offset(centre, end);
   }
@@ -607,10 +731,27 @@ class BarSeriesPainter extends ChartSeriesPainter {
   // the row is a gap: a missing value or base, or a value the scale cannot
   // show. [along] is the scale the rows run on, [across] the one of the
   // values.
-  Rect? _rectOf(int i, double value, ChartScaleView along, ChartScaleView across, double half) {
+  Rect? _rectOf(
+    int i,
+    double value,
+    ChartScaleView along,
+    ChartScaleView across,
+    double half,
+    _PixelBars? pixels,
+  ) {
     final double end = across.toPixel(value);
-    final double base = _near(across.toPixel(_base(i)), across.extent);
-    if (!end.isFinite || base.isNaN) return null;
+    final double start = _base(i);
+    if (!end.isFinite || start.isNaN) return null;
+    final double base = _near(across.toPixel(start), across.extent);
+    if (pixels != null) {
+      final _Span span = pixels.span(i);
+      final double from = span.centre - span.half;
+      final double to = span.centre + span.half;
+      if (!from.isFinite || !to.isFinite) return null;
+      return _horizontal
+          ? Rect.fromPoints(Offset(base, from), Offset(end, to))
+          : Rect.fromPoints(Offset(from, base), Offset(to, end));
+    }
     final double centre = data.x(i) + _shift;
     double from = _near(along.toPixel(centre - half), along.extent);
     double to = _near(along.toPixel(centre + half), along.extent);
@@ -640,17 +781,18 @@ class BarSeriesPainter extends ChartSeriesPainter {
     if (along.extent <= 0 || across.extent <= 0) return;
     final double half = _half;
     final double shift = _shift;
-    final (int start, int end) = data.isSorted
-        ? data.indexRange(along.min - shift - half, along.max - shift + half, overscan: 0)
-        : (0, data.length);
+    final _PixelBars? pixels = width == null ? null : _PixelBars(this, along);
+    final (int start, int end) = _rows(along.range, pixels);
     if (end <= start) return;
     final Color color = this.color ?? context.seriesColor;
 
     final double barPixels = along.lengthToPixels(half * 2, at: data.x(start));
+    final Paint paint = Paint()..style = PaintingStyle.fill;
     final Map<Color, ui.Path> paths = <Color, ui.Path>{};
     ui.Path pathFor(Color c) => paths[c] ??= ui.Path();
 
-    if (barPixels < 1 && data.isSorted && colorOf == null && baseColumn == null) {
+    final bool canReduce = width == null || (width!.min == 0 && width!.max >= 1);
+    if (canReduce && barPixels < 1 && data.isSorted && colorOf == null && baseColumn == null) {
       // More bars than pixels: one bar per pixel that covers the extremes.
       final double base = _near(across.toPixel(baseline), across.extent);
       final ui.Path path = pathFor(color);
@@ -678,12 +820,17 @@ class BarSeriesPainter extends ChartSeriesPainter {
         row = rowEnd;
       }
     } else {
-      final double r = math.min(cornerRadius, barPixels / 2);
+      // A minimum (including a fixed width) can put adjacent rows on top
+      // of one another. Batching by colour would change their paint order.
+      final ui.Path? single = colorOf != null && (width?.min ?? 0) > 0 ? ui.Path() : null;
       for (int i = start; i < end; i++) {
         final double value = data.value(i, column);
-        final Rect? rect = _rectOf(i, value, along, across, half);
+        final Rect? rect = _rectOf(i, value, along, across, half, pixels);
         if (rect == null) continue;
-        final ui.Path path = pathFor(colorOf?.call(i, data.x(i), value) ?? color);
+        final double thickness = _horizontal ? rect.height : rect.width;
+        final double r = math.min(cornerRadius, (pixels == null ? barPixels : thickness) / 2);
+        final Color fill = colorOf?.call(i, data.x(i), value) ?? color;
+        final ui.Path path = single ?? pathFor(fill);
         if (r > 0 && roundBase) {
           // Both ends are round, so each has half the length of the bar at
           // most.
@@ -711,12 +858,120 @@ class BarSeriesPainter extends ChartSeriesPainter {
         } else {
           path.addRect(rect);
         }
+        if (single != null) {
+          context.canvas.drawPath(single, paint..color = fill);
+          single.reset();
+        }
       }
     }
-    final Paint paint = Paint()..style = PaintingStyle.fill;
     paths.forEach((Color c, ui.Path path) {
       paint.color = c;
       context.canvas.drawPath(path, paint);
     });
+  }
+}
+
+// A bar along its row axis, in logical pixels.
+typedef _Span = ({double centre, double half});
+
+// One layout per view. Recentring the whole group after sizing its bars
+// keeps the gap independent of zoom, even on reversed and mirrored scales.
+class _PixelBars {
+  _PixelBars(this.bars, this.along);
+
+  final BarSeriesPainter bars;
+  final ChartScaleView along;
+  late final BarWidth width = bars.width!;
+  late final bool _linear =
+      along.scale is LinearScale || along.scale is TimeScale || along.scale is BandScale;
+  late final double _direction = along.scaledToPixel(along.scaledMin) == 0 ? 1 : -1;
+  late final double _half = bars._half;
+  late final _Span? _common = width.min == width.max || _linear
+      ? _place(2 * _half * along.pixelsPerUnit)
+      : null;
+
+  // Here centre is relative to the centre of the group. The same amount
+  // of room as in BarGroup is left for the gap before limiting thickness.
+  _Span _place(double slot) {
+    final double gap = bars.places == 1 ? 0 : bars.gap;
+    final double natural = slot - math.min(gap, slot / 2);
+    final double size = natural.clamp(width.min, width.max);
+    final double place = bars.place - (bars.places - 1) / 2;
+    return (centre: place * _direction * (size + math.min(gap, size)), half: size / 2);
+  }
+
+  _Span span(int index) {
+    final double x = bars.data.x(index) + bars.offset;
+    final double centre = along.toPixel(x);
+    final _Span slot = _common ?? _place(_localWidth(x, centre));
+    return (centre: centre + slot.centre, half: slot.half);
+  }
+
+  double _localWidth(double x, double centre) {
+    final double left = along.toPixel(x - _half);
+    final double right = along.toPixel(x + _half);
+    if (left.isFinite && right.isFinite) return (right - left).abs();
+    // A slot can cross zero on a log scale. Mirror its finite half.
+    final double side = right.isFinite ? right : left;
+    return side.isFinite ? 2 * (side - centre).abs() : 0;
+  }
+
+  // Include partially visible bars even when their centres are off screen.
+  // On non-linear scales a slot can vary with x, so narrow the candidates
+  // with the scale first and trim their actual edges at either end.
+  (int, int) rows(ChartRange window) {
+    final double a = along.toPixel(window.min);
+    final double b = along.toPixel(window.max);
+    return rowsAt(math.min(a, b), math.max(a, b));
+  }
+
+  (int, int) rowsAt(double left, double right) {
+    final _Span? slot = _common;
+    final double margin = slot?.half ?? (width.max.isFinite ? width.max : width.min) * bars.places;
+    final double shift = slot?.centre ?? 0;
+    final double padding = slot == null && !width.max.isFinite ? _half * bars.places : 0;
+    final double lo = along.toValue(left - shift - margin) - bars.offset;
+    final double hi = along.toValue(right - shift + margin) - bars.offset;
+    var (first, last) = bars.data.indexRange(
+      math.min(lo, hi) - padding,
+      math.max(lo, hi) + padding,
+      overscan: 0,
+    );
+    if (slot == null) {
+      bool outside(int i) {
+        final _Span mark = span(i);
+        return !mark.centre.isFinite ||
+            mark.centre + mark.half < left ||
+            mark.centre - mark.half > right;
+      }
+
+      while (first < last && outside(first)) {
+        first++;
+      }
+      while (last > first && outside(last - 1)) {
+        last--;
+      }
+    }
+    return (first, last);
+  }
+
+  int nearest(double pixel) {
+    final ChartData data = bars.data;
+    final double target = along.toValue(pixel - (_common?.centre ?? 0)) - bars.offset;
+    if (_linear) return data.nearestIndex(target);
+    // Compare distances on screen on logarithmic and custom scales.
+    final int split = data.isSorted ? data.lowerBound(target) : 0;
+    final int first = data.isSorted ? math.max(0, split - 1) : 0;
+    final int end = data.isSorted ? math.min(data.length, split + 1) : data.length;
+    int best = -1;
+    double distance = double.infinity;
+    for (int i = first; i < end; i++) {
+      final double d = (span(i).centre - pixel).abs();
+      if (d < distance) {
+        distance = d;
+        best = i;
+      }
+    }
+    return best;
   }
 }

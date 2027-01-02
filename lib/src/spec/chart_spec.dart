@@ -4,6 +4,7 @@ import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
 import 'package:ktx/collections.dart';
 
+import '../series/bar_series.dart' show BarWidth;
 import '../series/candlestick_series.dart' show CandleStyle;
 import '../series/line_series.dart' show LineCurve;
 import 'spec_model.dart';
@@ -595,6 +596,9 @@ const Map<String, Set<SpecKind>> _rootAppliesTo = <String, Set<SpecKind>>{
   'y2': <SpecKind>{SpecKind.cartesian},
   'stacked': <SpecKind>{SpecKind.cartesian, SpecKind.radial},
   'horizontal': <SpecKind>{SpecKind.cartesian},
+  'barWidth': <SpecKind>{SpecKind.cartesian, SpecKind.timeline},
+  'minBarWidth': <SpecKind>{SpecKind.cartesian, SpecKind.timeline},
+  'maxBarWidth': <SpecKind>{SpecKind.cartesian, SpecKind.timeline},
   'zoom': <SpecKind>{SpecKind.cartesian, SpecKind.timeline},
   'grid': <SpecKind>{SpecKind.cartesian, SpecKind.radial, SpecKind.timeline},
   'referenceLines': <SpecKind>{SpecKind.cartesian},
@@ -1188,12 +1192,47 @@ class _Parser {
       zoom: root.boolean('zoom') ?? false,
       grid: root.boolean('grid') ?? true,
       horizontal: horizontal,
+      barWidth: _barWidth(root, kind, raws),
       stacked: stacked,
       percent: percent,
       stacks: stacks,
       animate: root.boolean('animate') ?? true,
       colors: root.colors('colors'),
     );
+  }
+
+  BarWidth? _barWidth(_Obj root, SpecKind kind, List<_Raw> raws) {
+    if (kind != SpecKind.cartesian && kind != SpecKind.timeline) return null;
+    double? pixels(String key) {
+      if (!root.has(key)) return null;
+      if (kind != SpecKind.timeline && !raws.any((_Raw s) => s.type == SpecSeriesType.bar)) {
+        fail(key, 'needs a bar or timeline series');
+        return null;
+      }
+      final double? value = root.number(key);
+      if (value != null && value <= 0) {
+        fail(key, 'must be greater than zero');
+        return null;
+      }
+      return value;
+    }
+
+    final double? fixed = pixels('barWidth');
+    final double? min = pixels('minBarWidth');
+    final double? max = pixels('maxBarWidth');
+    if (fixed != null) {
+      if (min != null || max != null) {
+        fail('barWidth', 'use a fixed width or the limits "minBarWidth" and "maxBarWidth"');
+        return null;
+      }
+      return BarWidth.fixed(fixed);
+    }
+    if (min == null && max == null) return null;
+    if (min != null && max != null && min > max) {
+      fail('maxBarWidth', 'must be at least minBarWidth, which is ${_plain(min)}');
+      return null;
+    }
+    return BarWidth(min: min ?? 0, max: max ?? double.infinity);
   }
 
   _Obj? _axisObject(_Obj root, String key, SpecKind kind) {

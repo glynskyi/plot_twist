@@ -388,6 +388,24 @@ final SpecProperties specRootProperties = <String, Map<String, Object?>>{
         'Whether the bars lie: the positions then run from top to bottom and the values to '
         'the right. For a chart of bars only. Default false.',
   },
+  'barWidth': <String, Object?>{
+    'type': 'number',
+    'description':
+        'Fixed thickness of each bar or timeline task in logical pixels, greater than zero. '
+        'Leave out minBarWidth and maxBarWidth when using barWidth.',
+  },
+  'minBarWidth': <String, Object?>{
+    'type': 'number',
+    'description':
+        'Lower limit on the automatic thickness of each bar or timeline task, in logical '
+        'pixels. Use a positive number. Close rows may overlap.',
+  },
+  'maxBarWidth': <String, Object?>{
+    'type': 'number',
+    'description':
+        'Upper limit on the automatic thickness of each bar or timeline task, in logical '
+        'pixels. Use a positive number at least as large as minBarWidth.',
+  },
   'legend': <String, Object?>{
     'type': 'string',
     'enum': <String>['top', 'bottom', 'left', 'right', 'none'],

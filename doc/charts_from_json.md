@@ -138,7 +138,7 @@ the schema. Two of them, as their documentation read on 17 December 2026:
   names every property, so it is longer.
 - [Anthropic's strict tool use](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
   allows 24 optional properties and 16 with a choice of types in a request.
-  `schema` has 81 optional properties and `strictSchema` as many with a
+  `schema` has 84 optional properties and `strictSchema` as many with a
   choice, so there the format is a tool without `strict`.
 
 In both cases check the answer as above. The rules that span several
@@ -197,6 +197,9 @@ default.
 | `y2` | axis | A second value axis on the right, for the series whose `axis` is `"y2"`. |
 | `stacked` | boolean or `"percent"` | Use `true` for ordinary stacks or `"percent"` for 100% stacked bars, areas and rose series. Default `false`. |
 | `horizontal` | boolean | The bars lie. For a chart of bars only. Default false. |
+| `barWidth` | positive number | Fixed thickness of each bar in logical pixels. For horizontal bars and timelines this sets the height. Use on its own, without the two limits below. |
+| `minBarWidth` | positive number | Lower limit on automatic thickness. Like a fixed width, a minimum can make adjacent bars overlap in a narrow plot. |
+| `maxBarWidth` | positive number | Upper limit on automatic thickness. Must be at least `minBarWidth` when both are set. |
 | `legend` | `"top"`, `"bottom"`, `"left"`, `"right"`, `"none"` | Left out, the legend is below the chart when there are several named series, slices, groups of a treemap or bands of colour. |
 | `tooltip` | boolean | The values under the pointer are shown. Default true. |
 | `zoom` | boolean | The user can pan and zoom along x. Default false. |
@@ -441,11 +444,12 @@ A time series that can be panned and zoomed, with a line at a day:
 }
 ```
 
-Stacked bars that lie, with their values written in them:
+These horizontal stacks are up to 32 logical pixels high, with values inside each layer.
 
 ```json
 {
   "title": "Sales by channel",
+  "maxBarWidth": 32,
   "categories": ["Q1", "Q2", "Q3", "Q4"],
   "stacked": true,
   "horizontal": true,
