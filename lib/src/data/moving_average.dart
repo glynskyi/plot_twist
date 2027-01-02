@@ -2,7 +2,7 @@ part of 'chart_data.dart';
 
 // Keep ordinary ChartData columns and indexes so a pan, a hit or a range
 // query costs exactly what it does on a line of the original samples.
-class _MovingAverage extends ChartData {
+class _MovingAverage extends ChartData with _ReadOnlyData {
   _MovingAverage(this._source, this._window, List<int> columns, {required bool exponential})
     : _weight = exponential && _window > 1 ? 2 / (_window + 1.0) : null,
       _means = <_Mean>[for (final int column in columns) _Mean(column, _window)],
@@ -84,27 +84,6 @@ class _MovingAverage extends ChartData {
     _sorted = _source.isSorted;
     _changed(from: from, invalidateIndexes: !append && column == null);
   }
-
-  Never _readOnly() => throw UnsupportedError('Change the source of a moving average instead.');
-
-  @override
-  void add(double x, double y) => _readOnly();
-  @override
-  void addRow(double x, List<double> values) => _readOnly();
-  @override
-  void addRows(List<double> xs, List<List<double>> values) => _readOnly();
-  @override
-  void prependRows(List<double> xs, List<List<double>> values) => _readOnly();
-  @override
-  void removeFirst(int count) => _readOnly();
-  @override
-  void removeLast(int count) => _readOnly();
-  @override
-  void setValue(int index, double value, {int column = 0}) => _readOnly();
-  @override
-  void clear() => _readOnly();
-  @override
-  void replaceRows(List<double> xs, List<List<double>> values) => _readOnly();
 }
 
 class _Mean {

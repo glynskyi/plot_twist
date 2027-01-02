@@ -275,6 +275,7 @@ class ChartTooltip extends StatelessWidget {
     final ChartSeries? series = hit.series;
     if (view == null || series == null) return null;
     final ChartLocaleData locale = ChartLocale.of(context);
+    if (hit.bin case final ChartBin bin) return bin.interval(locale: locale);
     if (hit.valueScale != null) {
       return _nameOn(view.scales[hit.argumentScale], hit.argument, locale);
     }

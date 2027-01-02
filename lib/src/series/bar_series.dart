@@ -460,6 +460,7 @@ class BarSeriesPainter extends ChartSeriesPainter {
   double get _step {
     final double? s = step;
     if (s != null) return s;
+    if (data case final HistogramData bins) return bins.binWidth;
     if (data.length >= 2 && data.isSorted) {
       final double d = data.x(1) - data.x(0);
       if (d > 0) return d;
@@ -717,6 +718,7 @@ class BarSeriesPainter extends ChartSeriesPainter {
       index: i,
       rect: rect,
       base: _base(i),
+      bin: data is HistogramData ? (data as HistogramData).binAt(i) : null,
       share: data.shareAt(i, column: column),
       valueAxis: direction,
     );

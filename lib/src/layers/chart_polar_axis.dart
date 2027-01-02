@@ -27,6 +27,10 @@ class ChartPolarAxis extends StatelessWidget {
   /// they stand inside it: within the inner radius of a chart that has one,
   /// so they clear the ring of a gauge, and else within the circle. A
   /// [tickLength] draws a short mark at each tick, on the same side.
+  ///
+  /// For longer category names, reserve space with `PolarChart.margin` and
+  /// use `labelFit: const ChartLabelFit.shorten(maxLines: 2)`. The lines
+  /// face the circle on either side and centre above and below it.
   const ChartPolarAxis.angle({
     super.key,
     this.format,
@@ -35,7 +39,11 @@ class ChartPolarAxis extends StatelessWidget {
     this.tickLength = 0,
     this.inside = false,
     this.color,
-  }) : _around = true,
+    this.maxLabelWidth,
+    this.labelFit = const ChartLabelFit.hide(),
+  }) : assert(maxLabelWidth == null || maxLabelWidth > 0),
+       assert(labelFit is HideLabelFit || labelFit is ShortenLabelFit),
+       _around = true,
        angle = null;
 
   /// Labels along a line from the centre, at the ticks of the radius scale.
@@ -45,6 +53,8 @@ class ChartPolarAxis extends StatelessWidget {
   /// it, on its clockwise side.
   const ChartPolarAxis.radius({super.key, this.format, this.style, this.padding = 4, this.angle})
     : _around = false,
+      labelFit = const ChartLabelFit.hide(),
+      maxLabelWidth = null,
       tickLength = 0,
       inside = false,
       color = null;
@@ -68,6 +78,15 @@ class ChartPolarAxis extends StatelessWidget {
   /// instead of outside the circle.
   final bool inside;
 
+  /// Caps the width of an angle label in logical pixels. A long label ends
+  /// in an ellipsis. Use [labelFit] to let it wrap before shortening.
+  final double? maxLabelWidth;
+
+  /// An angle axis supports [ChartLabelFit.hide] (the default) and
+  /// [ChartLabelFit.shorten]. The latter fits the available space up to
+  /// [maxLabelWidth], using fewer lines when two labels would overlap.
+  final ChartLabelFit labelFit;
+
   /// Colour of the tick marks. Defaults to the axis colour of the chart
   /// theme.
   final Color? color;
@@ -90,6 +109,8 @@ class ChartPolarAxis extends StatelessWidget {
         inside: inside,
         color: color ?? theme.axisColor,
         angle: angle,
+        labelFit: labelFit,
+        maxLabelWidth: maxLabelWidth,
         textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
         textScaler: MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling,
       ),
@@ -108,6 +129,8 @@ class _PolarAxisPainter extends ChartPainter {
     required this.inside,
     required this.color,
     required this.angle,
+    required this.labelFit,
+    required this.maxLabelWidth,
     required this.textDirection,
     required this.textScaler,
   });
@@ -121,6 +144,8 @@ class _PolarAxisPainter extends ChartPainter {
   final bool inside;
   final Color color;
   final double? angle;
+  final ChartLabelFit labelFit;
+  final double? maxLabelWidth;
   final TextDirection textDirection;
   final TextScaler textScaler;
 
@@ -129,11 +154,54 @@ class _PolarAxisPainter extends ChartPainter {
     final ChartPolarView circle = polar.resolve(context.view);
     if (!(circle.radius > 0)) return;
     final List<Rect> drawn = <Rect>[];
+    final Size size = context.view.size;
     // Writes [tick] in a box whose side facing against [away] touches
     // [anchor].
     void write(ChartTick tick, Offset anchor, Offset away) {
       final String text = format == null ? tick.label : format!(tick);
       if (text.isEmpty) return;
+      final ChartLabelFit fit = labelFit;
+      if (fit is ShortenLabelFit || maxLabelWidth != null) {
+        // Anchor the near edge of a side label at the spoke. Near the
+        // vertical axis the label instead straddles the spoke.
+        final double dx = away.dx.abs() < 0.25 ? 0 : away.dx.sign;
+        final double dy = away.dy.abs() < 0.25 ? 0 : away.dy.sign;
+        double room(double at, double extent, double side) =>
+            side == 0 ? 2 * math.min(at, extent - at) : (side < 0 ? at : extent - at);
+        final double width = math.min(
+          maxLabelWidth ?? double.infinity,
+          room(anchor.dx, size.width, dx),
+        );
+        final double height = room(anchor.dy, size.height, dy);
+        if (width <= 0 || height <= 0) return;
+        final int lines = fit is ShortenLabelFit ? fit.maxLines : 1;
+        final TextPainter painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: textDirection,
+          textAlign: dx == 0 ? TextAlign.center : (dx < 0 ? TextAlign.right : TextAlign.left),
+          textScaler: textScaler,
+          maxLines: lines,
+          ellipsis: '…',
+          textWidthBasis: TextWidthBasis.longestLine,
+        );
+        for (final int limit in [lines, if (lines > 1) 1]) {
+          painter.maxLines = limit;
+          painter.layout(maxWidth: width);
+          if (painter.height > height) continue;
+          if (fit is ShortenLabelFit && width < fit.minWidth && painter.didExceedMaxLines) break;
+          final Rect rect = Rect.fromCenter(
+            center: anchor + Offset(dx * painter.width / 2, dy * painter.height / 2),
+            width: painter.width,
+            height: painter.height,
+          );
+          if (drawn.any(rect.overlaps)) continue;
+          drawn.add(rect);
+          painter.paint(context.canvas, rect.topLeft);
+          break;
+        }
+        painter.dispose();
+        return;
+      }
       final TextPainter painter = TextPainter(
         text: TextSpan(text: text, style: style),
         textDirection: textDirection,
@@ -194,6 +262,8 @@ class _PolarAxisPainter extends ChartPainter {
       oldDelegate.inside != inside ||
       oldDelegate.color != color ||
       oldDelegate.angle != angle ||
+      oldDelegate.labelFit != labelFit ||
+      oldDelegate.maxLabelWidth != maxLabelWidth ||
       oldDelegate.textDirection != textDirection ||
       oldDelegate.textScaler != textScaler;
 }

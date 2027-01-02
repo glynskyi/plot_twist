@@ -167,6 +167,67 @@ void main() {
       expect(texts[3], _at(64, 145));
     });
 
+    testWidgets('angle labels wrap to two lines on all four sides and follow changes', (
+      tester,
+    ) async {
+      Widget labels(int lines, {double width = 50}) => chart(
+        ChartPolarAxis.angle(
+          style: _style,
+          format: (_) => 'Word Word',
+          maxLabelWidth: width,
+          labelFit: ChartLabelFit.shorten(maxLines: lines),
+        ),
+      );
+      await tester.pumpWidget(labels(2));
+      final wrapped = _drawn(tester, ChartPolarAxis).texts;
+      expect(wrapped, hasLength(4));
+      expect(wrapped[0].dy, closeTo(4, .01));
+      expect(wrapped[1], _at(326, 140));
+      expect(wrapped[2].dy, closeTo(276, .01));
+      expect(wrapped[3].dy, closeTo(140, .01));
+      expect(wrapped[3].dx, inInclusiveRange(24, 34));
+      await tester.pumpWidget(labels(1));
+      final single = _drawn(tester, ChartPolarAxis).texts;
+      expect(single[0].dy, closeTo(14, .01));
+      expect(single[1], _at(326, 145));
+      await tester.pumpWidget(labels(2, width: 120));
+      final wide = _drawn(tester, ChartPolarAxis).texts;
+      expect(wide[0].dy, closeTo(14, .01));
+      expect(wide[1], _at(326, 140), reason: 'limited by the space at the right edge');
+      // The paragraph can be wider than its glyphs. Check the actual ink.
+      final pixel = await renderPixels(tester, labels(2, width: 120));
+      expect(pixel(150, 18), _white);
+      expect(pixel(160, 18), isNot(_white));
+      expect(pixel(240, 18), isNot(_white));
+      expect(pixel(250, 18), _white);
+    });
+
+    testWidgets('angle labels fit a larger font in RTL and skip crowded spokes', (tester) async {
+      Widget scaled(Widget child) => MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+        child: Directionality(textDirection: TextDirection.rtl, child: child),
+      );
+      final axis = ChartPolarAxis.angle(
+        style: _style,
+        format: (_) => 'One Two',
+        maxLabelWidth: 70,
+        labelFit: const ChartLabelFit.shorten(maxLines: 2),
+      );
+      await tester.pumpWidget(chart(scaled(axis)));
+      final points = _drawn(tester, ChartPolarAxis).texts;
+      expect(points, hasLength(4));
+      expect(points.first.dy, closeTo(4, .001), reason: 'one line fits above the circle');
+      expect(points[1].dy, closeTo(130, .001), reason: 'two lines fit beside the circle');
+      for (final p in points) {
+        expect(p.dx, inInclusiveRange(0, 340));
+        expect(p.dy, inInclusiveRange(0, 280));
+      }
+      const dense = LinearScale(range: FixedRange(0, 100), ticks: LinearTicks(spacing: 20));
+      await tester.pumpWidget(chart(scaled(axis), angle: dense));
+      final shown = _drawn(tester, ChartPolarAxis).texts.length;
+      expect(shown, inInclusiveRange(4, 19));
+    });
+
     testWidgets('angle: inside the circle, with tick marks, and with texts of your own', (
       WidgetTester tester,
     ) async {

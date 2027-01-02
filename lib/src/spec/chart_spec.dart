@@ -4,6 +4,7 @@ import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
 import 'package:ktx/collections.dart';
 
+import '../data/chart_data.dart' show HistogramData;
 import '../series/bar_series.dart' show BarWidth;
 import '../series/candlestick_series.dart' show CandleStyle;
 import '../series/line_series.dart' show LineCurve;
@@ -516,6 +517,7 @@ const Map<String, SpecSeriesType> _types = <String, SpecSeriesType>{
   'gauge': SpecSeriesType.gauge,
   'treemap': SpecSeriesType.treemap,
   'timeline': SpecSeriesType.timeline,
+  'histogram': SpecSeriesType.histogram,
 };
 
 const Set<SpecSeriesType> _cartesian = <SpecSeriesType>{
@@ -524,6 +526,7 @@ const Set<SpecSeriesType> _cartesian = <SpecSeriesType>{
   SpecSeriesType.bar,
   SpecSeriesType.scatter,
   SpecSeriesType.candlestick,
+  SpecSeriesType.histogram,
 };
 
 const Set<SpecSeriesType> _lines = <SpecSeriesType>{SpecSeriesType.line, SpecSeriesType.area};
@@ -558,6 +561,8 @@ final Map<String, Set<SpecSeriesType>> _appliesTo = <String, Set<SpecSeriesType>
   'points': _lines,
   'movingAverage': <SpecSeriesType>{SpecSeriesType.line},
   'exponentialMovingAverage': <SpecSeriesType>{SpecSeriesType.line},
+  'bins': <SpecSeriesType>{SpecSeriesType.histogram},
+  'binWidth': <SpecSeriesType>{SpecSeriesType.histogram},
   'style': <SpecSeriesType>{SpecSeriesType.candlestick},
   'upColor': <SpecSeriesType>{SpecSeriesType.candlestick},
   'downColor': <SpecSeriesType>{SpecSeriesType.candlestick},
@@ -599,6 +604,8 @@ const Map<String, Set<SpecKind>> _rootAppliesTo = <String, Set<SpecKind>>{
   'barWidth': <SpecKind>{SpecKind.cartesian, SpecKind.timeline},
   'minBarWidth': <SpecKind>{SpecKind.cartesian, SpecKind.timeline},
   'maxBarWidth': <SpecKind>{SpecKind.cartesian, SpecKind.timeline},
+  'maxLabelWidth': <SpecKind>{SpecKind.radial},
+  'maxLabelLines': <SpecKind>{SpecKind.radial},
   'zoom': <SpecKind>{SpecKind.cartesian, SpecKind.timeline},
   'grid': <SpecKind>{SpecKind.cartesian, SpecKind.radial, SpecKind.timeline},
   'referenceLines': <SpecKind>{SpecKind.cartesian},
@@ -627,6 +634,7 @@ const Map<SpecSeriesType, String> _rowShapes = <SpecSeriesType, String>{
 };
 
 String _dataHint(SpecSeriesType type) => switch (type) {
+  SpecSeriesType.histogram => 'a list of numeric observations such as [12, 12, 20, 35]',
   SpecSeriesType.candlestick =>
     'a list of [x, open, high, low, close] rows, such as [["2026-03-02", 10, 12, 9, 11]]',
   SpecSeriesType.calendar => 'a list of [date, value] rows, such as [["2026-03-02", 4]]',
@@ -769,6 +777,7 @@ class _Parser {
     final String path = raw.obj.at('data');
     final String shape = _rowShapes[raw.type]!;
     final Object? first = data.nonNulls.firstOrNull;
+
     final List<double> values = <double>[];
     raw
       ..columns = <List<double>>[values]
@@ -907,6 +916,10 @@ class _Parser {
     final String path = raw.obj.at('data');
     final SpecSeriesType type = raw.type;
     final Object? first = data.nonNulls.firstOrNull;
+    if (type == SpecSeriesType.histogram && first is List<Object?>) {
+      fail(path, 'expected ${_dataHint(type)}');
+      return;
+    }
     final bool needsRows = type == SpecSeriesType.candlestick || type == SpecSeriesType.calendar;
     if (first is! List<Object?>) {
       if (needsRows && data.isNotEmpty) {
@@ -1093,6 +1106,14 @@ class _Parser {
     final _Positions positions = _Positions(this, kind, given);
     if (kind == SpecKind.cartesian || kind == SpecKind.radial || kind == SpecKind.pie) {
       positions.decide(xObj, raws);
+      if (raws.any((_Raw raw) => raw.type == SpecSeriesType.histogram)) {
+        if (positions.type != SpecAxisType.linear) {
+          fail(given == null ? 'x.type' : 'categories', 'a histogram needs a linear x axis');
+        }
+        if (stacking == true && !raws.any((_Raw raw) => raw.type.stackable)) {
+          fail('stacked', 'a histogram counts individual samples and cannot be stacked');
+        }
+      }
       for (final _Raw raw in raws) {
         if (!raw.failed) positions.resolve(raw);
       }
@@ -1177,6 +1198,10 @@ class _Parser {
         fail('y.min', 'must be less than the max of a gauge, which is 100 where y.max is left out');
       }
     }
+    final double? maxLabelWidth = root.number('maxLabelWidth');
+    if (maxLabelWidth != null && maxLabelWidth <= 0) {
+      fail('maxLabelWidth', 'must be greater than zero');
+    }
     return SpecChart(
       kind: kind,
       series: series,
@@ -1193,6 +1218,8 @@ class _Parser {
       grid: root.boolean('grid') ?? true,
       horizontal: horizontal,
       barWidth: _barWidth(root, kind, raws),
+      maxLabelWidth: maxLabelWidth,
+      maxLabelLines: root.integer('maxLabelLines', min: 1, max: 20),
       stacked: stacked,
       percent: percent,
       stacks: stacks,
@@ -1684,6 +1711,12 @@ class _Parser {
         'cannot be combined with "movingAverage" on one line',
       );
     }
+    final int? bins = obj.integer('bins', min: 1, max: HistogramData.maxBins);
+    final double? binWidth = obj.number('binWidth');
+    if (binWidth != null) {
+      if (binWidth <= 0) fail(obj.at('binWidth'), 'must be greater than zero');
+      if (bins != null) fail(obj.at('binWidth'), 'choose either "bins" or "binWidth"');
+    }
     return SpecSeries(
       type: type,
       name: obj.string('name'),
@@ -1704,6 +1737,8 @@ class _Parser {
       points: obj.boolean('points') ?? false,
       movingAverage: movingAverage,
       exponentialMovingAverage: exponentialMovingAverage,
+      bins: bins,
+      binWidth: binWidth,
       style:
           obj.choice('style', const <String, CandleStyle>{
             'filled': CandleStyle.filled,
@@ -1795,7 +1830,9 @@ class _Positions {
       type = SpecAxisType.category;
     } else if (anyString) {
       type = allDates ? SpecAxisType.time : SpecAxisType.category;
-    } else if (raws.every((_Raw raw) => raw.rawXs == null) &&
+    } else if (raws.every(
+          (_Raw raw) => raw.rawXs == null && raw.type != SpecSeriesType.histogram,
+        ) &&
         raws.any((_Raw raw) => raw.type == SpecSeriesType.bar)) {
       type = SpecAxisType.category;
     }

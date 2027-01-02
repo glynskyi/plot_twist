@@ -1,4 +1,4 @@
-# The 38 aspects
+# The 40 aspects
 
 This is the list of things a Flutter chart library is judged on, why each one
 matters, and how plot_twist meets it. Each aspect has one demo in
@@ -26,6 +26,8 @@ selecting a sample by distance on screen. A35 compares proportions across
 groups of different sizes. A36 shows target ranges and time intervals.
 A37 compares simple and exponential moving averages. A38 shows how a
 group of bars responds to zooming with fixed and automatic widths.
+A39 fits long labels around a radar or rose chart. A40 groups a live
+sample into equal intervals.
 
 ## What "easy" means here
 
@@ -40,7 +42,7 @@ A demo counts as proof only if it follows three rules, which a test in
 3. It has at most 120 lines that are neither blank nor comments, after
    `dart format` at 100 columns.
 
-The 38 demos have 3,544 such lines in total, 93 on average.
+The 40 demos have 3,719 such lines in total, 93 on average.
 
 ## Summary
 
@@ -84,6 +86,8 @@ The 38 demos have 3,544 such lines in total, 93 on average.
 | A36 | Target bands | should | `a36_target_bands.dart` | 120 | `ChartReferenceBand.x`, `ChartReferenceBand.y` |
 | A37 | Exponential moving average | should | `a37_moving_averages.dart` | 97 | `LineSeries.exponentialMovingAverage`, `LineSeries.movingAverage` |
 | A38 | Bar width in pixels | should | `a38_bar_width.dart` | 105 | `BarWidth`, `BarGroup.width`, `BarSeries.width` |
+| A39 | Adaptive radar labels | should | `a39_radar_labels.dart` | 89 | `ChartPolarAxis.angle`, `ChartLabelFit.shorten` |
+| A40 | Histogram | should | `a40_histogram.dart` | 86 | `HistogramSeries`, `ChartData.histogram`, `ChartHit.bin` |
 
 ---
 
@@ -960,7 +964,7 @@ description is wrong it can say what is wrong with it.
 **In plot_twist.** `JsonChart(source)` draws a description, and `ChartSpec`
 reads and checks one.
 
-- A description is one object. Its `series` say what is drawn, in thirteen
+- A description is one object. Its `series` say what is drawn, in fourteen
   types that cover the built-in series, and everything else has a default.
   Positions may be numbers, names or dates, and the axis follows from them.
 - `ChartSpec.schema` is the JSON Schema of the format with a description of
@@ -1186,6 +1190,31 @@ choose **Weekend**, switch between **Auto**, **Max 24 px** and
 **Fixed 10 px**, then return to **Full week**. Tap a bar to read its
 actual width from `ChartHit.rect`.
 
+## A39. Adaptive radar labels
+
+In the [phone comparison](https://glynskyi.github.io/plot_twist/#/a39),
+both “Camera performance” and “Outdoor brightness” need room on the
+right. Turn **Wrap labels** off to see the shortened versions. Switch
+to **Rose** to see the same axis around a single series.
+
+`ChartPolarAxis.angle` measures each name using the current text direction
+and font scaling. With `ChartLabelFit.shorten`, it limits the paragraph
+to the space available on that side and to `maxLabelWidth`. If a label
+would cover another, it tries a single line before hiding it.
+
+## A40. Histogram
+
+The [support queue](https://glynskyi.github.io/plot_twist/#/a40) starts
+with 64 calls. Choose **5 min** to see 19 callers who waited from 10 to
+under 15 minutes. **10 min** combines that group with the next 12 callers.
+**Add 10 calls** edits the original observations. The bars, counts and
+tooltip follow the change.
+
+`HistogramSeries` reads one value column and groups it into intervals.
+`ChartData.histogram` exposes the same counts for use in another widget.
+The x of each row is the midpoint. `ChartHit.bin` gives both edges, the
+count and whether the upper edge is included.
+
 ---
 
 ## How the demos were checked
@@ -1193,7 +1222,7 @@ actual width from `ChartHit.rect`.
 - **Automated.** `example/test/demos_test.dart` runs every demo with a real
   font: it builds it, hovers, drags, scrolls the wheel, disposes it, and fails
   on any exception. It also writes a screenshot of each demo to
-  `example/build/screenshots/`. A18, A19, A21, A24 and A26 to A38 have a
+  `example/build/screenshots/`. A18, A19, A21, A24 and A26 to A40 have a
   test of their own for what their descriptions claim.
 - **In Chrome.** The web build was used to check gestures and interaction
   in demos A1 through A33.

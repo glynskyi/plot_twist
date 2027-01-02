@@ -10,7 +10,7 @@ everything, but an app developer must be able to add what a project needs
 without forking. The test case is a real one: draw a dot where the line
 crosses the Y axis, and keep it on the axis while the user scrolls.
 
-[aspects.md](aspects.md) lists the 38 things the architecture was checked
+[aspects.md](aspects.md) lists the 40 things the architecture was checked
 against.
 
 ## Why this design fits a chart
@@ -111,6 +111,12 @@ hit tests, gestures and `ChartPositioned` all go through those two
 functions, so they follow without code of their own. Each scale of the view
 carries the `ChartLocale` of the chart as well, and its ticks are written
 with it.
+
+On a polar chart, the angle axis knows the space from the end of each
+spoke to the edge of the plot. With `ChartLabelFit.shorten` it combines
+that space with the requested width and line limits. The painter measures
+the paragraph using the current text direction and scale, then checks
+the resulting rectangle against labels it has already placed.
 
 ### 3. A view channel instead of rebuilds
 
@@ -240,6 +246,13 @@ edges run from 0 to 100 and a third column keeps the original value.
 `ChartHit.share` carries the count and share to tooltips and labels. It
 also participates in hit-set equality because a count can change while
 its share stays the same.
+
+`ChartData.histogram` reads one value column and stores the centre and
+count of each bin in a new `HistogramData`. The regular bar painter uses
+the bin width in data units, including for a single interval. Appending
+observations inside unchanged intervals updates only the new counts.
+An edit, eviction or change of edges triggers a recount. A shared
+boundary belongs to the higher interval in both counting and hit testing.
 
 `ChartData.movingAverage` keeps a read-only store with the same x values
 and row ordinals as its source. It computes the first set of averages in one

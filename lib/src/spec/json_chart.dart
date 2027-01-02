@@ -589,7 +589,10 @@ class _Builder {
     for (final SpecSeries s in series) {
       if (s.onY2 != onY2) continue;
       // Bars and areas stand on zero, unless each says where it starts.
-      if ((s.type == SpecSeriesType.bar || s.type == SpecSeriesType.area) && !s.isRange) {
+      if ((s.type == SpecSeriesType.bar ||
+              s.type == SpecSeriesType.area ||
+              s.type == SpecSeriesType.histogram) &&
+          !s.isRange) {
         zero = true;
       }
       labels = labels || s.labels;
@@ -651,6 +654,19 @@ class _Builder {
             yScale: yScale,
           ),
           area ? ChartAppearEffect.growY : ChartAppearEffect.reveal,
+        );
+      case SpecSeriesType.histogram:
+        return _appear(
+          HistogramSeries(
+            id: i,
+            data: data,
+            label: s.name,
+            bins: s.bins,
+            binWidth: s.binWidth,
+            color: color,
+            yScale: yScale,
+          ),
+          ChartAppearEffect.growY,
         );
       case SpecSeriesType.bar:
         final bool grouped = chart.barWidth != null && plan.barCount > 1;
@@ -741,6 +757,9 @@ class _Builder {
       '${axis.decorate(number(share.value))} (${number(share.percent)}%)';
 
   Widget _cartesianTip(BuildContext context, List<ChartHit> hits) {
+    String placeOf(ChartHit hit) =>
+        hit.bin?.interval(locale: locale, decorate: chart.x.decorate) ??
+        _positionText(hit.argument);
     final List<_TipRow> rows = <_TipRow>[];
     // The place of the point closest to the pointer, and below it a row for
     // each series in the order of the description.
@@ -749,7 +768,7 @@ class _Builder {
     for (final ChartHit hit in hits) {
       final Object? id = hit.series?.id;
       if (id is! int || id < 0 || id >= series.length) continue;
-      if (series[id].type != SpecSeriesType.scatter) title ??= _positionText(hit.argument);
+      if (series[id].type != SpecSeriesType.scatter) title ??= placeOf(hit);
       bySeries[id] ??= hit;
     }
     for (int id = 0; id < series.length; id++) {
@@ -778,7 +797,7 @@ class _Builder {
       }
       if (s.type != SpecSeriesType.scatter) {
         // A series without a point at that place shows its closest one.
-        final String place = _positionText(hit.argument);
+        final String place = placeOf(hit);
         if (place != title) value = '$value ($place)';
       }
       rows.add((color: color, label: s.name, value: value));
@@ -1349,6 +1368,27 @@ class _Builder {
   }
 
   Widget radial() {
+    if (chart.maxLabelLines == null && chart.maxLabelWidth == null) {
+      return _radial(const EdgeInsets.symmetric(horizontal: 44, vertical: 24));
+    }
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) {
+        final double line = MediaQuery.maybeTextScalerOf(context)?.scale(16) ?? 16;
+        return _radial(
+          EdgeInsets.symmetric(
+            horizontal: math.min(box.maxWidth / 4, (chart.maxLabelWidth ?? 84).clamp(38, 120) + 6),
+            vertical: math.min(
+              box.maxHeight / 5,
+              (chart.maxLabelLines ?? 1).clamp(1, 3) * line + 8,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _radial(EdgeInsets margin) {
+    final bool wrap = chart.maxLabelLines != null || chart.maxLabelWidth != null;
     final List<String> names = chart.x.categories ?? const <String>[];
     final bool radar = series.any((SpecSeries s) => s.type == SpecSeriesType.radar);
     final SpecLegend legend = _legend(
@@ -1366,7 +1406,7 @@ class _Builder {
         ),
       ),
       innerRadius: radar ? 0 : 0.12,
-      margin: const EdgeInsets.symmetric(horizontal: 44, vertical: 24),
+      margin: margin,
       left: _legendAt(SpecLegend.left, legend),
       top: <Widget>[
         if (chart.title != null) _title(chart.title!),
@@ -1381,7 +1421,12 @@ class _Builder {
             shape: radar ? ChartPolarGridShape.polygon : ChartPolarGridShape.circle,
             spokes: radar,
           ),
-        const ChartPolarAxis.angle(),
+        ChartPolarAxis.angle(
+          maxLabelWidth: chart.maxLabelWidth,
+          labelFit: wrap
+              ? ChartLabelFit.shorten(maxLines: chart.maxLabelLines ?? 1)
+              : const ChartLabelFit.hide(),
+        ),
         for (final (int i, SpecSeries s) in series.indexed)
           _appear(
             s.type == SpecSeriesType.radar

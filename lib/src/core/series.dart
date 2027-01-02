@@ -3,7 +3,7 @@ import 'dart:ui' show Color, Offset, Rect;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Axis;
 
-import '../data/chart_data.dart' show ChartShare;
+import '../data/chart_data.dart' show ChartBin, ChartShare;
 import 'chart_view.dart';
 import 'polar.dart';
 import 'range.dart';
@@ -64,6 +64,7 @@ class ChartHit {
     this.sector,
     this.base,
     this.share,
+    this.bin,
     this.valueAxis = Axis.vertical,
     this.label,
     this.color,
@@ -118,6 +119,9 @@ class ChartHit {
   /// `(value: 20.0, percent: 40.0)`. Null for other marks.
   final ChartShare? share;
 
+  /// The interval and frequency for a histogram bar. Null for other marks.
+  final ChartBin? bin;
+
   /// The direction the value runs in: vertical, except for horizontal bars.
   final Axis valueAxis;
 
@@ -155,6 +159,7 @@ class ChartHit {
     sector: sector,
     base: base,
     share: share,
+    bin: bin,
     valueAxis: valueAxis,
     label: label,
     color: color,
@@ -192,7 +197,11 @@ class ChartHitSet {
   // A cell of a heatmap keeps its place when its value changes, and a layer of
   // a stack may keep its top when its base does.
   static bool _same(ChartHit a, ChartHit b) =>
-      a.isSamePoint(b) && _equal(a.value, b.value) && _equal(a.base, b.base) && a.share == b.share;
+      a.isSamePoint(b) &&
+      _equal(a.value, b.value) &&
+      _equal(a.base, b.base) &&
+      a.share == b.share &&
+      a.bin == b.bin;
 
   // Two missing numbers are the same one.
   static bool _equal(double? a, double? b) =>

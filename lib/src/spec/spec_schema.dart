@@ -29,6 +29,7 @@ const List<String> specSeriesTypes = <String>[
   'gauge',
   'treemap',
   'timeline',
+  'histogram',
 ];
 
 /// The properties of an axis: `x`, `y` and `y2`.
@@ -157,7 +158,7 @@ const SpecProperties specSeriesProperties = <String, Map<String, Object?>>{
     'type': 'string',
     'enum': specSeriesTypes,
     'description':
-        'What the series is drawn as. Lines, areas, bars, scatter plots and candlesticks can '
+        'What the series is drawn as. Lines, areas, bars, histograms, scatter plots and candlesticks can '
         'share one chart, and so can radar and rose series, and timelines. A pie, a heatmap, '
         'a calendar and a treemap are the only series of their chart. Several gauges make '
         'rings.',
@@ -195,7 +196,8 @@ const SpecProperties specSeriesProperties = <String, Map<String, Object?>>{
         'list of numbers for each of its rows. A treemap takes [name, value] or [name, value, '
         'group] rows, where group is a name or a list of names, outermost first; a tile is as '
         'large as its value. A timeline takes [lane, start, end] or [lane, start, end, label] '
-        'rows: a bar on the lane from start to end, which are both dates or both numbers.',
+        'rows: a bar on the lane from start to end, which are both dates or both numbers. '
+        'A histogram counts a flat list of numeric observations on a linear x axis, ignoring nulls.',
   },
   'value': <String, Object?>{'type': 'number', 'description': 'The number a gauge shows.'},
   'color': <String, Object?>{
@@ -231,6 +233,18 @@ const SpecProperties specSeriesProperties = <String, Map<String, Object?>>{
   'points': <String, Object?>{
     'type': 'boolean',
     'description': 'Whether a line has a dot on each point. Default false.',
+  },
+  'bins': <String, Object?>{
+    'type': 'integer',
+    'description':
+        'Histogram only. Number of equal intervals from 1 to 10000. Omit binWidth. '
+        'Omit both properties to choose a count automatically.',
+  },
+  'binWidth': <String, Object?>{
+    'type': 'number',
+    'description':
+        'Histogram only. Positive width in data units. Edges fall at multiples of this width. '
+        'Omit bins. Width increases if needed to fit at most 10000 intervals.',
   },
   'movingAverage': <String, Object?>{
     'type': 'integer',
@@ -405,6 +419,16 @@ final SpecProperties specRootProperties = <String, Map<String, Object?>>{
     'description':
         'Upper limit on the automatic thickness of each bar or timeline task, in logical '
         'pixels. Use a positive number at least as large as minBarWidth.',
+  },
+  'maxLabelWidth': <String, Object?>{
+    'type': 'number',
+    'description':
+        'Radar and rose charts only. Positive width limit for category names in logical pixels.',
+  },
+  'maxLabelLines': <String, Object?>{
+    'type': 'integer',
+    'description':
+        'Radar and rose charts only. Wrap category labels onto 1 to 20 lines and shorten with an ellipsis.',
   },
   'legend': <String, Object?>{
     'type': 'string',

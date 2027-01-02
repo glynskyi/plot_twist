@@ -39,6 +39,8 @@ import 'demos/a35_percent_stack.dart';
 import 'demos/a36_target_bands.dart';
 import 'demos/a37_moving_averages.dart';
 import 'demos/a38_bar_width.dart';
+import 'demos/a39_radar_labels.dart';
+import 'demos/a40_histogram.dart';
 import 'shared/ui.dart';
 
 /// One demo per aspect a chart package has to get right.
@@ -83,6 +85,21 @@ final List<Demo> demos = <Demo>[
         'Tap a bar to see its width in logical pixels.',
     'a38_bar_width.dart',
     (_) => const BarWidthDemo(),
+  ),
+  Demo(
+    'A39',
+    'Adaptive radar labels',
+    'Compare two phones or view the Pro as a rose chart. Turn wrapping off to see which labels get cut short.',
+    'a39_radar_labels.dart',
+    (_) => const RadarLabelsDemo(),
+  ),
+  Demo(
+    'A40',
+    'Histogram',
+    'How long did callers wait for support? Change the interval or add ten calls. '
+        'Tap a bar for its range and call count.',
+    'a40_histogram.dart',
+    (_) => const HistogramDemo(),
   ),
   Demo(
     'A1',

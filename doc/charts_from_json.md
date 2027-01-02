@@ -100,7 +100,7 @@ and these are the lines for it:
 
 ```text
 categorys: unknown property; did you mean "categories"?
-series[0].type: expected one of "line", "area", "bar", "scatter", "candlestick", "heatmap", "calendar", "pie", "radar", "rose", "gauge", "treemap", "timeline", got the string "bars"
+series[0].type: expected one of "line", "area", "bar", "scatter", "candlestick", "heatmap", "calendar", "pie", "radar", "rose", "gauge", "treemap", "timeline", "histogram", got the string "bars"
 series[1].data[1]: expected a number or null, got the string "15"
 ```
 
@@ -138,7 +138,7 @@ the schema. Two of them, as their documentation read on 17 December 2026:
   names every property, so it is longer.
 - [Anthropic's strict tool use](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
   allows 24 optional properties and 16 with a choice of types in a request.
-  `schema` has 84 optional properties and `strictSchema` as many with a
+  `schema` has 88 optional properties and `strictSchema` as many with a
   choice, so there the format is a tool without `strict`.
 
 In both cases check the answer as above. The rules that span several
@@ -199,6 +199,8 @@ default.
 | `horizontal` | boolean | The bars lie. For a chart of bars only. Default false. |
 | `barWidth` | positive number | Fixed thickness of each bar in logical pixels. For horizontal bars and timelines this sets the height. Use on its own, without the two limits below. |
 | `minBarWidth` | positive number | Lower limit on automatic thickness. Like a fixed width, a minimum can make adjacent bars overlap in a narrow plot. |
+| `maxLabelWidth` | positive number | Maximum width of a radar or rose category label in logical pixels. |
+| `maxLabelLines` | integer from 1 to 20 | Wrap radar or rose labels onto this many lines. Extra text ends in an ellipsis. |
 | `maxBarWidth` | positive number | Upper limit on automatic thickness. Must be at least `minBarWidth` when both are set. |
 | `legend` | `"top"`, `"bottom"`, `"left"`, `"right"`, `"none"` | Left out, the legend is below the chart when there are several named series, slices, groups of a treemap or bands of colour. |
 | `tooltip` | boolean | The values under the pointer are shown. Default true. |
@@ -223,6 +225,7 @@ Every series has a `type`. All but a gauge have `data`.
 | `area` | `[x, y]` or `[x, low, high]` | `curve`, `width`, `dash`, `points` |
 | `bar` | `[x, y]` or `[x, low, high]` | |
 | `scatter` | `[x, y]` or `[x, y, size]` | |
+| `histogram` | A list of numbers, one per observation | `bins` or `binWidth` |
 | `candlestick` | `[x, open, high, low, close]` | `style`, `upColor`, `downColor` |
 | `heatmap` | a list of numbers for each row of cells | `rows`, `steps`, `min`, `max`, `colors` |
 | `calendar` | `[date, value]` | `weekStart`, `steps`, `min`, `max`, `colors` |
@@ -238,7 +241,7 @@ one for each position: `[12, 15, 9]`. A `null` among them leaves a gap. All
 values of one series are written the same way, as rows or as numbers. A
 timeline always has rows.
 
-Lines, areas, bars, scatter plots and candlesticks can share a chart, and so
+Lines, areas, bars, histograms, scatter plots and candlesticks can share a chart, and so
 can radar and rose series, and timelines with each other. A pie, a heatmap,
 a calendar and a treemap are the only series of their chart. Several gauges
 make rings around one centre.
@@ -273,6 +276,8 @@ The other properties of a series:
 | `width` | number | The width of a line. Default 2. |
 | `dash` | boolean | The line is dashed. |
 | `points` | boolean | The line has a dot on each point. |
+| `bins` | integer from 1 to 10000 | Number of equal intervals from the smallest to the largest observation. |
+| `binWidth` | positive number | Interval width in data units. Edges fall at multiples of the width. The width increases if needed to fit at most 10000 bins. |
 | `style` | `"filled"`, `"hollow"`, `"ohlc"` | How a candlestick is drawn. |
 | `upColor`, `downColor` | colour | The colours of a candlestick that closes at or above its open, and below it. |
 | `rows` | list of strings | The names of the rows of a heatmap. |
@@ -533,11 +538,32 @@ A doughnut with the share of each slice beside it:
 }
 ```
 
-A radar chart of two series:
+### Histogram
+
+Give a histogram the original observations on a linear x axis. It ignores
+`null` samples and counts each remaining number once. A shared edge belongs
+to the next bin. The last bin includes the maximum. These intervals contain
+2, 3 and 2 calls. Choose either `binWidth` or `bins`, or omit both for an
+automatic count.
 
 ```json
 {
-  "categories": ["Speed", "Range", "Comfort", "Price", "Safety"],
+  "title": "Wait times",
+  "x": {"suffix": " min"},
+  "series": [{"type": "histogram", "name": "Calls", "binWidth": 5,
+              "labels": true, "data": [10, 2, 15, 5, 6, null, 3, 5]}]
+}
+```
+
+### Adaptive radar labels
+
+Allow two lines for each long name. The same settings work on a rose chart.
+
+```json
+{
+  "maxLabelWidth": 88,
+  "maxLabelLines": 2,
+  "categories": ["Top speed", "Driving range", "Seat comfort", "Purchase price", "Safety rating"],
   "y": {"min": 0, "max": 10},
   "series": [
     {"type": "radar", "name": "Model A", "data": [8, 6, 7, 4, 9]},

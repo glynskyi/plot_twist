@@ -134,6 +134,83 @@ Object? typed(Object? value) {
 }
 
 void main() {
+  test('a histogram needs a flat sample and one optional sizing rule', () {
+    final h = read(specSamples['histogram']);
+    expect(h.x.type, SpecAxisType.linear);
+    expect(h.series.single.type, SpecSeriesType.histogram);
+    expect(h.series.single.binWidth, 5);
+    expect(read(specSamples['histogram bins']).series.single.bins, 3);
+    Map<String, Object?> hist(Map<String, Object?> options, [Map<String, Object?>? chart]) => one({
+      'type': 'histogram',
+      'data': [2, 1, null],
+      ...options,
+    }, chart);
+    expect(problems(hist({})), isEmpty);
+    expect(problems(hist({'bins': 4, 'binWidth': 2})), [
+      'series[0].binWidth: choose either "bins" or "binWidth"',
+    ]);
+    for (final invalid in [0, -2, 2.5, 10001, '3']) {
+      expect(problems(hist({'bins': invalid})).single, startsWith('series[0].bins:'));
+    }
+    expect(problems(hist({'binWidth': 0})), ['series[0].binWidth: must be greater than zero']);
+    expect(
+      problems(
+        hist({
+          'data': [
+            [1, 2],
+          ],
+        }),
+      ).single,
+      startsWith('series[0].data:'),
+    );
+    expect(
+      problems(
+        hist({}, {
+          'categories': ['A', 'B', 'C'],
+        }),
+      ),
+      ['categories: a histogram needs a linear x axis'],
+    );
+    expect(
+      problems(
+        hist({}, {
+          'x': {'type': 'log'},
+        }),
+      ),
+      ['x.type: a histogram needs a linear x axis'],
+    );
+    expect(problems(hist({}, {'stacked': true})).single, startsWith('stacked:'));
+    expect(problems(bars({'bins': 5})), isNotEmpty);
+    expect(
+      problems(
+        one({
+          'type': 'line',
+          'data': [1],
+          'binWidth': 2,
+        }),
+      ).single,
+      startsWith('series[0].binWidth:'),
+    );
+  });
+
+  test('adaptive angle labels apply to radar and rose charts only', () {
+    final spec = read(specSamples['wrapped radar']);
+    expect(spec.maxLabelWidth, 88);
+    expect(spec.maxLabelLines, 2);
+    expect(problems(specSamples['wrapped radar']!.replaceFirst('radar', 'rose')), isEmpty);
+    expect(
+      problems(bars({'maxLabelLines': 2})).single,
+      startsWith('maxLabelLines: does not apply'),
+    );
+    expect(problems(specSamples['wrapped radar']!.replaceFirst('88', '0')), [
+      'maxLabelWidth: must be greater than zero',
+    ]);
+    expect(
+      problems(specSamples['wrapped radar']!.replaceFirst('": 2', '": 0')).single,
+      startsWith('maxLabelLines:'),
+    );
+  });
+
   test('bar widths in logical pixels belong to the chart and must be consistent', () {
     expect(read(bars({})).barWidth, isNull);
     expect(read(specSamples['sized bars']).barWidth, const BarWidth.fixed(14));
@@ -783,7 +860,7 @@ void main() {
       expect(problems(bars(<String, Object?>{'background': '#fff'})), <String>[
         'background: unknown property; the properties here are "version", "title", "description", '
             '"categories", "x", "y", "y2", "series", "stacked", "horizontal", "barWidth", '
-            '"minBarWidth", "maxBarWidth", "legend", "tooltip", "zoom", "grid", "animate", '
+            '"minBarWidth", "maxBarWidth", "maxLabelWidth", "maxLabelLines", "legend", "tooltip", "zoom", "grid", "animate", '
             '"colors", "referenceLines", "referenceBands"',
       ]);
       expect(problems(bars(<String, Object?>{'Title': 'x'})), <String>[
@@ -841,7 +918,7 @@ void main() {
     test('a series without what it needs', () {
       expect(problems(one(<String, Object?>{'data': <Object?>[]})), <String>[
         'series[0].type: is required: one of "line", "area", "bar", "scatter", "candlestick", '
-            '"heatmap", "calendar", "pie", "radar", "rose", "gauge", "treemap", "timeline"',
+            '"heatmap", "calendar", "pie", "radar", "rose", "gauge", "treemap", "timeline", "histogram"',
       ]);
       expect(problems(one(<String, Object?>{'type': 'line'})), <String>[
         'series[0].data: is required: a list of numbers such as [12, 15, 9], or of [x, y] rows',
@@ -863,7 +940,7 @@ void main() {
         ),
         <String>[
           'series[0].data: applies to "line", "area", "bar", "scatter", "candlestick", "heatmap", '
-              '"calendar", "pie", "radar", "rose", "treemap", "timeline" series only, not to '
+              '"calendar", "pie", "radar", "rose", "treemap", "timeline", "histogram" series only, not to '
               '"gauge"',
         ],
       );
@@ -1698,10 +1775,10 @@ void main() {
           '"steps": 3, "min": 0, "max": 9, "colors": ["#fff", "#000"], "color": "#123"}]}',
         ),
         <String>[
-          'series[0].axis: applies to "line", "area", "bar", "scatter", "candlestick" series '
+          'series[0].axis: applies to "line", "area", "bar", "scatter", "candlestick", "histogram" series '
               'only, not to "treemap"',
           'series[0].labels: applies to "line", "area", "bar", "scatter", "heatmap", "pie", '
-              '"radar", "rose" series only, not to "treemap"',
+              '"radar", "rose", "histogram" series only, not to "treemap"',
           'x: does not apply to a treemap',
           'zoom: does not apply to a treemap',
           'grid: does not apply to a treemap',
@@ -1865,7 +1942,7 @@ void main() {
         ),
         <String>[
           'series[0].labels: applies to "line", "area", "bar", "scatter", "heatmap", "pie", '
-              '"radar", "rose" series only, not to "timeline"',
+              '"radar", "rose", "histogram" series only, not to "timeline"',
           'series[0].curve: applies to "line", "area" series only, not to "timeline"',
           'y2: does not apply to a timeline',
           'stacked: does not apply to a timeline',

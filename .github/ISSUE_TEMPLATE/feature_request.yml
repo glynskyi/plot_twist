@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        See "Extending a chart" in the README and the 38 demos in the
+        See "Extending a chart" in the README and the 40 demos in the
         [gallery](https://glynskyi.github.io/plot_twist/). If a demo is close,
         tell us how your use case differs.
   - type: textarea
@@ -58,6 +58,8 @@ body:
         - A36 Target bands
         - A37 Exponential moving average
         - A38 Bar width in pixels
+        - A39 Adaptive radar labels
+        - A40 Histogram
         - A new chart type
         - Something else
     validations:

@@ -22,13 +22,14 @@ enum SpecSeriesType {
   rose,
   gauge,
   treemap,
-  timeline;
+  timeline,
+  histogram;
 
   bool get stackable => this == bar || this == area || this == rose;
 
   /// The kind of chart a series of this type needs.
   SpecKind get kind => switch (this) {
-    line || area || bar || scatter || candlestick => SpecKind.cartesian,
+    line || area || bar || scatter || candlestick || histogram => SpecKind.cartesian,
     heatmap => SpecKind.heatmap,
     calendar => SpecKind.calendar,
     pie => SpecKind.pie,
@@ -183,6 +184,8 @@ class SpecSeries {
     this.points = false,
     this.movingAverage,
     this.exponentialMovingAverage,
+    this.bins,
+    this.binWidth,
     this.style = CandleStyle.filled,
     this.upColor,
     this.downColor,
@@ -228,6 +231,10 @@ class SpecSeries {
   final bool points;
   final int? movingAverage;
   final int? exponentialMovingAverage;
+
+  // Histograms.
+  final int? bins;
+  final double? binWidth;
 
   // Candlesticks.
   final CandleStyle style;
@@ -289,6 +296,8 @@ class SpecChart {
     this.grid = true,
     this.horizontal = false,
     this.barWidth,
+    this.maxLabelWidth,
+    this.maxLabelLines,
     this.stacked = false,
     this.percent = false,
     this.stacks = const <List<int>>[],
@@ -316,6 +325,8 @@ class SpecChart {
   final bool grid;
   final bool horizontal;
   final BarWidth? barWidth;
+  final double? maxLabelWidth;
+  final int? maxLabelLines;
   final bool stacked;
   final bool percent;
 

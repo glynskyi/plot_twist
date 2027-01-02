@@ -10,7 +10,7 @@ Build a zoomable line chart, combine bars and lines in a multi-axis chart,
 or track a real-time data stream. Use any Flutter widget as a tooltip,
 marker or axis label.
 
-**[Try 38 live demos](https://glynskyi.github.io/plot_twist/)** ·
+**[Try 40 live demos](https://glynskyi.github.io/plot_twist/)** ·
 [Quick start](#quick-start) · [Chart recipes](https://github.com/glynskyi/plot_twist/blob/main/doc/README.md) ·
 [API reference](https://pub.dev/documentation/plot_twist/latest/plot_twist/) ·
 [Performance](#performance)
@@ -37,7 +37,7 @@ series and sort rows in JSON charts.
 
 ```yaml
 dependencies:
-  plot_twist: ^1.6.0
+  plot_twist: ^1.7.0
 ```
 
 Paste this [complete example](https://github.com/glynskyi/plot_twist/blob/main/example/quick_start.dart) into `lib/main.dart`
@@ -97,7 +97,7 @@ A pan stops with half of the plot still filled, and zooming out stops at ten
 times the data. Set `limits` on a scale to change that: `ChartLimits.data()`
 keeps the window inside the data, and `ChartLimits()` lets it go anywhere.
 
-**Upgrading from 0.7.0?** Change the dependency to `^1.6.0`. Your existing
+**Upgrading from 0.7.0?** Change the dependency to `^1.7.0`. Your existing
 Dart code works as is. The public API in `package:plot_twist/plot_twist.dart`
 follows [semantic versioning](https://dart.dev/tools/pub/versioning).
 See the [changelog](https://pub.dev/packages/plot_twist/changelog) for earlier releases.
@@ -114,6 +114,8 @@ points on macOS and Android.
 | A line graph or area chart with a million samples | [LineSeries](https://pub.dev/documentation/plot_twist/latest/plot_twist/LineSeries-class.html) | [Pan and zoom](https://glynskyi.github.io/plot_twist/#/a10) |
 | A bar chart, stacked bars or a mixed chart with two Y axes | [BarSeries](#bars-stacks-and-labels) | [Dual-axis chart of rain and temperature](https://glynskyi.github.io/plot_twist/#/a11) |
 | Bars that stay the same width as you zoom | [BarWidth](#bar-width-in-logical-pixels) | [Zoom in on weekend bike rentals](https://glynskyi.github.io/plot_twist/#/a38) |
+| A histogram from raw observations | [HistogramSeries](#histograms) | [Group call wait times into intervals](https://glynskyi.github.io/plot_twist/#/a40) |
+| Long names around a radar or rose chart | [Adaptive radar labels](#adaptive-radar-labels) | [Compare two phones](https://glynskyi.github.io/plot_twist/#/a39) |
 | A 100% stacked bar or area chart | [ChartData.stacked](#100-stacked-bars-and-areas) | [Compare counts and shares](https://glynskyi.github.io/plot_twist/#/a35) |
 | A target range or a period of time | [ChartReferenceBand](#target-bands) | [Room temperature and fan hours](https://glynskyi.github.io/plot_twist/#/a36) |
 | A simple or exponential moving average | [Moving averages](#moving-averages) | [Compare EMA and SMA on a latency spike](https://glynskyi.github.io/plot_twist/#/a37) |
@@ -566,6 +568,42 @@ Chart(
 - Whatever the choice, a label that still runs into another one is hidden.
   `labelSpacing` is the room two labels keep, measured along the axis.
 
+## Histograms
+
+Give `HistogramSeries` the observations in a value column. It groups them
+on a linear x axis and draws a bar for the count in each interval. Here
+the waits are in minutes. Two callers waited under five minutes, three
+waited at least five but under ten, and two waited ten to fifteen.
+
+```dart
+final ChartData waits = ChartData.fromValues([10, 2, 15, 5, 6, 3, 5]);
+final Chart histogram = Chart(
+  left: const [ChartAxis()],
+  bottom: const [ChartAxis()],
+  children: [
+    HistogramSeries(data: waits, binWidth: 5, label: 'Calls'),
+    const ChartCrosshair(),
+    const ChartTooltip(),
+  ],
+);
+```
+
+Use `binWidth: 5` for edges at multiples of five, or `bins: 8` for eight
+equal intervals from the minimum to the maximum. Omit both to choose
+the count automatically. Constant observations share one bin. Missing
+and infinite values are ignored. The limit is 10,000 bins. A smaller
+requested width grows when needed to stay within that limit.
+
+The tooltip shows the interval and frequency. In `[5, 10)`, 5 is included
+and 10 belongs to the next bin. The last interval includes both ends.
+Read `hit.bin` in a custom tooltip. Outside a chart, use
+`final counts = ChartData.histogram(waits, bins: 8)` and `counts.binAt(0)`.
+The counts follow changes to `waits`. Dispose the counts when done.
+
+[Change the interval and add calls](https://glynskyi.github.io/plot_twist/#/a40).
+
+<a href="https://glynskyi.github.io/plot_twist/#/a40"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/doc/screenshots/a40.png" width="720" alt="Histogram of 64 support calls, with 19 waits between 10 and 15 minutes."></a>
+
 ## Pie, gauge and radar
 
 A `PolarChart` is a chart on a circle: its angle scale runs around the centre
@@ -603,10 +641,13 @@ PolarChart(
 PolarChart(
   angle: const ChartScale.band(labels: <String>['Speed', 'Range', 'Comfort', 'Price']),
   radius: const LinearScale(range: FixedRange(0, 10)),
-  margin: const EdgeInsets.all(28), // room for the labels
+  margin: const EdgeInsets.symmetric(horizontal: 72, vertical: 42),
   children: <Widget>[
     const ChartPolarGrid(shape: ChartPolarGridShape.polygon),
-    const ChartPolarAxis.angle(),
+    const ChartPolarAxis.angle(
+      maxLabelWidth: 96,
+      labelFit: ChartLabelFit.shorten(maxLines: 2),
+    ),
     RadarSeries(data: modelA, label: 'Model A'),
     RadarSeries(data: modelB, label: 'Model B'),
   ],
@@ -633,6 +674,20 @@ PolarChart(
 - The polar series are painters on the public contract, like the Cartesian
   ones. In a painter of your own, `ChartPolar.resolve(view)` gives the
   centre, the radius and the pixel of every value.
+
+### Adaptive radar labels
+
+On a radar or rose chart, `maxLabelWidth` caps the width in logical pixels
+and `ChartLabelFit.shorten(maxLines: 2)` lets a category name wrap. Set
+`PolarChart.margin` to leave space around the circle. Labels face the
+circle on the sides and centre above and below it. A name that still
+doesn't fit ends in an ellipsis. Overlapping labels are skipped.
+
+[Switch between one line and two](https://glynskyi.github.io/plot_twist/#/a39).
+
+<a href="https://glynskyi.github.io/plot_twist/#/a39"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/doc/screenshots/a39.png" width="720" alt="Radar chart with six two-line category names comparing two phones."></a>
+
+### More polar charts
 
 Labels on leader lines, a dial, progress rings and a rose chart are more
 children of the same chart:
@@ -982,9 +1037,9 @@ SizedBox(height: 280, child: JsonChart(answer))
 
 <a href="https://glynskyi.github.io/plot_twist/#/a30"><img src="https://raw.githubusercontent.com/glynskyi/plot_twist/main/doc/screenshots/a30.png" width="720" alt="The JSON above in an editor, and beside it the bar chart it describes, with a legend, a target line and a tooltip"></a>
 
-- A description has `series` of thirteen types: `line`, `area`, `bar`,
+- The fourteen series types are `line`, `area`, `bar`,
   `scatter`, `candlestick`, `heatmap`, `calendar`, `pie`, `radar`, `rose`,
-  `gauge`, `treemap` and `timeline`. Everything else has a default: axes, a
+  `gauge`, `treemap`, `timeline` and `histogram`. Defaults cover axes, a
   legend, a tooltip, a title, stacking, a second value axis, reference
   lines, colours.
 - `ChartSpec.schema` is the JSON Schema of the format, with a description of
@@ -1116,25 +1171,26 @@ and a test fails if any demo goes over 120 lines.
 
 | | Aspect | Lines | | Aspect | Lines |
 |---|---|---|---|---|---|
-| A1 | Viewport controller | 76 | A20 | Legend outside the chart | 68 |
-| A2 | 2D pan and zoom | 54 | A21 | Pie, gauge and radar | 113 |
-| A3 | Edge-crossing marker | 90 | A22 | Data-driven styling | 86 |
-| A4 | Widgets as tooltips | 93 | A23 | Navigator by composition | 90 |
-| A5 | Infinite history | 86 | A24 | Many small charts | 57 |
-| A6 | Lazy widget markers | 82 | A25 | Export to PNG | 85 |
-| A7 | Widgets as axis labels | 82 | A26 | Candlesticks | 117 |
-| A8 | Custom series | 99 | A27 | Dials, rings and a rose chart | 113 |
-| A9 | Gestures that coexist | 113 | A28 | Axis labels that fit | 79 |
-| A10 | One million points | 66 | A29 | Heatmaps | 108 |
-| A11 | Mixed series, two Y axes | 87 | A30 | A chart from JSON | 120 |
-| A12 | Crosshair as shared state | 94 | A31 | Treemap | 117 |
-| A13 | Auto-fit Y | 61 | A32 | Timeline | 116 |
-| A14 | Pluggable scales | 86 | A33 | Locale and right to left | 118 |
-| A15 | Live data | 85 | A34 | Nearest point | 118 |
-| A16 | Linked charts | 82 | A35 | 100% stacked bars and areas | 102 |
-| A17 | Editable annotations | 106 | A36 | Target bands | 120 |
-| A18 | Accessibility | 95 | A37 | Exponential moving average | 97 |
-| A19 | Animated transitions | 78 | A38 | Bar width in pixels | 105 |
+| A1 | Viewport controller | 76 | A21 | Pie, gauge and radar | 113 |
+| A2 | 2D pan and zoom | 54 | A22 | Data-driven styling | 86 |
+| A3 | Edge-crossing marker | 90 | A23 | Navigator by composition | 90 |
+| A4 | Widgets as tooltips | 93 | A24 | Many small charts | 57 |
+| A5 | Infinite history | 86 | A25 | Export to PNG | 85 |
+| A6 | Lazy widget markers | 82 | A26 | Candlesticks | 117 |
+| A7 | Widgets as axis labels | 82 | A27 | Dials, rings and a rose chart | 113 |
+| A8 | Custom series | 99 | A28 | Axis labels that fit | 79 |
+| A9 | Gestures that coexist | 113 | A29 | Heatmaps | 108 |
+| A10 | One million points | 66 | A30 | A chart from JSON | 120 |
+| A11 | Mixed series, two Y axes | 87 | A31 | Treemap | 117 |
+| A12 | Crosshair as shared state | 94 | A32 | Timeline | 116 |
+| A13 | Auto-fit Y | 61 | A33 | Locale and right to left | 118 |
+| A14 | Pluggable scales | 86 | A34 | Nearest point | 118 |
+| A15 | Live data | 85 | A35 | 100% stacked bars and areas | 102 |
+| A16 | Linked charts | 82 | A36 | Target bands | 120 |
+| A17 | Editable annotations | 106 | A37 | Exponential moving average | 97 |
+| A18 | Accessibility | 95 | A38 | Bar width in pixels | 105 |
+| A19 | Animated transitions | 78 | A39 | Adaptive radar labels | 89 |
+| A20 | Legend outside the chart | 68 | A40 | Histogram | 86 |
 
 ```sh
 cd example
